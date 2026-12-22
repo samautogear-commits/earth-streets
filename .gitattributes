@@ -1,0 +1,4 @@
+# Keep every file exactly as saved
+* -text
+*.gd diff
+*.gdshader diff

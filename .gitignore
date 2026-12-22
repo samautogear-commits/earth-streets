@@ -1,0 +1,14 @@
+# Godot's rebuildable cache
+.godot/
+# Finished games are over GitHub's file limit: they are on the Releases page
+*.exe
+*.lnk
+# Test output, logs and personal saves
+/work/*.png
+/work/*.log
+/work/*.err
+/work/*.txt
+*.save
+*.bin.tmp
+/work/york-probe/# Same files as the tag v2027.1
+/work/york-backup-2027-v1/

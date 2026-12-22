@@ -1,6 +1,6 @@
 **Developed by Sam Segal**
 
-Already have Earth Streets 2028? Press **F5** one last time to get this version. From now on, updating is a button at the top of the menu (**Esc**). New here? Download **Earth-Streets-Setup.exe** and run it.
+Already have Earth Streets 2028.4? Press **Esc** and click the **Update** button at the top of the menu. On an older 2028 version, press **F5** instead. New here? Download **Earth-Streets-Setup.exe** and run it.
 
 ### New in 2028.5
 - **The whole world looks far more real.** New sky with proper sunlight and drifting clouds, rooms behind windows, relief on brick, roads and bark, mirrored car paint, soft shadows under cars, thicker grass and better night light.

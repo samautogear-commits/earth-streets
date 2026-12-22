@@ -864,9 +864,9 @@ func bring_vic():
 		var side=d.cross(Vector3.UP)
 		if blocked(q) or blocked(q+side*2.) or blocked(q-side*2.) or absf(q.y-pos.y)>2.5: continue
 		traffic1.seat(n,q,atan2(-side.x,-side.z))
-		note("Undercover car delivered   â€¢   F  Drive")
+		note("Undercover car delivered   •   F  Drive")
 		return
-	note("No room here   â€¢   Try a street")
+	note("No room here   •   Try a street")
 func customize(i,p,a):
 	if i==-7: return undercover(p,a)
 	var k=mode(i)

@@ -1,4 +1,4 @@
-Earth Streets Planet
+Earth Streets - Developed by Sam Segal
 OpenFreeMap https://openfreemap.org/   © OpenMapTiles https://openmaptiles.org/
 © OpenStreetMap contributors https://www.openstreetmap.org/copyright
 Map data, including the derived starter data, is available under ODbL 1.0.
@@ -22,3 +22,5 @@ United States 3DEP and global GMTED2010 and SRTM terrain data courtesy of the U.
 Full attribution https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 Tile providers receive tile coordinates. Search sends the submitted place name to Photon.
 No Google imagery or Street View photography is distributed.
+Live weather (only when turned on) by Open-Meteo https://open-meteo.com/ under CC BY 4.0. It receives the approximate map location.
+Ford, Crown Victoria and Police Interceptor are trademarks of Ford Motor Company. This fan-made game has no connection to Ford.

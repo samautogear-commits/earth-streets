@@ -107,3 +107,13 @@ func vicprobe():
 	await until(3,func(): return false)
 	town.cam.fov=38
 	await around(n,Vector3(-4.4,1.4,5.4),Vector3(0,.65,.1),"pr")
+func poster():
+	town.hour=21.6
+	var v=board()
+	town.third=true
+	town.yaw=town.vic_car().rotation.y
+	v.lights()
+	await until(4,func(): return false)
+	for i in 6:
+		v.beat=[.01,.03,.06,.49,.52,.55][i]
+		await snap("poster%d"%i,false)

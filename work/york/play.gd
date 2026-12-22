@@ -20,6 +20,7 @@ var clock=0.
 var limit=0.
 var pay=0
 var countdown=0.
+var tries=0
 var fare
 var route=PackedVector2Array()
 var route_from=Vector2.INF
@@ -188,6 +189,9 @@ func tune(i,tell=true):
 	if tell: town.note(STATIONS[station])
 func honk():
 	if town.muted: return
+	if town.my_vic()!=null:
+		town.my_vic().horn()
+		return
 	horn.volume_db=-6.
 	horn.pitch_scale=.7 if town.cars[town.ride].get_meta("kind","") in ["bus","van"] else 1.
 	horn.play()
@@ -222,6 +226,7 @@ func start(kind):
 		return
 	job=kind
 	stage=0
+	tries=0
 	clock=0.
 	goal=p
 	match kind:
@@ -397,6 +402,8 @@ func plan_route(from,to,tiles):
 		if best>=0: g.connect_points(loose[i],best)
 	if g.get_point_count()==0: return [to,PackedVector2Array()]
 	var path=g.get_point_path(g.get_closest_point(from),g.get_closest_point(to))
+	# Private lanes may not join up with the rest; then go as near as the streets allow.
+	if path.is_empty(): path=g.get_point_path(g.get_closest_point(from),g.get_closest_point(to),true)
 	# Even steps are easier to follow and draw.
 	var out=PackedVector2Array()
 	for i in path.size():
@@ -410,10 +417,16 @@ func think():
 	if thinker.is_started():
 		if thinker.is_alive(): return
 		var made=thinker.wait_to_finish()
-		if goal==Vector3.INF or made[0].distance_to(Vector2(goal.x,goal.z))>1.: return
+		if goal==Vector3.INF or made[0].distance_to(Vector2(goal.x,goal.z))>14.: return
 		route=made[1]
 		if job=="race" and stage==-1:
-			if route.size()<20:
+			if route.size()<30:
+				tries+=1
+				var again=spot(550,1400) if tries<6 else null
+				if again!=null:
+					goal=again
+					ask_route()
+					return
 				cancel("No clear course from here   •   Y  Try again")
 				return
 			stage=0
@@ -528,6 +541,14 @@ func fall(dt):
 		canopy.visible=false
 		town.vy=0.
 		town.rider.rotation=Vector3(0,town.yaw,0)
+		# Never land wedged against a wall or a parked car.
+		if town.blocked(town.pos):
+			for i in 60:
+				var q=town.pos+Vector3(cos(i*2.4),0,sin(i*2.4))*(.6+i*.22)
+				q.y=town.support(q+Vector3.UP*.15)
+				if not town.blocked(q):
+					town.pos=q
+					break
 		var d=INF
 		if goal!=Vector3.INF: d=goal.distance_to(town.pos)
 		earn(60,"Safe landing")

@@ -302,6 +302,7 @@ func _ready():
 	framed.rotation.y=PI/2
 	if checking: flight_check()
 	else: resume_game()
+	park_vic()
 	if photo: show_photo()
 	if not load_local(tile_coord(pos)):
 		map_notice="Loading saved location   •   T  Travel"
@@ -397,6 +398,8 @@ func finish():
 	breeze.stop()
 	life.stop()
 	play.stop()
+	for n in cars:
+		if n.has_meta("vic"): n.get_meta("vic").stop()
 	gun_sound.stream=null
 	breeze.stream=null
 	audio.stream=null
@@ -630,7 +633,7 @@ func drive(dt):
 		var k=types[ride]
 		var climb=0.0
 		if key: climb=float(Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_key_pressed(KEY_E))-float(Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_Q))
-		if w!=0: speed=move_toward(speed,[-6,-4,-9][k] if w<0 else cars[ride].get_meta("top",[38,82,48][k]),dt*(13 if w<0 else (15 if cars[ride].get_meta("kind","")=="sport" else (11 if cars[ride].get_meta("kind","")=="electric" else 7))))
+		if w!=0: speed=move_toward(speed,[-6,-4,-9][k] if w<0 else cars[ride].get_meta("top",[38,82,48][k]),dt*(13 if w<0 else (15 if cars[ride].get_meta("kind","")=="sport" else (11 if cars[ride].get_meta("kind","")=="electric" else (9.5 if my_vic()!=null else 7)))))
 		else: speed=move_toward(speed,0,dt*([2.4,.9,4][k]))
 		if key and Input.is_key_pressed(KEY_SPACE): speed=move_toward(speed,0,dt*19)
 		yaw+=turn*dt*(1.55 if k!=1 else 1.04)*(1 if k==2 else clampf(speed/4,-1,1))
@@ -757,7 +760,11 @@ func _process(delta):
 			last_save=0
 	var light=clampf(sin((hour-6)*PI/12),0,1)
 	var dusk=smoothstep(.30,.02,light)
+	dusk_now=dusk
 	light_lamps(dusk)
+	if not shutting_down:
+		for n in cars:
+			if n.has_meta("vic"): n.get_meta("vic").update(dt)
 	sun.rotation=Vector3(-.05-light*1.0,(hour-12)*.22+.55,0)
 	var warm=smoothstep(.55,.05,light)
 	sun.light_color=Color(1.,.955,.88).lerp(Color(1.,.55,.28),warm)
@@ -768,7 +775,7 @@ func _process(delta):
 	# Moonlight: the sky alone leaves the ground black at night.
 	env.ambient_light_color=Color(.50,.62,.95)
 	env.ambient_light_sky_contribution=lerpf(1.,.25,dusk)
-	env.ambient_light_energy=lerpf(.62,.34,dusk)*lerpf(1.,.86,grey)+life.flash*.9*(.4+dusk)
+	env.ambient_light_energy=lerpf(.62,.46,dusk)*lerpf(1.,.86,grey)+life.flash*.9*(.4+dusk)
 	env.background_energy_multiplier=1.
 	env.fog_light_color=Color(.62,.74,.88).lerp(Color(.80,.52,.38),warm*(1.-dusk)).lerp(Color(.02,.03,.055),dusk)
 	env.fog_light_energy=.9*lerpf(1.,.78,grey*(1.-dusk))
@@ -810,7 +817,53 @@ func paint(i):
 func mode(i):
 	var fam=fleet[i][1]
 	return 2 if fam.begins_with("heli") else (1 if fam.begins_with("plane") or fam=="jet" else 0)
+const Vic=preload("res://vic.gd")
+var dusk_now=0.
+func undercover(p,a):
+	var n=node(p)
+	n.rotation.y=a
+	n.set_meta("catalog",-7)
+	Vic.new().setup(self,n)
+	cars.append(n)
+	types.append(0)
+	rotors.append(node(Vector3.ZERO,n))
+	return n
+func vic_car():
+	for n in cars:
+		if n.has_meta("vic"): return n
+	return null
+func my_vic():
+	# The undercover car, if the player is driving it.
+	return cars[ride].get_meta("vic") if ride>=0 and cars[ride].has_meta("vic") else null
+func park_vic():
+	# First start: leave it at the kerb by 100 York.
+	if vic_car()!=null: return
+	var spot=york_ground(20,19)
+	for j in [4,-1,5,6]:
+		var q=york_door+york_turn*Vector3(7.35+j*5.95,0,7.6)
+		q.y=land_y(q)
+		if not york_hit(q,2.4):
+			spot=q
+			break
+	undercover(spot,york_facing+PI*.5)
+func bring_vic():
+	if ride>=0 or aboard!=null or room!=null or play.chute>0:
+		note("Get out first, then ask for the undercover car")
+		return
+	var n=vic_car()
+	if n==null: n=undercover(pos,yaw)
+	for i in 16:
+		var d=forward().rotated(Vector3.UP,(1 if i%2 else -1)*int((i+1)/2)*.39)
+		var q=pos+d*6.5
+		q.y=land_y(q)
+		var side=d.cross(Vector3.UP)
+		if blocked(q) or blocked(q+side*2.) or blocked(q-side*2.) or absf(q.y-pos.y)>2.5: continue
+		traffic1.seat(n,q,atan2(-side.x,-side.z))
+		note("Undercover car delivered   â€¢   F  Drive")
+		return
+	note("No room here   â€¢   Try a street")
 func customize(i,p,a):
+	if i==-7: return undercover(p,a)
 	var k=mode(i)
 	var c=paint(i)
 	var f=fleet[i][1]
@@ -1138,7 +1191,7 @@ var category=0
 var skateboard=false
 var input_delay=0.0
 const labels=["Garage","Aircraft","Guns","Inventory","Travel","Controls"]
-const tools_list=["Walk","Skateboard","Sunrise","Noon","Sunset","Midnight","Photo","Map","Clear GPS","Save spot","Undo build","Sound","Fullscreen","Save game","Controls","Save & quit","Test sound  /  U","Change output","Volume down","Volume up","Check for updates","Taxi job","Delivery job","Race","Weather  /  O","Live weather","Radio  /  N","Drone camera  /  F3","Stop job"]
+const tools_list=["Walk","Skateboard","Sunrise","Noon","Sunset","Midnight","Photo","Map","Clear GPS","Save spot","Undo build","Sound","Fullscreen","Save game","Controls","Save & quit","Test sound  /  U","Change output","Volume down","Volume up","Check for updates","Taxi job","Delivery job","Race","Weather  /  O","Live weather","Radio  /  N","Drone camera  /  F3","Stop job","Undercover car"]
 const filters=[["All","Cars","Bikes","Trucks","Other"],["All","Planes","Helicopters","Jets"],["All","Pistol","Carbine","Scattergun","SMG","Marksman","Revolver","Burst","Heavy","Compact","Longshot"],["All","Build","Items","Blocks","Mobs","Other"],["All","Cities","Airfields","Local"],["All"]]
 var deck
 var rider
@@ -1294,6 +1347,7 @@ func choose(row,right=false):
 						note("Live weather off")
 				26: play.tune(play.station+1)
 				27: play.toggle_drone()
+				29: bring_vic()
 				28:
 					if play.job!="": play.cancel("Job stopped")
 				18,19:
@@ -1409,6 +1463,8 @@ func _input(e):
 		KEY_BACKSPACE: recover()
 		KEY_P: runway_reset()
 		KEY_L:
+			var v=vic_car()
+			if my_vic()!=null or (ride<0 and v!=null and v.position.distance_to(pos)<9.): v.get_meta("vic").lights() if my_vic()==null else my_vic().lights()
 			if ride>=0 and types[ride]==1:
 				wheel_mode=false
 				wheel_angle=0
@@ -1447,6 +1503,7 @@ func _input(e):
 			if ride>=0 and types[ride]==1: flap=not flap
 			if ride<0: edit_block(2)
 		KEY_Z:
+			if my_vic()!=null: my_vic().wail()
 			if ride<0: undo()
 func glyph(x,y,row):
 	var c=row[3]
@@ -1575,6 +1632,7 @@ func draw_ui():
 		label(640-w1/2,55,message,16,"f0f3f6")
 	if ride>=0:
 		tip=["W/S  Drive     A/D  Steer     Space  Brake     Q  Horn     N  Radio     Y  Job     F  Exit     K  View","W/S  Power     Wheel ↓/↑  Climb / descend     A/D  Roll     Z/C  Yaw     L  Level     K  View     P  Reset","W/S  Tilt     A/D  Turn     Z/C  Strafe     E/Q or wheel ↓/↑  Lift / lower     Space  Hover     K  View     F  Exit"][types[ride]]
+		if my_vic()!=null: tip="W/S  Drive     A/D  Steer     Space  Brake     L  Police lights     Z  Siren     Q  Air horn     K  View     F  Exit"
 	elif gun>=0: tip="Left click  Fire     Right click  Aim     R  Reload     X  Holster     J  Guns     I  Pack     H  Controls"
 	elif skateboard: tip="WASD  Skate     Space  Kickflip     V  Walk     Tab  Browse     H  Controls"
 	elif building: tip="1–9 / Wheel  Select     Right  Place     Left  Remove     Middle  Pick     Z  Undo     X  Done     F  Interact"
@@ -2144,6 +2202,7 @@ func york_town():
 	var cap=StandardMaterial3D.new()
 	cap.albedo_color=Color("555557")
 	var n=0
+	var glows=[]
 	for data in geo.lots:
 		if data[0]!=37: continue
 		var poly=PackedVector2Array()
@@ -2188,6 +2247,7 @@ func york_town():
 					shape(v+out*.034,Vector3(1.86,1.78,.09),"e4e0d6",null,0,rot)
 					shape(v+out*.093,Vector3(1.68,1.59,.065),["304854","3d5358","536470","293e4c","5e717b"][(floor_id*7+k*k+n+j)%5],null,0,rot)
 					shape(v+out*.139,Vector3(.074,1.69,.075),white,null,0,rot)
+					if home and (floor_id*7+k*13+n*5+j*11+k*k)%17<7: glows.append(Transform3D(Basis(Vector3.UP,angle),v+out*.1275))
 					if home:
 						shape(v+out*.14+Vector3(0,.39,0),Vector3(1.74,.07,.055),white,null,0,rot)
 						shape(v+out*.11-Vector3(0,.86,0),Vector3(1.98,.105,.35),"b7b4ae",null,0,rot)
@@ -2202,6 +2262,22 @@ func york_town():
 		ins.mesh=st.commit()
 		ins.material_override=mat if st==walls_st else cap
 		add_child(ins)
+	# Somebody is home behind these windows after dark.
+	var many=MultiMesh.new()
+	many.transform_format=MultiMesh.TRANSFORM_3D
+	many.use_custom_data=true
+	many.mesh=QuadMesh.new()
+	many.mesh.size=Vector2(1.66,1.57)
+	many.instance_count=glows.size()
+	for i in glows.size():
+		many.set_instance_transform(i,glows[i])
+		many.set_instance_custom_data(i,Color(fmod(i*.618,1.),fmod(i*.377,1.),0,0))
+	var lit=MultiMeshInstance3D.new()
+	lit.multimesh=many
+	lit.material_override=ShaderMaterial.new()
+	lit.material_override.shader=load("res://lit_window.gdshader")
+	lit.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lit)
 	var a=.915
 	var rot=Vector3(0,a,0)
 	var b=Basis(Vector3.UP,a)
@@ -2229,6 +2305,9 @@ func york_town():
 	pos=spawn
 	places["100 York"]=coordinates(spawn)
 	york_car=cars.size()
+	york_door=door
+	york_turn=b
+	york_facing=a
 	for j in 4:
 		var q=door+b*Vector3(7.35+j*5.85,0,8.8)
 		q.y=land_y(q)
@@ -2236,6 +2315,9 @@ func york_town():
 	for j in 3:
 		var citizen=person(Vector3.ZERO,j+3)
 		locals.append(citizen)
+var york_door=Vector3.ZERO
+var york_turn=Basis.IDENTITY
+var york_facing=0.
 func york_movement():
 	var active=york_block.visible and pos.distance_to(york)<780 and room==null
 	for j in locals.size():

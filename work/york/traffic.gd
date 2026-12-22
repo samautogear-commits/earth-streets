@@ -10,7 +10,7 @@ var waited=0
 func setup(owner,cars,people):
 	town=owner
 	rng.seed=5512
-	for n in cars: drivers.append({"n":n,"on":false,"v":0.,"yaw":0.,"half":5.7 if n.get_meta("kind","")=="bus" else 2.3})
+	for n in cars: drivers.append({"n":n,"on":false,"v":0.,"yaw":0.,"aside":0.,"half":5.7 if n.get_meta("kind","")=="bus" else 2.3})
 	for n in people: walkers.append({"n":n,"on":false,"step":rng.randf()*TAU,"cross":null,"moving":false})
 func reset():
 	for d in drivers+walkers:
@@ -99,7 +99,7 @@ func lane_point(c,d):
 	var l=link_to(c,d.path[0],d.path[1])
 	var w=l[1] if l else 8.
 	var shift=0. if l and l[2]!=0 else (1.3 if w<9.5 else w*.25 if w<12 else w*(.15 if d.n.get_instance_id()%2 else .36))
-	return [a+dir*d.s+Vector2(-dir.y,dir.x)*shift,dir,w]
+	return [a+dir*d.s+Vector2(-dir.y,dir.x)*(shift+d.aside*1.5),dir,w]
 func drive(d,dt):
 	var c=town.chunks[d.id][0]
 	var here=lane_point(c,d)
@@ -151,6 +151,13 @@ func drive(d,dt):
 			var f=q.dot(dir)
 			if f<.5 or absf(q.x*dir.z-q.z*dir.x)>1.75: continue
 			want=minf(want,maxf(0.,(f-2.-d.half-row[1])*.9))
+	# Everyone pulls over for a siren.
+	var cop=town.my_vic()
+	var yield_now=cop!=null and cop.siren_on and me.distance_to(town.pos)<75.
+	d.aside=move_toward(d.aside,1. if yield_now else 0.,dt*.75)
+	if yield_now:
+		want=minf(want,4.5*(1.-d.aside))
+		d.stuck=0.
 	d.stuck=d.stuck+dt if d.v<.3 else (d.stuck-dt*4 if d.stuck>14 else 0.)
 	if d.stuck>14 and d.stuck<14.2: d.stuck=26.
 	d.v=move_toward(d.v,want,dt*(2.6 if want>d.v else 6.5))

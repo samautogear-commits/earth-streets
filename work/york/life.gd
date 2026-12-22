@@ -143,7 +143,7 @@ func line_near(p):
 			if row[1] in ["yard","spur","crossover"] or row[0].size()<5: continue
 			all.append(world_track(id,row))
 	var best=null
-	var gap=700.
+	var gap=1100.
 	for i in all.size():
 		for k in range(0,all[i].size(),6):
 			var d=all[i][k].distance_to(p)*(rng.randf_range(.8,1.2))
@@ -228,7 +228,7 @@ func run_train(t,dt):
 				t.wait=14.
 	t.v=move_toward(t.v,goal,dt*(1.1 if goal>t.v else 2.4))
 	t.s+=t.v*dt
-	if t.s>t.far[-1]-2. or t.cars[2].position.distance_to(town.pos)>1700.:
+	if t.s>t.far[-1]-2. or along(t,t.s-40.).distance_to(town.pos)>1900.:
 		if town.aboard==t: town.leave_train()
 		t.path=PackedVector3Array()
 		t.sound.stop()
@@ -484,6 +484,9 @@ func drops(count,white):
 	s.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 	s.albedo_color=Color(.95,.97,1.,.85) if white else Color(.72,.80,.90,.30)
 	s.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED if white else BaseMaterial3D.BILLBOARD_FIXED_Y
+	s.distance_fade_mode=BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	s.distance_fade_min_distance=1. if white else 2.5
+	s.distance_fade_max_distance=3. if white else 7.
 	q.material=s
 	p.draw_pass_1=q
 	p.emitting=false

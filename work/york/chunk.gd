@@ -233,6 +233,10 @@ func house(poly,props,known):
 	var mid=bounds.get_center()
 	if minf(bounds.size.x,bounds.size.y)<1.5: return
 	if bounds.end.x<0 or bounds.end.y<0 or bounds.position.x>side or bounds.position.y>side: return
+	# A building on a tile border arrives with both tiles. The one that holds its middle draws it,
+	# or it would stand there twice in two styles. Pieces cut off by the map stay with both.
+	var rim=side*.0145
+	if bounds.position.x>-rim and bounds.position.y>-rim and bounds.end.x<side+rim and bounds.end.y<side+rim and not (mid.x>=0 and mid.y>=0 and mid.x<side and mid.y<side): return
 	if york_poly.size() and (Geometry2D.is_point_in_polygon(mid,york_poly) or (mid.distance_to(york_poly[0])<150 and Geometry2D.is_point_in_polygon(york_poly[0].lerp(york_poly[1],.5),poly))): return
 	var area=area_of(poly)
 	var diag=bounds.size.length()
@@ -550,6 +554,8 @@ func make(id,w,b,img,where=Vector3.ZERO,deep=false):
 		var type=props.get("class","")
 		match row[0]:
 			"building":
+				# This outline is drawn as separate, more exact parts; both together would cut through each other.
+				if props.get("hide_3d",false): continue
 				houses.append([path,props])
 				var h=float(props.get("render_height",5))
 				if absf(h-5.)>.01 and path.size():

@@ -2,11 +2,12 @@ extends "res://../claude_snap.gd"
 # Pictures and checks of the 2028 features. Same arguments as claude_snap.gd.
 # Parts: jobs weather train sky city sites
 func snap(label,ui=true):
+	if DisplayServer.get_name()=="headless": return
 	town.close()
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	town.ui.visible=ui
 	await frames(4)
-	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../%s_%s.png"%[prefix,label]))
+	keep(ProjectSettings.globalize_path("res://../%s_%s.png"%[prefix,label]))
 	print("SNAP ",label)
 func until(limit,test):
 	var end=Time.get_ticks_msec()+limit*1000
@@ -22,9 +23,13 @@ func sky_now(name):
 	town.life.snow=s[2]
 	town.life.mist=s[3]
 func ok(name,good,more=""): print("PASS " if good else "FAIL ",name,"  ",more)
+var own="user://claude-qa-%d-city-qa.bin"%OS.get_process_id()
+func _finalize():
+	if FileAccess.file_exists(own): DirAccess.remove_absolute(own)
 func run():
 	town=load("res://town.tscn").instantiate()
-	town.savefile="user://claude-qa-28"+part+"-city-qa.bin"
+	# A fresh save each run: an old one brings back wherever the last run left the vehicles.
+	town.savefile=own
 	root.add_child(town)
 	await process_frame
 	town.checking=true
@@ -119,7 +124,7 @@ func jobs():
 	town.menu("browse")
 	town.choose(5) if town.has_method("choose") and false else null
 	await frames(5)
-	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../%s_menu.png"%prefix))
+	keep(ProjectSettings.globalize_path("res://../%s_menu.png"%prefix))
 func weather():
 	for row in [["Rain",14.],["Storm",21.5],["Snow",11.],["Fog",8.],["Cloudy",15.],["Clear",18.9]]:
 		town.hour=row[1]
@@ -223,7 +228,7 @@ func city():
 	town.menu("photo")
 	town.hour=19.7
 	await frames(20)
-	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../%s_dusk.png"%prefix))
+	keep(ProjectSettings.globalize_path("res://../%s_dusk.png"%prefix))
 func sites():
 	# One look at each kind of new place.
 	var want={"hoop":15.,"swing":13.,"statue":9.,"fuel":20.,"busstop":9.,"goal":26.,"net":20.,"grave0":13.,"gazebo":15.,"fountain":14.,"subway":10.}

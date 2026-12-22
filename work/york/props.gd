@@ -162,28 +162,28 @@ func make():
 	k.tube(Vector3(-2.4,0,-.3),Vector3(-2.4,2.75,-.3),.035,.035,STEEL,.5,.6)
 	k.soft(at(-2.4,2.5,-.3),Vector3(.04,.5,.42),.015,Color(.04,.2,.42),.4)
 	done("shelter",k)
-	# Fences, stretched to fit
+	# Fences, stretched to fit. Plain boxes: there are thousands, and rounded edges on them cost more than the rest of the street.
 	k=Kit.new()
 	var paint=Color(.86,.86,.83)
-	for y in [.3,.78]: k.soft(at(.5,y,0),Vector3(1,.07,.035),.01,paint)
+	for y in [.3,.78]: k.box(at(.5,y,0),Vector3(1,.07,.035),paint)
 	for i in 8:
 		var x=(i+.5)/8.
-		k.soft(at(x,.53,-.03),Vector3(.075,.92,.022),.008,paint)
+		k.box(at(x,.53,-.03),Vector3(.075,.92,.022),paint)
 		k.box(at(x,.985,-.03,Vector3(0,0,PI/4)),Vector3(.053,.053,.022),paint)
-	k.soft(at(0,.56,.02),Vector3(.1,1.16,.1),.015,paint)
+	k.box(at(0,.56,.02),Vector3(.1,1.16,.1),paint)
 	done("picket",k)
 	k=Kit.new()
 	for i in 9:
 		var tone=TIMBER*rng.randf_range(1.45,1.95)
 		tone.a=1
-		k.soft(at((i+.5)/9.,.9+rng.randf()*.02,0),Vector3(.107,1.72,.022),.006,tone,.95)
+		k.box(at((i+.5)/9.,.9+rng.randf()*.02,0),Vector3(.107,1.72,.022),tone,.95)
 	for y in [.35,1.45]: k.box(at(.5,y,.03),Vector3(1,.09,.035),TIMBER*1.4)
-	k.soft(at(0,.95,.03),Vector3(.1,1.95,.1),.012,TIMBER*1.3,.95)
+	k.box(at(0,.95,.03),Vector3(.1,1.95,.1),TIMBER*1.3,.95)
 	done("panel",k)
 	k=Kit.new()
 	for y in [.25,1.02]: k.box(at(.5,y,0),Vector3(1,.035,.03),DARK,.4,.6)
-	for i in 8: k.tube(Vector3((i+.5)/8.,.1,0),Vector3((i+.5)/8.,1.2,0),.009,.009,DARK,.4,.6)
-	k.soft(at(0,.65,0),Vector3(.06,1.35,.06),.01,DARK,.4,.6)
+	for i in 8: k.box(at((i+.5)/8.,.65,0),Vector3(.017,1.1,.017),DARK,.4,.6)
+	k.box(at(0,.65,0),Vector3(.06,1.35,.06),DARK,.4,.6)
 	done("iron",k)
 	shrubs()
 	meshes.merge(preload("res://places.gd").new().make(mat))
@@ -236,12 +236,12 @@ func shrubs():
 	# Grass tuft: curved tapered blades.
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 14:
+	for i in 27:
 		var a=rng.randf()*TAU
-		var root=Vector3(rng.randfn()*.11,0,rng.randfn()*.11)
+		var root=Vector3(rng.randf_range(-.29,.29),0,rng.randf_range(-.29,.29))
 		var out=Vector3(cos(a),0,sin(a))
-		var wide=Vector3(-out.z,0,out.x)*.011
-		var h=rng.randf_range(.10,.21)
+		var wide=Vector3(-out.z,0,out.x)*.0062
+		var h=rng.randf_range(.055,.135)
 		var lean=rng.randf_range(.02,.1)
 		var mid=root+out*lean*.35+Vector3.UP*h*.6
 		var tip=root+out*lean+Vector3.UP*h

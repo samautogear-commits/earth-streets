@@ -227,7 +227,8 @@ func update(dt):
 	if inside!=was_inside:
 		# The mirrors take the time that corner shading would.
 		was_inside=inside
-		town.env.ssao_enabled=not inside
+		town.gfx.cabin=inside
+		town.gfx.shade()
 	if inside and tick%mirror_every==0:
 		var b=car.global_transform
 		rear_cam.global_transform=Transform3D(b.basis.orthonormalized()*Basis(Vector3.UP,PI),b*Vector3(0,1.32,.3))
@@ -238,9 +239,6 @@ func update(dt):
 	probe_wait-=dt
 	if probe.visible and probe_wait<0.:
 		probe_wait=.30 if absf(v)>1. else 2.5
-		var sky=town.env.sky.sky_material
-		for k in ["day","warm","cloudy","drift"]:
-			var x=sky.get_shader_parameter(k)
-			if x!=null: dome.material_override.set_shader_parameter(k,x)
+		town.gfx.tint(dome.material_override)
 		dome.global_position=car.global_position
 		probe.global_position=car.global_position+Vector3(0,.2+.002*(tick%7),0)

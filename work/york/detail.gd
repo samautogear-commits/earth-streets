@@ -10,7 +10,7 @@ const AWNING=[Color(.40,.07,.07),Color(.06,.22,.16),Color(.08,.13,.28),Color(.55
 # What the map says is here decides the kind of shop; the names stay invented.
 const KINDS={
 	"restaurant":["THE COPPER POT","OLIVE & THYME","NOODLE HOUSE","GOLDEN PIZZA","HARBOR GRILL","LITTLE SPOON","SAFFRON TABLE"],"fast_food":["QUICK BITE","BURGER BARN","TACO CORNER","FRY STATION"],
-	"cafe":["CORNER CAFÃ‰","MORNING CUP","BEAN STREET","THE DAILY GRIND"],"bar":["THE FOX & LANTERN","BLUE NOTE BAR","THE LAST CALL"],"beer":["THE OLD OAK","THE CROOKED CROWN"],
+	"cafe":["CORNER CAFÉ","MORNING CUP","BEAN STREET","THE DAILY GRIND"],"bar":["THE FOX & LANTERN","BLUE NOTE BAR","THE LAST CALL"],"beer":["THE OLD OAK","THE CROOKED CROWN"],
 	"bakery":["MAPLE BAKERY","WARM CRUST"],"bank":["TOWN SAVINGS","FIRST TRUST"],"clothing_store":["THREAD & NEEDLE","CITY WARDROBE","SOFT COTTON"],"grocery":["GREEN GROCER","FRESH BASKET","DAILY MARKET"],
 	"pharmacy":["TOWN PHARMACY"],"hairdresser":["THE BARBER","SHEAR STYLE"],"lodging":["GRAND STAR HOTEL","PARKSIDE INN","HOTEL MERIDIAN"],"library":["YORK BOOKS","PAPER TRAIL BOOKS"],"art_gallery":["WHITE WALL GALLERY","STUDIO NINE"],
 	"museum":["CITY MUSEUM"],"theatre":["ROYAL THEATRE","STAR PLAYHOUSE"],"cinema":["THE PALACE CINEMA"],"laundry":["SPIN CYCLE LAUNDRY"],"dentist":["BRIGHT SMILE DENTAL"],"doctors":["FAMILY DOCTORS"],"hospital":["CITY CLINIC"],
@@ -342,7 +342,7 @@ func shopfront(info):
 		for j in panes:
 			var x=-w*.5+(j+.5)*w/panes
 			var is_door=absf(x-doorway)<w/panes*.55
-			kit.box(t*Transform3D(Basis(),Vector3(x,1.2 if is_door else 1.6,.15)),Vector3(w/panes-.1,2.3 if is_door else 2.1,.03),Color(.10,.13,.145),.06,.35,5.)
+			kit.box(t*Transform3D(Basis(),Vector3(x,1.2 if is_door else 1.6,.15)),Vector3(w/panes-.1,2.3 if is_door else 2.1,.03),Color(.10,.13,.145),.06,.35,6.)
 			if is_door: kit.tube(t*Vector3(x+.3,.9,.21),t*Vector3(x+.3,1.4,.21),.018,.018,Color(.7,.7,.7),.3,.9)
 		kit.box(t*Transform3D(Basis(),Vector3(0,3.05,.2)),Vector3(w+.2,.62,.16),tone,.5)
 		if r.randf()<.7:

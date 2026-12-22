@@ -1,0 +1,140 @@
+extends Node
+# Picture quality: four levels, the camera lens pass, reflections of the street, and shadows under cars.
+const LEVELS=["Low","Medium","High","Ultra"]
+# scale, anti-aliasing, shadow map, shadow distance, corner shading, bounced light, reflections every (s)
+const ROWS=[
+	[.67,Viewport.MSAA_DISABLED,2048,90.,false,false,0.],
+	[.85,Viewport.MSAA_2X,4096,130.,true,false,1.6],
+	[1.,Viewport.MSAA_4X,4096,140.,true,false,.7],
+	[1.,Viewport.MSAA_4X,8192,260.,true,true,.35]]
+var town
+var level=2
+var row=ROWS[2]
+var layer=CanvasLayer.new()
+var pane=ColorRect.new()
+var probe=ReflectionProbe.new()
+var dome=MeshInstance3D.new()
+var probe_at=Vector3.INF
+var probe_wait=0.
+var probe_hour=-9.
+var cabin=false
+var patch
+# Heavy views drop the drawing size a little, so movement stays at 60 pictures a second.
+var ease=1.
+var ease_wait=6.
+var cost=12.
+func setup(owner):
+	town=owner
+	# Behind the interface, in front of the world.
+	layer.layer=-1
+	add_child(layer)
+	layer.add_child(pane)
+	pane.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pane.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	pane.material=ShaderMaterial.new()
+	pane.material.shader=preload("res://lens.gdshader")
+	town.add_child(probe)
+	probe.size=Vector3(420,260,420)
+	probe.max_distance=230.
+	probe.cull_mask=1|1<<17
+	probe.reflection_mask=1
+	probe.enable_shadows=false
+	probe.box_projection=false
+	probe.ambient_mode=ReflectionProbe.AMBIENT_DISABLED
+	probe.update_mode=ReflectionProbe.UPDATE_ONCE
+	probe.blend_distance=40.
+	probe.mesh_lod_threshold=8.
+	probe.visible=false
+	town.add_child(dome)
+	dome.mesh=SphereMesh.new()
+	dome.mesh.radius=210.
+	dome.mesh.height=420.
+	dome.layers=1<<17
+	dome.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dome.material_override=ShaderMaterial.new()
+	dome.material_override.shader=preload("res://vic_sky.gdshader")
+	town.cam.cull_mask&=~(1<<17)
+	apply()
+func apply():
+	row=ROWS[level]
+	var v=get_viewport()
+	ease=1.
+	ease_wait=6.
+	RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(),true)
+	scale()
+	v.msaa_3d=row[1]
+	RenderingServer.directional_shadow_atlas_set_size(row[2],true)
+	town.sun.directional_shadow_max_distance=row[3]
+	town.env.ssil_enabled=row[5]
+	pane.material.set_shader_parameter("sharp",.32 if row[0]>=1. else .1)
+	shade()
+	probe_at=Vector3.INF
+func shade():
+	# The car's mirrors take the time that corner shading would.
+	town.env.ssao_enabled=row[4] and not cabin
+func cycle():
+	level=(level+1)%LEVELS.size()
+	apply()
+	return LEVELS[level]
+func pack(): return {"level":level}
+func unpack(d):
+	if d is Dictionary: level=clampi(int(d.get("level",2)),0,LEVELS.size()-1)
+	apply()
+func steady(dt):
+	var id=get_viewport().get_viewport_rid()
+	cost=lerpf(cost,RenderingServer.viewport_get_measured_render_time_gpu(id),minf(1.,dt*1.5))
+	ease_wait-=dt
+	if ease_wait>0. or level==3 or town.page!="": return
+	var to=ease
+	if cost>14.8: to=maxf(.78,ease-(.12 if cost>20. else .06))
+	elif cost<14.8*pow(ease/minf(1.,ease+.06),2.)-1.6: to=minf(1.,ease+.06)
+	if is_equal_approx(to,ease): return
+	ease=to
+	ease_wait=1.6
+	scale()
+func scale():
+	var v=get_viewport()
+	var s=row[0]*ease
+	v.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR if s<.995 else Viewport.SCALING_3D_MODE_BILINEAR
+	v.fsr_sharpness=1.1
+	v.scaling_3d_scale=minf(s,1.)
+func update(dt):
+	# No open sky to mirror indoors.
+	town.env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY if town.room==null else Environment.REFLECTION_SOURCE_DISABLED
+	steady(dt)
+	# Glass and paint reflect the street the player is really in.
+	probe_wait-=dt
+	var on=row[6]>0. and town.room==null and town.pos.y<town.land_y(town.pos)+90.
+	probe.visible=on and probe_at!=Vector3.INF
+	if not on or probe_wait>0.: return
+	var here=town.cam.global_position+Vector3.UP*1.2
+	var fast=absf(town.speed)
+	if here.distance_to(probe_at)<maxf(5.,fast*.5) and absf(town.hour-probe_hour)<.12: return
+	probe_wait=row[6]
+	probe_at=here
+	probe_hour=town.hour
+	probe.global_position=here
+	dome.global_position=here
+	tint(dome.material_override)
+	probe.visible=true
+func tint(m):
+	var s=town.env.sky.sky_material
+	for k in ["day","warm","cloudy","drift"]:
+		var x=s.get_shader_parameter(k)
+		if x!=null: m.set_shader_parameter(k,x)
+	m.set_shader_parameter("sun",town.sun.global_basis.z)
+func ground(n,wide=2.15,long=5.2):
+	# One soft dark patch, shared by every car.
+	if patch==null:
+		patch=PlaneMesh.new()
+		patch.size=Vector2.ONE
+		patch.material=ShaderMaterial.new()
+		patch.material.shader=preload("res://contact.gdshader")
+	var m=MeshInstance3D.new()
+	n.add_child(m)
+	m.mesh=patch
+	m.scale=Vector3(wide,1.,long)
+	m.position.y=.035
+	m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visibility_range_end=110.
+	return m

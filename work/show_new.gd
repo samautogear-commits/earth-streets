@@ -3,7 +3,7 @@ extends "res://../show_vic.gd"
 var view
 func run():
 	town=load("res://town.tscn").instantiate()
-	town.savefile="user://claude-qa-28"+part+"-city-qa.bin"
+	town.savefile=own
 	root.add_child(town)
 	await process_frame
 	town.checking=true
@@ -110,7 +110,7 @@ func menu():
 	for i in [0,6,7]:
 		town.open_grid(i)
 		await frames(8)
-		root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../%s_menu%d.png"%[prefix,i]))
+		keep(ProjectSettings.globalize_path("res://../%s_menu%d.png"%[prefix,i]))
 	# Clicks land on what is drawn.
 	var tap=func(p):
 		var e=InputEventMouseButton.new()
@@ -143,7 +143,7 @@ func menu():
 	town.updater.state="ready"
 	town.updater.latest="v2028.9"
 	await frames(4)
-	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../%s_menuup.png"%prefix))
+	keep(ProjectSettings.globalize_path("res://../%s_menuup.png"%prefix))
 func spawn():
 	town.trip("100 York")
 	await settle(40000)
@@ -199,7 +199,7 @@ func world():
 		town.cam.global_position=n.position+n.basis*Vector3(-5.,2.6,-10.)
 		town.cam.look_at(n.position+n.basis*Vector3(0,.8,3))
 		await frames(3)
-		root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../%s_%s.png"%[prefix,name.to_lower()]))
+		keep(ProjectSettings.globalize_path("res://../%s_%s.png"%[prefix,name.to_lower()]))
 		town.close()
 func views():
 	# What the player sees: pilot's seat, chase view, avatar on foot, in a car and on a bike.

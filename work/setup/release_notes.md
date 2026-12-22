@@ -2,6 +2,12 @@
 
 Already have Earth Streets 2028? Press **F5** one last time to get this version. From now on, updating is a button at the top of the menu (**Esc**). New here? Download **Earth-Streets-Setup.exe** and run it.
 
+### New in 2028.5
+- **The whole world looks far more real.** New sky with proper sunlight and drifting clouds, rooms behind windows, relief on brick, roads and bark, mirrored car paint, soft shadows under cars, thicker grass and better night light.
+- **Rooms are rebuilt** with crisp furniture, wood grain, lamp shadows and a view outside.
+- **Graphics setting:** press **Esc** and click **Graphics** for Low, Medium, High or Ultra. The game also eases off by itself in very busy views to stay smooth.
+- **Fixed:** houses and city buildings that stood inside each other, and vehicles that could end up under the ground.
+
 ### New in 2028.4
 - **The Crown Vic has its own page in the menu,** with a real picture and buttons to drive it, call it over, and switch the lights and siren. It now appears in the driving lane of the nearest street, facing the right way.
 - **Your own avatar.** Pick a look or mix your own: skin, hair, beard, cap, clothes, shoes, backpack. You see yourself walking, driving and on bikes.

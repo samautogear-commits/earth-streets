@@ -83,8 +83,12 @@ func soft_box():
 	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
 	return result
 func shape(p,s,c,parent=null,k=0,r=Vector3.ZERO):
-	if k==0 and parent!=null and s.length()<10: k=4
-	var id=str(k)+c
+	# Furniture and walls are matt; only what is outdoors gets the polished finish.
+	var matt=parent!=null and parent==room
+	if k==0 and parent!=null and s.length()<10:
+		# Indoors only cushions are soft; books, shelves and frames have real edges.
+		if not matt or (s.x+s.y+s.z-maxf(s.x,maxf(s.y,s.z))-minf(s.x,minf(s.y,s.z))>.42 and maxf(s.x,maxf(s.y,s.z))<1.1): k=4
+	var id=str(k)+c+("m" if matt else "")
 	if not meshes.has(id):
 		var m
 		if k==6: m=QuadMesh.new()
@@ -93,14 +97,14 @@ func shape(p,s,c,parent=null,k=0,r=Vector3.ZERO):
 		elif k==1:
 			m=SphereMesh.new()
 			m.height=1
-			m.radial_segments=10
-			m.rings=5
+			m.radial_segments=32 if matt else 10
+			m.rings=16 if matt else 5
 		else:
 			m=CylinderMesh.new()
 			m.height=1
 			m.radial_segments=12
 			if k==3: m.top_radius=0
-		var mat=StandardMaterial3D.new()
+		var mat:Material=StandardMaterial3D.new()
 		mat.albedo_color=Color(c)
 		mat.roughness=0.78
 		if c=="fff39c" or c=="49ffdf":
@@ -121,10 +125,20 @@ func shape(p,s,c,parent=null,k=0,r=Vector3.ZERO):
 			mat.cull_mode=BaseMaterial3D.CULL_DISABLED
 			mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 			mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		if c in ["304854","3d5358","536470","293e4c","5e717b"]:
+			# Window glass that mirrors the street, with a room behind it.
+			mat=ShaderMaterial.new()
+			mat.shader=preload("res://window.gdshader")
 		if c==glass:
 			mat.metallic=.52
 			mat.roughness=.22
-		if k==4 and c not in [dark,ink,wood]:
+		if matt and mat is StandardMaterial3D and not mat.emission_enabled and k!=6:
+			mat=ShaderMaterial.new()
+			mat.shader=preload("res://indoor.gdshader")
+			mat.set_shader_parameter("tint",Color(c))
+			mat.set_shader_parameter("gloss",.4 if c in [white,dark] else .14)
+			mat.set_shader_parameter("view",1. if c=="abcddd" else 0.)
+		elif k==4 and mat is StandardMaterial3D and c not in [dark,ink,wood]:
 			mat.roughness=.31
 			mat.metallic=.21
 		if k==4: m.surface_set_material(0,mat)
@@ -216,6 +230,9 @@ var lamps=[]
 var street_lights=[]
 var hand=Node3D.new()
 var mixer=preload("res://mixer.gd").new()
+var gfx=preload("res://gfx.gd").new()
+var reliefs=[preload("res://relief0.png"),preload("res://relief1.png"),preload("res://relief2.png"),preload("res://relief3.png")]
+var cloud_shift=0.
 func _ready():
 	get_tree().auto_accept_quit=false
 	add_child(mixer)
@@ -242,28 +259,33 @@ func _ready():
 	sky.ground_horizon_color=Color("ffecd3")
 	env.sky.sky_material=cloud_sky()
 	env.sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
-	env.sky.radiance_size=Sky.RADIANCE_SIZE_128
+	env.sky.radiance_size=Sky.RADIANCE_SIZE_256
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode=Environment.TONE_MAPPER_ACES
-	env.tonemap_white=6.
+	env.tonemap_mode=Environment.TONE_MAPPER_AGX
 	env.ssao_enabled=true
-	env.ssao_radius=1.6
-	env.ssao_intensity=1.9
+	env.ssao_radius=2.2
+	env.ssao_intensity=2.6
+	env.ssao_power=1.35
+	env.ssao_light_affect=.12
+	env.ssil_radius=6.
+	env.ssil_intensity=.9
 	env.glow_enabled=true
-	env.glow_intensity=.45
-	env.glow_bloom=.03
-	env.glow_hdr_threshold=1.25
+	env.glow_intensity=.55
+	env.glow_bloom=.02
+	env.glow_hdr_threshold=1.6
+	env.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
 	env.adjustment_enabled=true
-	env.adjustment_saturation=1.04
-	env.tonemap_exposure=.76
+	env.adjustment_saturation=1.13
+	env.adjustment_contrast=1.14
+	env.tonemap_exposure=.82
 	env.ssr_max_steps=40
 	env.ssr_fade_in=.12
 	env.ssr_depth_tolerance=.35
 	env.fog_enabled=true
 	env.fog_density=.00016
 	env.fog_aerial_perspective=.75
-	env.fog_sun_scatter=.12
+	env.fog_sun_scatter=.22
 	cam.environment=env
 	add_child(sun)
 	sun.shadow_enabled=true
@@ -271,7 +293,10 @@ func _ready():
 	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_blend_splits=true
 	sun.light_angular_distance=.5
-	sun.shadow_blur=1.2
+	sun.shadow_blur=1.
+	sun.directional_shadow_split_1=.06
+	sun.directional_shadow_split_2=.17
+	sun.directional_shadow_split_3=.42
 	sun.light_color=Color("ffe4bb")
 	add_child(beam)
 	beam.spot_range=48
@@ -282,9 +307,12 @@ func _ready():
 		add_child(lamp)
 		lamp.light_color=Color("ffce8e")
 		lamp.omni_range=27
-		lamp.omni_attenuation=1.1
+		lamp.omni_attenuation=1.35
+		lamp.light_specular=.25
 		lamp.visible=false
 		lamps.append(lamp)
+	add_child(gfx)
+	gfx.setup(self)
 	planet_start()
 	add_child(life)
 	life.setup(self)
@@ -791,16 +819,19 @@ func _process(delta):
 			if n.has_meta("vic"): n.get_meta("vic").update(dt)
 	sun.rotation=Vector3(-.05-light*1.0,(hour-12)*.22+.55,0)
 	var warm=smoothstep(.55,.05,light)
-	sun.light_color=Color(1.,.955,.88).lerp(Color(1.,.55,.28),warm)
+	sun.light_color=Color(1.,.945,.86).lerp(Color(1.,.56,.27),warm)
 	var grey=smoothstep(.55,1.,life.cloud)
-	sun.light_energy=smoothstep(.0,.35,light)*1.75*lerpf(1.,.20,grey)
+	sun.light_energy=smoothstep(.0,.30,light)*3.1*lerpf(1.,.10,grey)
 	sun.shadow_opacity=1.-.7*grey
 	sun.visible=light>.001
 	# Moonlight: the sky alone leaves the ground black at night.
 	env.ambient_light_color=Color(.50,.62,.95)
 	env.ambient_light_sky_contribution=lerpf(1.,.25,dusk)
-	env.ambient_light_energy=lerpf(.62,.46,dusk)*lerpf(1.,.86,grey)+life.flash*.9*(.4+dusk)
+	env.ambient_light_energy=lerpf(.80,1.15,dusk)*lerpf(1.,1.15,grey)+life.flash*.9*(.4+dusk)
 	env.background_energy_multiplier=1.
+	# Eyes adapt after dark.
+	env.tonemap_exposure=lerpf(.82,1.22,dusk)
+	env.adjustment_contrast=lerpf(1.14,1.03,dusk)
 	env.fog_light_color=Color(.62,.74,.88).lerp(Color(.80,.52,.38),warm*(1.-dusk)).lerp(Color(.02,.03,.055),dusk)
 	env.fog_light_energy=.9*lerpf(1.,.78,grey*(1.-dusk))
 	env.fog_density=.00016+pow(life.mist,2.6)*.0085+life.rain_now*.0006+life.snow_now*.0016
@@ -811,7 +842,9 @@ func _process(delta):
 	sky1.set_shader_parameter("cloudy",snappedf(life.cloud,.02))
 	sky1.set_shader_parameter("flash",snappedf(life.flash,.1))
 	sky1.set_shader_parameter("warm",warm*(1.-dusk*.8))
-	sky1.set_shader_parameter("drift",floorf(elapsed*.5)*.002)
+	sky1.set_shader_parameter("drift",floorf(elapsed*.1)*.01)
+	RenderingServer.global_shader_parameter_set("cloud_shift",fmod(elapsed*.0022,400.))
+	gfx.update(dt)
 	RenderingServer.global_shader_parameter_set("night",dusk)
 	sfx()
 	if page=="" and ride<0 and not skateboard and gun<0: aim_build()
@@ -1137,7 +1170,7 @@ func save_game():
 	for b in (outside_objects if room!=null else builds): made.append([b[0].position,b[1],record_spot(b[0])])
 	var f=FileAccess.open(savefile,FileAccess.WRITE)
 	if not f: push_error("Save failed: ",FileAccess.get_open_error())
-	if f: f.store_var([outside_pos if room!=null else pos,outside_yaw if room!=null else yaw,ride,speed,data,made,hour,photo,elapsed,muted,gun,selection,places,pin,[attitude,air_velocity,rates,throttle,flap,level,on_ground,wheel_mode,wheel_angle,auto_launch],quick,active_slot,output,db,room_items,anchor,play.pack(),mixer.pack()])
+	if f: f.store_var([outside_pos if room!=null else pos,outside_yaw if room!=null else yaw,ride,speed,data,made,hour,photo,elapsed,muted,gun,selection,places,pin,[attitude,air_velocity,rates,throttle,flap,level,on_ground,wheel_mode,wheel_angle,auto_launch],quick,active_slot,output,db,room_items,anchor,play.pack(),mixer.pack(),gfx.pack()])
 func resume_game():
 	var path=savefile
 	# First start: carry on from the older game, whose own save is only read, never written.
@@ -1172,6 +1205,7 @@ func resume_game():
 	if v.size()>19: room_items=v[19]
 	if v.size()>21: play.unpack(v[21])
 	if v.size()>22: mixer.unpack(v[22])
+	if v.size()>23: gfx.unpack(v[23])
 	if v.size()>18:
 		output=v[17]
 		db=v[18]
@@ -1276,7 +1310,7 @@ func lane_clear(p,way):
 	for c in cars:
 		if c.position.distance_to(p)<5.2: return false
 	return true
-const tools_list=["Walk","Skateboard","Sunrise","Noon","Sunset","Midnight","Photo","Map","Clear GPS","Save spot","Undo build","Sound","Fullscreen","Save game","Controls","Save & quit","Test sound  /  U","Change output","Volume down","Volume up","Check for updates","Taxi job","Delivery job","Race","Weather  /  O","Live weather","Radio  /  N","Drone camera  /  F3","Stop job","Undercover Crown Vic","Sound settings  /  U"]
+const tools_list=["Walk","Skateboard","Sunrise","Noon","Sunset","Midnight","Photo","Map","Clear GPS","Save spot","Undo build","Sound","Fullscreen","Save game","Controls","Save & quit","Test sound  /  U","Change output","Volume down","Volume up","Check for updates","Taxi job","Delivery job","Race","Weather  /  O","Live weather","Radio  /  N","Drone camera  /  F3","Stop job","Undercover Crown Vic","Sound settings  /  U","Graphics"]
 const filters=[["All","Cars","Bikes","Trucks","Other"],["All","Planes","Helicopters","Jets"],["All","Pistol","Carbine","Scattergun","SMG","Marksman","Revolver","Burst","Heavy","Compact","Longshot"],["All","Build","Items","Blocks","Mobs","Other"],["All","Cities","Airfields","Local"],["All"],[],[]]
 var deck
 var rider
@@ -1314,7 +1348,7 @@ func prepare():
 	for s in places:
 		entries[4].append([s,s,"Airfields" if s.ends_with(" Air") else ("Local" if s=="100 York" or s.begins_with("Spot") else "Cities"),lime])
 	# Sound settings sits next to the sound switch; testing, speakers and volume live inside it.
-	for i in [0,1,2,3,4,5,6,7,29,30,11,24,25,26,20,21,22,23,28,14,8,9,10,27,12,13,15]: entries[5].append([tools_list[i],i,"",lime])
+	for i in [0,1,2,3,4,5,6,7,31,29,30,11,24,25,26,20,21,22,23,28,14,8,9,10,27,12,13,15]: entries[5].append([tools_list[i],i,"",lime])
 func refresh(t=""):
 	filtered.clear()
 	offset=0
@@ -1458,6 +1492,7 @@ func choose(row,right=false):
 				27: play.toggle_drone()
 				29: bring_vic()
 				30: open_sound()
+				31: note("Graphics   •   "+gfx.cycle())
 				28:
 					if play.job!="": play.cancel("Job stopped")
 				18,19:
@@ -1675,7 +1710,7 @@ func glyph(x,y,row):
 			ui.draw_circle(Vector2(x,y-6),14,Color(lime))
 			ui.draw_circle(Vector2(x,y-6),6,Color(dark))
 			box(x-2,y+5,4,14,lime)
-		5: label(x-15,y+9,["↗","»","◔","☀","◕","☾","◉","⌖","×","+","↶","♫","□","↓","?","×","♫","⇆","−","+","↻","$","▣","⚑","☂","☁","♪","◎","×","★","♬"][i],29,lime,true)
+		5: label(x-15,y+9,["↗","»","◔","☀","◕","☾","◉","⌖","×","+","↶","♫","□","↓","?","×","♫","⇆","−","+","↻","$","▣","⚑","☂","☁","♪","◎","×","★","♬","◐"][i],29,lime,true)
 func grid():
 	box(0,0,1280,720,"0d1218f7",0)
 	label(43,53,"EARTH",32,lime,true)
@@ -1709,6 +1744,7 @@ func grid():
 		else: glyph(x+115,y+35,row)
 		var txt=row[0]
 		if tab==5 and row[1]==11: txt="Sound off" if muted else "Sound on"
+		if tab==5 and row[1]==31: txt="Graphics  "+gfx.LEVELS[gfx.level]
 		if tab==5 and row[1]==20: txt=updater.status()
 		if tab==5 and row[1]==25: txt="Live weather  on" if life.live else "Live weather  off"
 		if txt.length()>26: txt=txt.left(24)+"…"
@@ -2361,6 +2397,17 @@ func gun_previews():
 func cloud_sky():
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://sky.gdshader")
+	var puff=NoiseTexture3D.new()
+	puff.width=64
+	puff.height=64
+	puff.depth=64
+	puff.seamless=true
+	puff.noise=FastNoiseLite.new()
+	puff.noise.noise_type=FastNoiseLite.TYPE_PERLIN
+	puff.noise.frequency=.055
+	puff.noise.fractal_octaves=4
+	puff.noise.seed=2028
+	mat.set_shader_parameter("puff",puff)
 	return mat
 
 func york_ground(x,z):
@@ -2384,6 +2431,7 @@ func york_town():
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://brick.gdshader")
 	mat.set_shader_parameter("brick",tiles[2])
+	mat.set_shader_parameter("relief",reliefs[2])
 	var top_st=SurfaceTool.new()
 	top_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var cap=StandardMaterial3D.new()
@@ -2605,7 +2653,8 @@ func dress(part,c):
 			car_glass=StandardMaterial3D.new()
 			car_glass.vertex_color_use_as_albedo=true
 			car_glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-			car_glass.metallic=.3
+			car_glass.metallic=0.
+			car_glass.metallic_specular=.9
 			car_glass.roughness=.05
 		part.set_surface_override_material(1,car_glass)
 		part.set_surface_override_material(0,coat(c))
@@ -2615,6 +2664,7 @@ func sedan(n,c,npc,kind=""):
 		kind=street_types[car_count%street_types.size()]
 		car_count+=1
 	n.set_meta("kind",kind)
+	gfx.ground(n)
 	var near=dress(mount(n,car_model(kind,true,npc)),c)
 	near.visibility_range_end=42 if npc else 80
 	near.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2648,7 +2698,7 @@ func light_lamps(dusk):
 	if beam.visible:
 		var b=cars[ride].basis.orthonormalized()
 		beam.transform=Transform3D(b*Basis(Vector3.RIGHT,-.07),pos+b.y*.75-b.z*2.3)
-		beam.light_energy=dusk*9.
+		beam.light_energy=dusk*22.
 	for l in lamps: l.visible=l.visible and dusk>.05 and room==null
 	if dusk<=.05 or room!=null or Time.get_ticks_msec()<lamp_time: return
 	lamp_time=Time.get_ticks_msec()+400
@@ -2661,7 +2711,7 @@ func light_lamps(dusk):
 	for j in lamps.size():
 		lamps[j].visible=j<spots.size()
 		if j<spots.size(): lamps[j].position=spots[j][1]
-		lamps[j].light_energy=dusk*9.
+		lamps[j].light_energy=dusk*30.
 var beam=SpotLight3D.new()
 var lean=Vector2.ZERO
 func roll_wheels(n,dt,turn):
@@ -2920,6 +2970,10 @@ func enter_room(w):
 	lamp.light_energy=1.33
 	lamp.omni_range=10.8
 	lamp.omni_attenuation=.52
+	lamp.light_specular=.3
+	lamp.shadow_enabled=true
+	lamp.shadow_bias=.04
+	lamp.shadow_blur=2.2
 	var sky_lamp=OmniLight3D.new()
 	room.add_child(sky_lamp)
 	sky_lamp.position=Vector3(-4.3,2,-2.5)
@@ -2927,6 +2981,7 @@ func enter_room(w):
 	sky_lamp.omni_range=7.8
 	sky_lamp.light_energy=1.48
 	sky_lamp.omni_attenuation=.66
+	sky_lamp.light_specular=.3
 	furnishing(Vector3(0,-.11,0),Vector3(12.5,.2,10.4),timber)
 	furnishing(Vector3(0,3.98,0),Vector3(12.5,.25,10.4),wall)
 	for j in 37: furnishing(Vector3(0,0,-4.96+j*.276),Vector3(12,.016,.265),Color(timber).darkened((j*7%11)*.009).to_html(false))
@@ -3230,12 +3285,19 @@ func attach_part(chunk):
 	mat.set_shader_parameter("grass",tiles[3])
 	mat.set_shader_parameter("paving",tiles[1])
 	mat.set_shader_parameter("asphalt",tiles[0])
+	mat.set_shader_parameter("grass_relief",reliefs[3])
+	mat.set_shader_parameter("paving_relief",reliefs[1])
+	mat.set_shader_parameter("asphalt_relief",reliefs[0])
 	mat.set_shader_parameter("streets",chunk.get_meta("streets"))
 	var terrain=mount(root,terrain_mesh(chunk))
 	terrain.material_override=mat
 	terrain.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunks[id]=[chunk,root,terrain]
 	register(chunk)
+	# Nothing waits underground once the real height is known.
+	for i in cars.size():
+		var p=cars[i].position
+		if i!=ride and tile_coord(p)==id and p.y<land_y(p)-.5: cars[i].position.y=land_y(p)
 	if tile_coord(pos)==id and room==null and is_node_ready():
 		if ride<0 or types[ride]==0:
 			pos.y=land_y(pos)
@@ -3423,6 +3485,8 @@ func planet_start():
 	world_mat.shader=preload("res://walls.gdshader")
 	world_mat.set_shader_parameter("facade",preload("res://facade.png"))
 	world_mat.set_shader_parameter("brick",tiles[2])
+	world_mat.set_shader_parameter("brick_relief",reliefs[2])
+	world_mat.set_shader_parameter("facade_relief",preload("res://facade_relief.png"))
 	world_mat.set_shader_parameter("paving",tiles[1])
 	york=Vector3(1567.701,0,762.424)
 	york_prev=york
@@ -3621,18 +3685,18 @@ func borrow(spot):
 func grow_grass(list,p,origin):
 	var data=PackedFloat32Array()
 	var r=RandomNumberGenerator.new()
-	var step=.74
-	for j in range(floori((p.z-36)/step),floori((p.z+36)/step)):
-		for i in range(floori((p.x-36)/step),floori((p.x+36)/step)):
+	var step=.5
+	for j in range(floori((p.z-27)/step),floori((p.z+27)/step)):
+		for i in range(floori((p.x-27)/step),floori((p.x+27)/step)):
 			r.seed=(i+origin.x*2531)*73856093^(j+origin.y*2531)*19349663
 			var q=Vector2(i+r.randf(),j+r.randf())*step
-			if q.distance_squared_to(Vector2(p.x,p.z))>1296: continue
+			if q.distance_squared_to(Vector2(p.x,p.z))>729: continue
 			for row in list:
 				var v=q-Vector2(row[1].x,row[1].z)
 				if v.x<0 or v.y<0 or v.x>=side or v.y>=side: continue
 				var tint=row[0].soil(v)
 				if tint.r>.06 or tint.g>.6 or row[0].built(v): break
-				var s=r.randf_range(.7,1.35)
+				var s=r.randf_range(.75,1.3)
 				var a=r.randf()*TAU
 				data.append_array(PackedFloat32Array([cos(a)*s,0,sin(a)*s,q.x,0,s*r.randf_range(.7,1.2),0,row[0].height(v)-.055,-sin(a)*s,0,cos(a)*s,q.y]))
 				break
@@ -3646,7 +3710,7 @@ func grass_step():
 		if made[1]==anchor and made[0].size():
 			grass_node=many(self,props.meshes["grass"],made[0],false)
 			grass_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if room!=null or pos.distance_to(grass_at)<7 or pos.y>land_y(pos)+30 or absf(speed)>32: return
+	if room!=null or pos.distance_to(grass_at)<5 or pos.y>land_y(pos)+30 or absf(speed)>32: return
 	var list=[]
 	for id in chunks:
 		var q=pos-relative(id)
@@ -3679,9 +3743,9 @@ func plant_near():
 			nameplate.text=desc[1]
 			nameplate.position=p+Vector3.UP*(3.6 if desc[2]=="transportation_name" else 5.8)
 			nameplate.font_size=44
-			nameplate.pixel_size=.009
+			nameplate.pixel_size=.0062
 			nameplate.outline_size=8
-			nameplate.modulate=Color("fff8e4")
+			nameplate.modulate=Color(1.,.97,.9,.72)
 			nameplate.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 			nameplate.visibility_range_end=67
 			nearby_labels.append(nameplate)
@@ -3697,7 +3761,7 @@ func add_limb(st,p,q,r,c,taper=.55,sides=6):
 		var v=right*cos(b)+front*sin(b)
 		for row in [[p+u,u,0],[p+v,v,0],[q+taper*v,v,1],[p+u,u,0],[q+taper*v,v,1],[q+taper*u,u,1]]:
 			st.set_color(bark)
-			st.set_uv(Vector2(j/float(sides),row[2]))
+			st.set_uv(Vector2((j if row[1]==u else j+1)/float(sides),row[2]))
 			st.set_normal(row[1].normalized())
 			st.add_vertex(row[0])
 func add_leaves(st,p,facing,up,size,c,pine,normal):
@@ -3723,11 +3787,11 @@ func create_trees():
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://leaf.gdshader")
 	mat.set_shader_parameter("leaves",preload("res://leaves.png"))
-	mat.set_shader_parameter("span",Vector2(0,190))
+	mat.set_shader_parameter("span",Vector2(0,115))
 	var far_mat=mat.duplicate()
-	far_mat.set_shader_parameter("span",Vector2(190,99999))
+	far_mat.set_shader_parameter("span",Vector2(115,99999))
 	var spin=func(): return Vector3(random.randfn(),random.randfn(),random.randfn()).normalized()
-	var species=[[.635,.36,.335,"55812f","5b4a3d"],[.6,.44,.33,"47702b","4d4239"],[.665,.33,.31,"6d9038","66584b"],[.63,.255,.345,"82a048","bdb8ab"]]
+	var species=[[.635,.36,.335,"55812f","5b4a3d"],[.6,.44,.33,"47702b","4d4239"],[.665,.33,.31,"6a8a3a","5d5046"],[.63,.255,.345,"7c9748","8d877b"]]
 	for k in 5:
 		var st=SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)

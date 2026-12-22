@@ -5,8 +5,7 @@ global uniform float snow_cover;
 varying vec3 facing;
 varying float flat_up;
 varying vec3 spot;
-float grain(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-float soft(vec2 p){vec2 i=floor(p);vec2 f=fract(p);f=f*f*(3.-2.*f);return mix(mix(grain(i),grain(i+vec2(1.,0.)),f.x),mix(grain(i+vec2(0.,1.)),grain(i+vec2(1.)),f.x),f.y);}
+#include "res://relief.gdshaderinc"
 void vertex(){
 	facing=MODELVIEW_NORMAL_MATRIX*NORMAL;
 	flat_up=NORMAL.y;
@@ -16,9 +15,13 @@ void fragment(){
 	NORMAL=normalize(facing);
 	// A little wear, so paint, turf and gravel are not one flat colour.
 	float close=1.-smoothstep(25.,90.,length(VERTEX));
-	vec3 c=COLOR.rgb*.82*(1.+(soft(spot.xz*7.)-.5)*.34*close+(soft(spot.xz*.5)-.5)*.16);
+	vec3 c=COLOR.rgb*.82*(1.+(soft(spot.xz*19.)-.5)*.16*close+(soft(spot.xz*.5)-.5)*.16);
 	c*=mix(1.,.66,rain_wet);
-	ROUGHNESS=mix(.85,.42,rain_wet);
+	// Traffic scuffs paint off in small flakes.
+	float flake=smoothstep(.60,.76,soft(spot.xz*31.)*.5+soft(spot.xz*67.)*.3+soft(spot.xz*3.)*.2);
+	c=mix(c,vec3(.085),flake*.38*close*step(.5,flat_up)*step(.45,COLOR.r));
+	ROUGHNESS=mix(.80,.35,rain_wet);
+	SPECULAR=.35;
 	if(COLOR.a<.9){
 		// Swimming pools.
 		vec2 w=vec2(soft(spot.xz*1.6+TIME*.5),soft(spot.xz*1.6-TIME*.45+7.))-.5;

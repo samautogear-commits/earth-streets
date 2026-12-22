@@ -9,4 +9,4 @@ func tower():
 		town.cam.global_position=town.spawn+Vector3(46,9,62)
 		town.cam.look_at(town.spawn+Vector3(-25,14,-20))
 		await frames(4)
-		root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../%s_tower%d.png"%[prefix,int(h)]))
+		keep(ProjectSettings.globalize_path("res://../%s_tower%d.png"%[prefix,int(h)]))

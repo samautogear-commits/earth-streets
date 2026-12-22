@@ -22,5 +22,5 @@ func near(n,off,aim,label):
 	town.cam.look_at(n.global_transform*aim)
 	town.cam.fov=40
 	await frames(3)
-	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../%s_%s.png"%[prefix,label]))
+	keep(ProjectSettings.globalize_path("res://../%s_%s.png"%[prefix,label]))
 	print("SNAP ",label)

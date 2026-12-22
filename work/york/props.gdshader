@@ -7,12 +7,15 @@ global uniform float signal_clock;
 global uniform float rain_wet;
 global uniform float snow_cover;
 varying float flat_up;
+varying vec3 at;
+#include "res://relief.gdshaderinc"
 varying vec3 facing;
 varying flat vec4 tag;
 void vertex(){
 	facing=MODELVIEW_NORMAL_MATRIX*NORMAL;
 	tag=INSTANCE_CUSTOM;
 	flat_up=NORMAL.y;
+	at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 }
 void fragment(){
 	NORMAL=normalize(facing);
@@ -26,6 +29,22 @@ void fragment(){
 		if(state==kind)EMISSION=COLOR.rgb*3.4;
 		else ALBEDO=COLOR.rgb*.12;
 	}
-	if(kind==4)EMISSION=vec3(1.,.78,.47)*(.05+night*4.);
+	if(kind==4)EMISSION=vec3(1.,.80,.52)*(.05+night*9.);
 	if(kind==5)EMISSION=vec3(1.,.72,.40)*night*.4;
+	if(kind==6){
+		// Shop window: shelves, goods and lamps behind glass.
+		vec2 q=vec2(at.x+at.z,at.y);
+		float shelf=fract(q.y*1.55);
+		vec2 id=vec2(floor(q.x*4.6),floor(q.y*1.55));
+		float tall=.25+.6*rnd(id+3.);
+		float item=step(shelf,tall)*step(.10,fract(q.x*4.6))*step(.22,rnd(id+9.));
+		vec3 tone=mix(vec3(.55,.20,.14),mix(vec3(.18,.34,.42),vec3(.72,.62,.38),rnd(id+5.)),step(.35,rnd(id)));
+		vec3 inn=mix(vec3(.34,.29,.23),tone*.62,item)*(1.-.55*smoothstep(.93,.97,shelf));
+		float fall=.45+.85*soft(vec2(q.x*.55,2.));
+		ALBEDO=inn*.16;
+		ROUGHNESS=.05;
+		METALLIC=0.;
+		SPECULAR=.85;
+		EMISSION=inn*vec3(1.,.80,.56)*fall*(.05+night*1.5);
+	}
 }

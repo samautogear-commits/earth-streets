@@ -36,6 +36,14 @@ snow_cover={
 "type": "float",
 "value": 0.0
 }
+noise_map={
+"type": "sampler2D",
+"value": "res://noise.png"
+}
+cloud_shift={
+"type": "float",
+"value": 0.0
+}
 eye={
 "type": "vec3",
 "value": Vector3(0, 0, 0)

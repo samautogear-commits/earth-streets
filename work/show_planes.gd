@@ -3,7 +3,7 @@ extends "res://../show_vic.gd"
 # Run with --headless --fixed-fps 60: game time then passes faster than real time.
 func run():
 	town=load("res://town.tscn").instantiate()
-	town.savefile="user://claude-qa-28"+part+"-city-qa.bin"
+	town.savefile=own
 	root.add_child(town)
 	await process_frame
 	town.checking=true

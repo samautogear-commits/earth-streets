@@ -200,3 +200,6 @@ func people_view():
 	town.cam.fov=52
 	print("P ",town.active_pop[0].position," ",town.active_pop[0].is_visible_in_tree()," cam ",town.cam.position)
 	await shot("people")
+func keep(path):
+	# Pictures only exist when there is a window.
+	if DisplayServer.get_name()!="headless": root.get_texture().get_image().save_png(path)

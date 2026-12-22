@@ -52,7 +52,7 @@ func lights():
 					if absf(o.dir.dot(lane))>.5: bent=maxf(bent,rad_to_deg(acos(clampf(o.dir.dot(lane),-1.,1.))))
 			if d.aside>.95 and on<16. and on>6. and runs<3 and not shot:
 				shot=true
-				root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../n28_yield%d.png"%runs))
+				keep(ProjectSettings.globalize_path("res://../n28_yield%d.png"%runs))
 			if on<-14.: break
 		var passed=(d.n.position-town.pos).dot(way)<-9.
 		if most>.5 and slow<1.: good+=1

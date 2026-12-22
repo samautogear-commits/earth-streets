@@ -89,14 +89,17 @@ func fly():
 	town.trip("100 York")
 	await frames(30)
 	var h=town.types.find(2)
+	# The vehicles sit at the airport height until the ground here has loaded. Nobody can board before that.
+	await until(20,func(): return town.chunks.has(town.origin_id) and not town.pending_landing and absf(town.cars[h].position.y-town.land_y(town.cars[h].position))<1.)
 	ok("helicopter exists",h>=0)
 	town.ride=h
 	town.pos=town.cars[h].position
 	town.third=true
 	town.close()
 	var start=town.pos.y
+	# Well above the roof of 100 York, which stands right in the way.
 	town.test_key(KEY_E,true)
-	await until(9,func(): return town.pos.y>start+30.)
+	await until(9,func(): return town.pos.y>start+70.)
 	town.test_key(KEY_E,false)
 	ok("helicopter lifts",town.pos.y>start+10.,"%.0f m"%(town.pos.y-start))
 	town.test_key(KEY_W,true)

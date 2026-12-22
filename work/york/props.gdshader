@@ -4,17 +4,21 @@ render_mode cull_disabled;
 // INSTANCE_CUSTOM.xy = signal phase and group (see streets.gd signal_state).
 global uniform float night;
 global uniform float signal_clock;
+global uniform float rain_wet;
+global uniform float snow_cover;
+varying float flat_up;
 varying vec3 facing;
 varying flat vec4 tag;
 void vertex(){
 	facing=MODELVIEW_NORMAL_MATRIX*NORMAL;
 	tag=INSTANCE_CUSTOM;
+	flat_up=NORMAL.y;
 }
 void fragment(){
 	NORMAL=normalize(facing);
-	ALBEDO=COLOR.rgb;
+	ALBEDO=mix(COLOR.rgb*mix(1.,.8,rain_wet),vec3(.80,.84,.90),smoothstep(.5,.9,flat_up)*snow_cover*.9);
 	METALLIC=UV.x;
-	ROUGHNESS=UV.y;
+	ROUGHNESS=mix(UV.y,UV.y*.6,rain_wet);
 	int kind=int(UV2.x+.5);
 	if(kind>0&&kind<4){
 		float t=mod(signal_clock+tag.x+tag.y*15.,30.);

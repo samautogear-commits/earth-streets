@@ -56,7 +56,7 @@ func decode(bytes):
 		var layer=group(ref)
 		if not layer.has(1): continue
 		var name1=string(layer[1][0])
-		if name1 not in ["building","transportation","water","waterway","aeroway","landcover","park","transportation_name","poi","place"]: continue
+		if name1 not in ["building","transportation","water","waterway","aeroway","landcover","park","transportation_name","poi","place","landuse","housenumber"]: continue
 		var scale=1./layer.get(5,[4096])[0]
 		var keys=[]
 		var values=[]

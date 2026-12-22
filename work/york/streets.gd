@@ -52,6 +52,7 @@ func plan(chunk,streets,runways,signs):
 	for r in runways:
 		for i in range(1,r[0].size()): dashes(r[0][i-1],r[0][i],0.,.9,10.,22.,WHITE,4.,4.)
 	furniture()
+	preload("res://sites.gd").new().plan(c,self)
 	trees()
 func bucket(table,a,b,row,size):
 	var n=maxi(1,ceili(a.distance_to(b)/size))
@@ -412,7 +413,7 @@ func walk(path,w,flow):
 			if k%3==1:
 				q=clear_spot(p-o*sgn*(w*.5+1.3)+d*6.,-o*sgn,3.)
 				if q!=null: put("bin",q,yaw_of(o*sgn))
-			if major and k%7==3:
+			if major and k%7==3 and c.pois.filter(func(q): return q[1]=="bus").size()<6:
 				q=clear_spot(p+o*sgn*(w*.5+2.5)+d*9.,o*sgn,4.)
 				if q!=null: put("shelter",q,yaw_of(-o*sgn))
 		if k%5==2:

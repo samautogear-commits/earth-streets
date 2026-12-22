@@ -7,6 +7,15 @@ const GLASS=Color(.055,.085,.105)
 const DOORS=[Color(.30,.06,.06),Color(.05,.11,.19),Color(.07,.15,.10),Color(.23,.13,.08),Color(.09,.09,.10),Color(.75,.74,.70)]
 const AWNING=[Color(.40,.07,.07),Color(.06,.22,.16),Color(.08,.13,.28),Color(.55,.40,.12),Color(.12,.12,.13)]
 # Invented shop names, so the game never shows a real company's sign.
+# What the map says is here decides the kind of shop; the names stay invented.
+const KINDS={
+	"restaurant":["THE COPPER POT","OLIVE & THYME","NOODLE HOUSE","GOLDEN PIZZA","HARBOR GRILL","LITTLE SPOON","SAFFRON TABLE"],"fast_food":["QUICK BITE","BURGER BARN","TACO CORNER","FRY STATION"],
+	"cafe":["CORNER CAFÃ‰","MORNING CUP","BEAN STREET","THE DAILY GRIND"],"bar":["THE FOX & LANTERN","BLUE NOTE BAR","THE LAST CALL"],"beer":["THE OLD OAK","THE CROOKED CROWN"],
+	"bakery":["MAPLE BAKERY","WARM CRUST"],"bank":["TOWN SAVINGS","FIRST TRUST"],"clothing_store":["THREAD & NEEDLE","CITY WARDROBE","SOFT COTTON"],"grocery":["GREEN GROCER","FRESH BASKET","DAILY MARKET"],
+	"pharmacy":["TOWN PHARMACY"],"hairdresser":["THE BARBER","SHEAR STYLE"],"lodging":["GRAND STAR HOTEL","PARKSIDE INN","HOTEL MERIDIAN"],"library":["YORK BOOKS","PAPER TRAIL BOOKS"],"art_gallery":["WHITE WALL GALLERY","STUDIO NINE"],
+	"museum":["CITY MUSEUM"],"theatre":["ROYAL THEATRE","STAR PLAYHOUSE"],"cinema":["THE PALACE CINEMA"],"laundry":["SPIN CYCLE LAUNDRY"],"dentist":["BRIGHT SMILE DENTAL"],"doctors":["FAMILY DOCTORS"],"hospital":["CITY CLINIC"],
+	"ice_cream":["SCOOP HOUSE"],"alcohol_shop":["THE CORKSCREW"],"bicycle":["TWO WHEELS"],"car":["AUTO CARE GARAGE"],"music":["MUSIC ROOM"],"butcher":["VILLAGE BUTCHER"],"veterinary":["PAWS & CLAWS VET"],"post":["POST OFFICE"],"yoga":["STILL POINT YOGA"],
+	"florist":["SUNRISE FLOWERS"],"jewelry":["SILVER & STONE"],"gift":["LITTLE GIFTS"],"toys":["LITTLE TOYS"],"hardware":["OAK HARDWARE"],"convenience":["24 HOUR MART"],"beauty":["GLOW SALON"],"optician":["CLEAR VIEW OPTICAL"],"furniture":["HEARTH & HOME"],"shoes":["SOLE MATES"],"electronics":["BRIGHT SPARK"],"mobile_phone":["CALL CORNER"],"pet":["HAPPY PETS"],"watches":["CLOCK REPAIR"],"stationery":["PAPER & INK"]}
 const SHOPS=["MAPLE BAKERY","CORNER CAFÉ","YORK BOOKS","GREEN GROCER","TOWN PHARMACY","BLUE DOOR DINER","THREAD & NEEDLE","OAK HARDWARE","PAPER & INK","SUNRISE FLOWERS","THE BARBER","LITTLE TOYS","MUSIC ROOM","CLOCK REPAIR","NOODLE HOUSE","GOLDEN PIZZA"]
 var c
 var kit=Kit.new()
@@ -73,7 +82,19 @@ func place(row):
 		"lamp":
 			put("lamp",t)
 			lights.append(t*Vector3(0,7.75,-2.1))
-		"parked": parked.append([p,row[2],rng.randi()])
+		# The colour comes from the parking spot, so the same car is there every time.
+		"parked": parked.append([p,row[2],absi(int(row[1].x*13.)*7919+int(row[1].y*13.)*104729+id.x*31+id.y*17)])
+		"track":
+			var d=e[1]-e[0]
+			put("track",Transform3D(Basis(d.cross(Vector3.UP).normalized()*-1.,Vector3.UP,d),e[0]))
+		"net": put("net",Transform3D(turn.scaled_local(Vector3(e,1,1)),p))
+		"flood":
+			put("flood",t)
+			lights.append(t*Vector3(0,12.,-5.))
+		"fuel":
+			put("fuel",t)
+			lights.append(t*Vector3(0,4.3,-3.))
+			lights.append(t*Vector3(0,4.3,3.))
 		_: put(row[0],t)
 	if row[0]=="bin" and rng.randf()<.35: put("postbox",t*Transform3D(Basis(),Vector3(1.2,0,0)))
 func v3(p,y): return Vector3(p.x,y,p.y)
@@ -124,6 +145,12 @@ func home(info):
 		t.origin.y=top
 		kit.soft(t,Vector3(.9,.14,.75),.03,Color(.5,.48,.45),.9)
 		for f in [-1,1]: kit.tube(t*Vector3(f*.18,.05,0),t*Vector3(f*.18,.32,0),.09,.08,Color(.42,.22,.15),.9)
+	if info.has("number") and front>=0 and info.has("door"):
+		var dir=info.a.direction_to(info.b)
+		var o=Vector3(info.out.x,0,info.out.y)
+		var spot=v3(info.door-dir*1.02,base+1.75)+o*.12
+		kit.box(Transform3D(Basis(v3(dir,0),Vector3.UP,o),spot-o*.03),Vector3(.12+info.number.length()*.11,.24,.03),Color(.06,.08,.10),.4)
+		labels.append([spot,atan2(o.x,o.z),info.number,.0035,Color(.95,.93,.85)])
 	if front>=0 and info.has("door"): yard(info,r)
 func window(o,along,out,shutter):
 	var t=Transform3D(Basis(along,Vector3.UP,out),o)
@@ -253,6 +280,20 @@ func yard(info,r):
 	elif kind==1:
 		fence("picket",edge+cross*9,edge+cross*1.2,1.1)
 		fence("picket",edge-cross*1.2,edge-cross*9,1.1)
+func shop_name(p,r):
+	var gap=20.
+	var kind=null
+	for row in c.shops:
+		if absf(row[0].x-p.x)>gap or absf(row[0].y-p.y)>gap: continue
+		var d=row[0].distance_to(p)
+		var k=row[3] if KINDS.has(row[3]) else row[2]
+		if d<gap and KINDS.has(k) and not used.has(row[0]):
+			gap=d
+			kind=[k,row[0]]
+	if kind==null: return SHOPS[r.randi()%SHOPS.size()]
+	used[kind[1]]=true
+	return KINDS[kind[0]][r.randi()%KINDS[kind[0]].size()]
+var used={}
 var shops=[]
 func shopfront(info):
 	if info.h<3.2: return
@@ -313,4 +354,4 @@ func shopfront(info):
 				if last!=null: kit.quad(t*last[0],t*last[1],t*p[1],t*p[0],(out*sin(u)+Vector3.UP*cos(u)).normalized(),tone*(1.25 if j%2 else .95),.9)
 				last=p
 			kit.quad(t*last[0],t*last[1],t*(last[1]-Vector3.UP*.18),t*(last[0]-Vector3.UP*.18),out,tone,.9)
-		labels.append([t*Vector3(0,3.05,.29),atan2(out.x,out.z),SHOPS[r.randi()%SHOPS.size()],clampf(w*.0011,.005,.0085),Color(.97,.93,.82)])
+		labels.append([t*Vector3(0,3.05,.29),atan2(out.x,out.z),shop_name(mid,r),clampf(w*.0011,.005,.0085),Color(.97,.93,.82)])

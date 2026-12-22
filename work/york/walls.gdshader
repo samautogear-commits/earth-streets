@@ -5,10 +5,14 @@ uniform sampler2D facade : source_color,filter_linear_mipmap_anisotropic,repeat_
 uniform sampler2D brick : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D paving : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 global uniform float night;
+global uniform float rain_wet;
+global uniform float snow_cover;
 varying vec3 facing;
 varying vec3 spot;
+varying float flat_up;
+varying vec2 plan;
 float dice(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
-void vertex(){facing=MODELVIEW_NORMAL_MATRIX*NORMAL;spot=floor(VERTEX*.07+NORMAL*3.);}
+void vertex(){facing=MODELVIEW_NORMAL_MATRIX*NORMAL;spot=floor(VERTEX*.07+NORMAL*3.);flat_up=NORMAL.y;plan=VERTEX.xz;}
 float inside(vec2 d,vec2 size,vec2 aa){
 	vec2 s=smoothstep(size+aa,size-aa,d);
 	return s.x*s.y;
@@ -56,7 +60,12 @@ void fragment(){
 		lit=mix(vec3(1.,.68,.38),vec3(1.,.80,.56),dice(room+3.))*step(.5,dice(room+floor(COLOR.g*97.)))*dark_glass*(.22+pane*2.2);
 		gloss=dark_glass*.8;
 	}
-	ALBEDO=pane*mix(.57,1.14,COLOR.g);
+	pane*=mix(.57,1.14,COLOR.g);
+	pane*=mix(1.,.76,rain_wet);
+	shine=mix(shine,shine*.55,rain_wet*step(.3,flat_up));
+	float cap=smoothstep(.3,.6,flat_up)*smoothstep(0.,.55,snow_cover)*(.86+.14*sin(plan.x*1.7)*sin(plan.y*1.3));
+	pane=mix(pane,vec3(.82,.86,.92),cap);
+	ALBEDO=pane;
 	EMISSION=lit*night*.5;
 	ROUGHNESS=mix(shine,.07,gloss);
 	METALLIC=gloss*.45;

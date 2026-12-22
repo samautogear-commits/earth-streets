@@ -186,6 +186,7 @@ func make():
 	k.soft(at(0,.65,0),Vector3(.06,1.35,.06),.01,DARK,.4,.6)
 	done("iron",k)
 	shrubs()
+	meshes.merge(preload("res://places.gd").new().make(mat))
 	return self
 func lamp_arm(k,y,reach,col=STEEL):
 	var last=Vector3(0,y,0)

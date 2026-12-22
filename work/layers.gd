@@ -1,22 +1,31 @@
 extends SceneTree
-# Lists what the downloaded map tiles contain, by layer and type.
+# Counts what one map tile holds in layers and fields the game does not use yet.
 func _init():
-	for folder in ["res://seed/","user://earth/"]:
-		var d=DirAccess.open(folder)
-		if d==null: continue
-		for f in d.get_files():
-			if not f.begins_with("v4772_6197") and not f.begins_with("v4773_6197") and not f.begins_with("v4823") and not f.begins_with("v8186") and not f.begins_with("v2621"): continue
-			var table={}
-			var sample={}
-			for row in load("res://vector_tile.gd").new().decode(FileAccess.get_file_as_bytes(folder+f)):
-				var k=row[0]+"/"+str(row[2].get("class",""))+"/"+str(row[2].get("subclass",""))+"/g"+str(row[3])
-				table[k]=table.get(k,0)+1
-				sample[row[0]]=row[2]
-			print("== ",f)
-			var keys=table.keys()
-			keys.sort_custom(func(a,b): return table[a]>table[b])
-			var line=""
-			for k in keys.slice(0,130): line+=k+"="+str(table[k])+"  "
-			print(line)
-			for k in sample: print("   ",k," ",sample[k])
+	var src=FileAccess.get_file_as_string("res://vector_tile.gd")
+	src=src.replace('"building","transportation"','"landuse","housenumber","mountain_peak","aerodrome_label","building","transportation"').replace('if props.get("brunnel","")=="tunnel": continue','')
+	var s=GDScript.new()
+	s.source_code=src
+	s.reload()
+	for f in OS.get_cmdline_user_args():
+		var path="res://seed/"+f
+		if not FileAccess.file_exists(path): path="user://earth/"+f
+		var table={}
+		var sample={}
+		for row in s.new().decode(FileAccess.get_file_as_bytes(path)):
+			var p=row[2]
+			var k=""
+			if row[0] in ["landuse","aeroway","housenumber","mountain_peak","aerodrome_label"]: k=row[0]+"/"+str(p.get("class",""))
+			elif row[0]=="transportation":
+				if p.has("brunnel"): k="road/"+str(p.brunnel)+"/"+str(p.get("class",""))+"/layer"+str(p.get("layer",0))+"/g"+str(row[3])
+				elif p.get("class","") in ["rail","transit"]: k="rail/"+str(p.get("subclass",""))+"/"+str(p.get("service",""))
+			elif row[0]=="building" and p.has("colour"): k="building colour"
+			elif row[0]=="poi" and p.get("class","") in ["fuel","playground","pitch","bus","place_of_worship","swimming","stadium","cemetery","golf","tennis","railway","monument","attraction","fire_station","police","school"]: k="poi/"+p["class"]+"/"+str(p.get("subclass",""))
+			if k=="": continue
+			table[k]=table.get(k,0)+1
+			if not sample.has(row[0]) and row[0] in ["landuse","housenumber","aeroway","transportation"]: sample[row[0]]=p
+		print("== ",f)
+		var line=""
+		for k in table: line+=k+"="+str(table[k])+"  "
+		print(line)
+		print(sample)
 	quit()

@@ -6,6 +6,9 @@ uniform sampler2D leaves : source_color,filter_linear_mipmap,repeat_disable;
 uniform vec2 span=vec2(0.,99999.);
 uniform float still=1.;
 global uniform vec3 eye;
+global uniform float rain_wet;
+global uniform float snow_cover;
+varying float lit_top;
 varying vec3 crown;
 void vertex(){
 	vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
@@ -16,6 +19,7 @@ void vertex(){
 	float away=distance(MODEL_MATRIX[3].xyz,eye);
 	if(away<span.x||away>=span.y)VERTEX=vec3(0.);
 	crown=MODELVIEW_NORMAL_MATRIX*NORMAL;
+	lit_top=NORMAL.y;
 }
 void fragment(){
 	NORMAL=normalize(crown);
@@ -32,6 +36,7 @@ void fragment(){
 		vec3 flat_normal=normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
 		if(abs(dot(flat_normal,normalize(VERTEX)))<.24)discard;
 		ALBEDO=mix(vec3(dot(hue,vec3(.3,.59,.11))),hue,.88)*(.08+t.rgb*.9);
+		ALBEDO=mix(ALBEDO*mix(1.,.8,rain_wet),vec3(.76,.81,.88)*(.4+t.rgb*.6),snow_cover*smoothstep(-.1,.55,lit_top)*.8);
 		// Sunlight glowing through thin leaves.
 		BACKLIGHT=ALBEDO*vec3(.13,.18,.05);
 	}else{

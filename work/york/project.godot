@@ -1,6 +1,6 @@
 config_version=5
 [application]
-config/name="Earth Streets 2027"
+config/name="Earth Streets 2028"
 run/main_scene="res://town.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Earth Streets Planet"
@@ -25,6 +25,14 @@ night={
 "value": 0.0
 }
 signal_clock={
+"type": "float",
+"value": 0.0
+}
+rain_wet={
+"type": "float",
+"value": 0.0
+}
+snow_cover={
 "type": "float",
 "value": 0.0
 }

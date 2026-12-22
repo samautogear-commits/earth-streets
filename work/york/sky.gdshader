@@ -4,6 +4,9 @@ render_mode use_half_res_pass;
 uniform float day=1.;
 uniform float warm=0.;
 uniform float drift=0.;
+// 0 clear, .35 fair, 1 fully overcast.
+uniform float cloudy=.3;
+uniform float flash=0.;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 vec2 way(vec2 i){float a=h(i)*6.2831853;return vec2(cos(a),sin(a));}
 float n(vec2 p){
@@ -24,12 +27,12 @@ void sky(){
 		if(y>.015){
 			vec2 p=EYEDIR.xz/(y+.09)*1.15+vec2(drift*6.,drift*2.);
 			float d=fbm(p);
-			float cover=smoothstep(.50,.72,d);
+			float cover=smoothstep(mix(.60,.10,cloudy),mix(.80,.42,cloudy),d);
 			vec2 toward=LIGHT0_ENABLED?normalize(LIGHT0_DIRECTION.xz+vec2(.001))*.16:vec2(.1);
 			float thick=clamp((fbm(p+toward)-.42)*2.6,0.,1.);
 			float wisp=smoothstep(.45,.95,fbm(p*vec2(.5,2.1)+9.))*.35;
 			c.a=clamp(max(cover,wisp*(1.-cover)),0.,1.)*smoothstep(.015,.16,y);
-			c.rgb=vec3(mix(1.05,.52,thick*cover));
+			c.rgb=vec3(mix(1.05,.52,thick*cover))*mix(1.,.62,smoothstep(.45,1.,cloudy))*(.86+.28*d);
 		}
 		COLOR=c.rgb;
 		ALPHA=c.a;
@@ -50,10 +53,13 @@ void sky(){
 		}
 		vec4 cloud=HALF_RES_COLOR;
 		vec3 glow=mix(vec3(.02,.025,.035),mix(vec3(1.),vec3(1.2,.62,.42),warm),day);
+		float grey=smoothstep(.45,1.,cloudy);
+		c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(.78,.84,.92),grey*.8);
 		c=mix(c,cloud.rgb*glow,cloud.a*.92);
+		c+=vec3(.55,.62,.85)*flash*(.35+cloud.a);
 		if(LIGHT0_ENABLED){
 			vec3 tint=mix(vec3(1.,.93,.80),vec3(1.,.5,.2),warm);
-			c+=tint*(pow(sun,900.)*.9+pow(sun,18.)*.10+smoothstep(.99985,.9999,sun)*12.)*(1.-cloud.a*.85)*step(0.,EYEDIR.y);
+			c+=tint*(pow(sun,900.)*.9+pow(sun,18.)*.10+smoothstep(.99985,.9999,sun)*12.)*(1.-cloud.a*.85)*(1.-grey*.97)*step(0.,EYEDIR.y);
 		}
 		COLOR=c;
 	}

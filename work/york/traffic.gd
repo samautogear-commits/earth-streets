@@ -10,8 +10,8 @@ var waited=0
 func setup(owner,cars,people):
 	town=owner
 	rng.seed=5512
-	for n in cars: drivers.append({"n":n,"on":false,"v":0.,"yaw":0.})
-	for n in people: walkers.append({"n":n,"on":false,"step":rng.randf()*TAU})
+	for n in cars: drivers.append({"n":n,"on":false,"v":0.,"yaw":0.,"half":5.7 if n.get_meta("kind","")=="bus" else 2.3})
+	for n in people: walkers.append({"n":n,"on":false,"step":rng.randf()*TAU,"cross":null,"moving":false})
 func reset():
 	for d in drivers+walkers:
 		d.on=false
@@ -86,7 +86,7 @@ func start(d):
 	d.p=p[0]
 	var at=town.relative(d.id)+Vector3(p[0].x,0,p[0].y)
 	for o in drivers:
-		if o!=d and o.on and o.n.position.distance_to(Vector3(at.x,o.n.position.y,at.z))<9:
+		if o!=d and o.on and o.n.position.distance_to(Vector3(at.x,o.n.position.y,at.z))<4.4+d.half+o.half:
 			d.on=false
 			return
 	d.dir=p[1]
@@ -135,15 +135,22 @@ func drive(d,dt):
 	var me=d.n.position
 	var dir=Vector3(d.dir.x,0,d.dir.y)
 	if d.stuck<14.:
-		var others=[town.pos]
+		var others=[[town.pos,2.3]]
 		for o in drivers:
-			if o!=d and o.on and Vector2(o.dir).dot(d.dir)>-.35: others.append(o.n.position)
-		for p in others:
+			if o!=d and o.on and Vector2(o.dir).dot(d.dir)>-.35: others.append([o.n.position,o.half])
+		# Cars wait for people crossing and for trains.
+		for w in walkers:
+			if w.on and w.cross!=null and w.moving: others.append([w.n.position,.6])
+		for t in town.life.trains:
+			if t.path.size():
+				for n in t.cars: others.append([n.position,9.4])
+		for row in others:
+			var p=row[0]
 			var q=p-me
 			if absf(q.x)+absf(q.z)>45 or absf(q.y)>4: continue
 			var f=q.dot(dir)
 			if f<.5 or absf(q.x*dir.z-q.z*dir.x)>1.75: continue
-			want=minf(want,maxf(0.,(f-6.6)*.9))
+			want=minf(want,maxf(0.,(f-2.-d.half-row[1])*.9))
 	d.stuck=d.stuck+dt if d.v<.3 else (d.stuck-dt*4 if d.stuck>14 else 0.)
 	if d.stuck>14 and d.stuck<14.2: d.stuck=26.
 	d.v=move_toward(d.v,want,dt*(2.6 if want>d.v else 6.5))
@@ -176,21 +183,84 @@ func seat(n,at,yaw):
 	n.rotation=Vector3(atan2(a-b,2.8),yaw,atan2(town.land_y(at-r)-town.land_y(at+r),1.54)*1.)
 func stroll(w,dt):
 	var c=town.chunks[w.id][0]
+	if w.cross!=null:
+		walk_over(c,w,dt)
+		return
 	var a=c.verts[w.a]
 	var b=c.verts[w.b]
 	var size=a.distance_to(b)
 	w.s+=dt*w.pace*w.way
-	if w.s>size-w.trim or w.s<w.trim:
-		w.s=clampf(w.s,w.trim,size-w.trim)
-		w.way=-w.way
+	if w.s>size-w.trim1 or w.s<w.trim0:
+		w.s=clampf(w.s,minf(w.trim0,size*.5),maxf(size-w.trim1,size*.5))
+		if not turn_corner(c,w): w.way=-w.way
+		if w.cross!=null: return
+		a=c.verts[w.a]
+		b=c.verts[w.b]
 	var d=a.direction_to(b)
-	var p=a+d*w.s+Vector2(-d.y,d.x)*w.side
+	place(w,a+d*w.s+Vector2(-d.y,d.x)*w.side,d*w.way,dt)
+	w.step+=dt*w.pace*4.1
+	town.People.gait(w.n,w.step,.42)
+func place(w,p,d,dt):
+	w.p=p
 	var at=town.relative(w.id)+Vector3(p.x,0,p.y)
 	at.y=town.land_y(at)
 	w.n.position=at
-	w.n.rotation.y=lerp_angle(w.n.rotation.y,atan2(-d.x*w.way,-d.y*w.way),1.-exp(-dt*6.))
-	w.step+=dt*w.pace*4.1
-	town.People.gait(w.n,w.step,.42)
+	w.n.rotation.y=lerp_angle(w.n.rotation.y,atan2(-d.x,-d.y),1.-exp(-dt*6.))
+func trims(c,w):
+	# Bends are walked straight through; junctions leave room for the crossing.
+	w.trim0=0. if c.links[w.a].size()==2 else 7.
+	w.trim1=0. if c.links[w.b].size()==2 else 7.
+func turn_corner(c,w):
+	var v=w.b if w.way>0 else w.a
+	var from=w.a if w.way>0 else w.b
+	var options=c.links[v].filter(func(l): return l[0]!=from and c.verts[v].distance_to(c.verts[l[0]])>(3. if c.links[v].size()==2 else 17.))
+	if options.is_empty(): return false
+	var l=options[rng.randi()%options.size()]
+	var hand=signf(w.side*w.way)
+	var old=w.p
+	var keep=[w.a,w.b,w.way,w.side]
+	w.a=v
+	w.b=l[0]
+	w.way=1.
+	w.side=hand*(l[1]*.5+1.4)
+	trims(c,w)
+	w.s=w.trim0
+	var d=c.verts[w.a].direction_to(c.verts[w.b])
+	var goal=c.verts[w.a]+d*w.s+Vector2(-d.y,d.x)*w.side
+	if c.built(goal) or old.distance_to(goal)>42.:
+		w.a=keep[0]
+		w.b=keep[1]
+		w.way=keep[2]
+		w.side=keep[3]
+		trims(c,w)
+		return false
+	if old.distance_to(goal)>.8:
+		w.cross=[old,goal]
+		w.moving=false
+		w.held=0.
+	return true
+func walk_over(c,w,dt):
+	var d=w.p.direction_to(w.cross[1])
+	if not w.moving:
+		# Look both ways before stepping off the kerb.
+		w.held+=dt
+		var mid=(w.cross[0]+w.cross[1])*.5
+		var clear=true
+		if c.road(mid):
+			for o in drivers:
+				if o.on and o.id==w.id and o.v>1. and o.p.distance_to(mid)<17. and Vector2(o.dir).dot(mid-o.p)>-2.: clear=false
+		if clear or w.held>9.: w.moving=true
+		place(w,w.p,d,dt)
+		town.People.gait(w.n,w.step,0.)
+		return
+	var step=minf(w.p.distance_to(w.cross[1]),dt*w.pace*1.2)
+	place(w,w.p+d*step,d,dt)
+	w.step+=dt*w.pace*4.9
+	town.People.gait(w.n,w.step,.46)
+	if w.p.distance_to(w.cross[1])<.05:
+		w.cross=null
+		w.moving=false
+
 func begin(w):
 	var spot=pick(6,110,true)
 	if spot==null: return
@@ -200,7 +270,9 @@ func begin(w):
 	w.b=spot[2][0]
 	var size=c.verts[w.a].distance_to(c.verts[w.b])
 	if size<22: return
-	w.trim=8.
+	trims(c,w)
+	w.cross=null
+	w.moving=false
 	w.s=rng.randf_range(8.,size-8.)
 	w.way=1. if rng.randf()<.5 else -1.
 	w.side=(spot[2][1]*.5+rng.randf_range(1.1,1.7))*(1. if rng.randf()<.5 else -1.)
@@ -210,6 +282,7 @@ func begin(w):
 	if c.road(p) or c.built(p): return
 	w.on=true
 	w.n.visible=true
+	w.p=p
 	stroll(w,.001)
 func update(dt):
 	var show=town.room==null and town.pos.y<town.land_y(town.pos)+320

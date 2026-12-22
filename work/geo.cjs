@@ -1,4 +1,4 @@
-const fs=require('fs'),dir='C:/Users/Sam/AppData/Local/',d=dir+'arnis-tile-cache/usgs-3dep-1m/';
+﻿const fs=require('fs'),dir=process.env.LOCALAPPDATA.replace(/\\/g,'/')+'/',d=dir+'arnis-tile-cache/usgs-3dep-1m/';
 const b=require('node:zlib').zstdDecompressSync(fs.readFileSync(dir+'arnis/osm-tiles/fa772821a48c40d8/north-america-20261124-085243.pmtiles/t/13/2386/3098.bin'))
 let i=4,scale=b.toString('utf8',0,4)=='AOT2'?1e7:1e6
 function u(){let n=0,a=1;while(i<b.length){let v=b[i++];n+=(v&127)*a;if(v<128)return n;a*=128}throw Error('end')}
@@ -45,6 +45,6 @@ let zlib=require("node:zlib");function block(name,p){let data=Buffer.from(name),
 let head=Buffer.alloc(13);head.writeUInt32BE(len);head.writeUInt32BE(len,4);head[8]=8;head[9]=2;
 let raw=Buffer.alloc(mask.length+len);for(let j=0;j<len;j++)mask.copy(raw,j*(len*3+1)+1,j*len*3,(j+1)*len*3)
 fs.writeFileSync("avenues.png",Buffer.concat([Buffer.from("89504e470d0a1a0a","hex"),block('IHDR',head),block('IDAT',zlib.deflateSync(raw)),block('IEND',Buffer.alloc(0))]))
-fs.writeFileSync("york_data.gd","extends RefCounted\n# © OpenStreetMap contributors, ODbL. Elevation from USGS 3DEP.\nconst lots="+JSON.stringify(homes).replaceAll(']],',']],\n')+"\nconst terrain="+JSON.stringify(heights)+"\n")
+fs.writeFileSync("york_data.gd","extends RefCounted\n# Â© OpenStreetMap contributors, ODbL. Elevation from USGS 3DEP.\nconst lots="+JSON.stringify(homes).replaceAll(']],',']],\n')+"\nconst terrain="+JSON.stringify(heights)+"\n")
 console.log(homes.length,roads.length,dem(0,0),Math.min(...heights.flat()),Math.max(...heights.flat()),JSON.stringify(homes.find(v=>v[0]==37)))
 

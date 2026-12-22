@@ -99,7 +99,32 @@ func lane_point(c,d):
 	var l=link_to(c,d.path[0],d.path[1])
 	var w=l[1] if l else 8.
 	var shift=0. if l and l[2]!=0 else (1.3 if w<9.5 else w*.25 if w<12 else w*(.15 if d.n.get_instance_id()%2 else .36))
-	return [a+dir*d.s+Vector2(-dir.y,dir.x)*(shift+d.aside*1.5),dir,w]
+	# Pulled over: right up to the edge. A car in the inner lane only makes room beside the outer one.
+	var inner=w>=12. and shift>0. and d.n.get_instance_id()%2
+	var over=1.2 if inner else clampf(w*.5-1.05-shift,.6,3.6)
+	return [a+dir*d.s+Vector2(-dir.y,dir.x)*(shift+smoothstep(0.,1.,d.aside)*over),dir,w]
+func gives_way(d,me):
+	# Does this driver see the undercover car coming?
+	var cop=town.my_vic()
+	if cop==null or not (cop.lights_on or cop.siren_on): return false
+	var q=me-town.pos
+	if absf(q.y)>8.: return false
+	q.y=0.
+	if cop.siren_on and q.length()<75.: return true
+	if not cop.lights_on: return false
+	var way=town.forward()
+	var ahead=q.dot(way)
+	var aside1=absf(q.x*way.z-q.z*way.x)
+	# Passed already: carry on driving.
+	if ahead<-9. or aside1>7.+maxf(0.,ahead)*.16: return false
+	# Standing still with the lights on is a traffic stop: only the car right in front stays.
+	if absf(town.speed)<1.5: return ahead>0. and ahead<20. and aside1<6. and Vector2(way.x,way.z).dot(d.dir)>.6
+	return ahead<clampf(45.+absf(town.speed)*2.4,45.,130.)
+func in_junction(c,d):
+	var a=c.control[d.path[0]]
+	var b=c.control[d.path[1]]
+	if a!=null and d.s<a.r+2.5: return true
+	return b!=null and c.verts[d.path[0]].distance_to(c.verts[d.path[1]])-d.s<b.r+1.
 func drive(d,dt):
 	var c=town.chunks[d.id][0]
 	var here=lane_point(c,d)
@@ -151,13 +176,24 @@ func drive(d,dt):
 			var f=q.dot(dir)
 			if f<.5 or absf(q.x*dir.z-q.z*dir.x)>1.75: continue
 			want=minf(want,maxf(0.,(f-2.-d.half-row[1])*.9))
-	# Everyone pulls over for a siren.
-	var cop=town.my_vic()
-	var yield_now=cop!=null and cop.siren_on and me.distance_to(town.pos)<75.
-	d.aside=move_toward(d.aside,1. if yield_now else 0.,dt*.75)
-	if yield_now:
-		want=minf(want,4.5*(1.-d.aside))
+	# Everyone pulls over for police lights and sirens.
+	if gives_way(d,me):
 		d.stuck=0.
+		var room=true
+		if d.aside<.35:
+			# Roll on slowly past a junction or a parked car, then pull in.
+			var edge=me+dir*4.+Vector3(-d.dir.y,0,d.dir.x)*clampf(here[2]*.5-2.,1.,3.6)
+			room=not in_junction(c,d) and town.parked_at(edge,2.6)==null
+		d.hold=d.get("hold",0.)+dt if not room else 0.
+		if room or d.hold>5.:
+			d.aside=move_toward(d.aside,1.,dt*.9)
+			want=minf(want,7.*(1.-d.aside))
+		else: want=minf(want,6.)
+	else:
+		# Wait a moment, then pull out again.
+		d.hold=0.
+		d.aside=move_toward(d.aside,0.,dt*.55)
+		if d.aside>.8: want=minf(want,1.5)
 	d.stuck=d.stuck+dt if d.v<.3 else (d.stuck-dt*4 if d.stuck>14 else 0.)
 	if d.stuck>14 and d.stuck<14.2: d.stuck=26.
 	d.v=move_toward(d.v,want,dt*(2.6 if want>d.v else 6.5))
@@ -179,6 +215,8 @@ func drive(d,dt):
 	d.p=d.p.lerp(here[0],1.-exp(-dt*maxf(2.2,d.v*.62)))
 	var move=d.p-old
 	if move.length()>.004: d.dir=d.dir.lerp(move.normalized(),1.-exp(-dt*7.)).normalized()
+	# Sliding to the edge must not leave the nose pointing at the kerb.
+	if d.aside>.01 and d.dir.dot(here[1])>.6: d.dir=d.dir.lerp(here[1],1.-exp(-dt*(6.+16.*d.aside))).normalized()
 	seat(d.n,town.relative(d.id)+Vector3(d.p.x,0,d.p.y),atan2(-d.dir.x,-d.dir.y))
 func seat(n,at,yaw):
 	# Rest all four wheels on the slope.

@@ -14,7 +14,7 @@ An open world you can walk, drive, fly and ride through, built on real map data.
 
 Windows may say "Windows protected your PC", because the installer is not signed with a paid certificate. If you downloaded it from the page above, choose *More info*, then *Run anyway*.
 
-Prefer no installer? **Earth.Streets.2028.2.exe** on the same page is the whole game in one file.
+Prefer no installer? **Earth.Streets.2028.3.exe** on the same page is the whole game in one file.
 
 ## Controls
 
@@ -32,7 +32,7 @@ Prefer no installer? **Earth.Streets.2028.2.exe** on the same page is the whole 
 | W, mouse wheel | Plane: power, climb and descend |
 | E / Q | Helicopter: up and down. F high in the air jumps out, Space opens the parachute |
 
-The undercover 2011 Ford Crown Victoria Police Interceptor waits at the kerb by 100 York. It is also first in the Garage (Tab), and Settings has an entry that brings it to you.
+The undercover 2011 Ford Crown Victoria Police Interceptor waits at the kerb by 100 York. Traffic pulls over for its police lights and siren. It is also first in the Garage (Tab), and Settings has an entry that brings it to you.
 
 ## What goes over the internet
 

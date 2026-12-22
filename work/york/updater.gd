@@ -1,7 +1,7 @@
 extends Node
 # Checks GitHub for a newer release, downloads its installer, verifies it, and starts it.
 # Nothing is sent except the ordinary web request. Nothing is installed until the player asks.
-const VERSION="2028.2"
+const VERSION="2028.3"
 const REPO="samautogear-commits/earth-streets"
 const FILE="Earth-Streets-Setup.exe"
 var town

@@ -40,7 +40,7 @@ void sky(){
 		float y=max(EYEDIR.y,0.);
 		vec3 zenith=mix(vec3(.010,.016,.038),vec3(.085,.225,.56),day);
 		vec3 rim=mix(vec3(.040,.050,.078),vec3(.52,.68,.88),day);
-		float sun=LIGHT0_ENABLED?max(0.,dot(EYEDIR,LIGHT0_DIRECTION)):0.;
+		float sun=LIGHT0_ENABLED?clamp(dot(EYEDIR,LIGHT0_DIRECTION),0.,.99999):0.;
 		rim=mix(rim,mix(vec3(.62,.38,.32),vec3(1.25,.55,.2),pow(sun,3.)),warm*.85*max(day,.15));
 		vec3 c=mix(rim,zenith,pow(y,.42));
 		c=mix(c,rim*.55,smoothstep(0.,-.25,EYEDIR.y));
@@ -61,6 +61,6 @@ void sky(){
 			vec3 tint=mix(vec3(1.,.93,.80),vec3(1.,.5,.2),warm);
 			c+=tint*(pow(sun,900.)*.9+pow(sun,18.)*.10+smoothstep(.99985,.9999,sun)*12.)*(1.-cloud.a*.85)*(1.-grey*.97)*step(0.,EYEDIR.y);
 		}
-		COLOR=c;
+		COLOR=clamp(c,vec3(0.),vec3(9.));
 	}
 }

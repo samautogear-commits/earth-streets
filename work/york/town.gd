@@ -664,16 +664,21 @@ func update_cam():
 	aim_cam()
 	if play.chute>0: play.pose()
 	elif play.canopy.visible: play.pose()
+	if life.cabin!=null: life.cabin.visible=false
 	if aboard!=null:
 		var b=aboard.cars[2].global_basis
 		rider.visible=false
 		if third:
-			cam.basis=Basis.from_euler(Vector3(clampf(pitch-.12,-1.2,.3),yaw+look+.5,0))
-			cam.position=pos+cam.basis.z*27.+Vector3.UP*4.
-			cam.position.y=maxf(cam.position.y,land_y(cam.position)+1.5)
+			# Beside the train where there is room, otherwise right above the line.
+			for side1 in [.26,-.26,.0]:
+				cam.basis=Basis.from_euler(Vector3(clampf(pitch-.12,-1.2,.3),atan2(b.z.x,b.z.z)+look+side1,0))
+				cam.position=pos+cam.basis.z*30.+Vector3.UP*5.5
+				cam.position.y=maxf(cam.position.y,land_y(cam.position)+1.5)
+				if not [.12,.3,.5,.75,1.].any(func(f): return blocked(pos.lerp(cam.position,f)-Vector3.UP*.8)): break
+			cam.look_at(pos+Vector3.UP*2.5)
 		else:
-			cam.basis=b*Basis.from_euler(Vector3(pitch,look-1.35,0))
-			cam.position=pos+b*Vector3(.72,1.65,.6)
+			cam.basis=b*Basis.from_euler(Vector3(pitch,look-1.02,0))
+			cam.position=life.sit(aboard)
 		hand.visible=false
 	if play.drone: play.fly_drone(get_process_delta_time())
 func aim_cam():

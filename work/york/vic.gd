@@ -22,6 +22,8 @@ var rear_cam=Camera3D.new()
 var rear_env
 var panes=[]
 var tick=0
+var mirror_every=3
+var was_inside=false
 var last_speed=0.
 var brake=0.
 var revs=0.
@@ -129,7 +131,8 @@ func setup(owner,n):
 	mirror.positional_shadow_atlas_size=0
 	mirror.add_child(rear_cam)
 	rear_cam.fov=17
-	rear_cam.far=420
+	rear_cam.far=260
+	mirror.mesh_lod_threshold=6.
 	rear_cam.near=.3
 	rear_cam.cull_mask=1
 	rear_env=town.env.duplicate()
@@ -220,7 +223,11 @@ func update(dt):
 	air.volume_db=-6. if inside else 1.
 	# Mirrors only work while you sit in the car.
 	for q in panes: q.visible=inside
-	if inside and tick%2==0:
+	if inside!=was_inside:
+		# The mirrors take the time that corner shading would.
+		was_inside=inside
+		town.env.ssao_enabled=not inside
+	if inside and tick%mirror_every==0:
 		var b=car.global_transform
 		rear_cam.global_transform=Transform3D(b.basis.orthonormalized()*Basis(Vector3.UP,PI),b*Vector3(0,1.32,.3))
 		for k in ["ambient_light_color","ambient_light_sky_contribution","ambient_light_energy","fog_light_color","fog_light_energy","fog_density"]: rear_env.set(k,town.env.get(k))

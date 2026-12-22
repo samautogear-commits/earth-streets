@@ -215,6 +215,15 @@ func tri(a,b,c,normal,tint,ua=Vector2(0,-1),ub=Vector2(0,-1),uc=Vector2(0,-1)):
 	for i in 3:
 		norms.append(normal)
 		color.append(tint)
+var rail_cells={}
+func over_rail(poly,box):
+	# True when open railway runs right through this outline.
+	var hits=0
+	for x in range(floori(box.position.x/60.),floori(box.end.x/60.)+1):
+		for y in range(floori(box.position.y/60.),floori(box.end.y/60.)+1):
+			for q in rail_cells.get(Vector2i(x,y),[]):
+				if box.has_point(q) and Geometry2D.is_point_in_polygon(q,poly): hits+=1
+	return hits>=2
 func house(poly,props,known):
 	if poly.size()<3: return
 	if poly[0].distance_to(poly[-1])<.05: poly=poly.slice(0,poly.size()-1)
@@ -240,6 +249,7 @@ func house(poly,props,known):
 	h=clampf(h,2.4,950)
 	var lower=maxf(0,float(props.get("render_min_height",0)))
 	if h<=lower: return
+	if h<30. and not rail_cells.is_empty() and over_rail(poly,bounds): return
 	var high=height(mid)
 	var low=high
 	for v in poly:
@@ -563,6 +573,7 @@ func make(id,w,b,img,where=Vector3.ZERO,deep=false):
 				if type in ["wood","forest","scrub"]: polygon(path,grove)
 				elif type in ["park","garden","nature_reserve","grass"] and row[0]=="landcover": polygon(path,lawn)
 			"transportation":
+				if type in ["rail","transit"] and row[3]==2 and props.get("brunnel","")=="tunnel": continue
 				if type in ["rail","transit"] and row[3]==2: rails.append([path,str(props.get("service","")),str(props.get("subclass","rail"))])
 				if type=="pier":
 					if row[3]==3: sites.append(["pier",path])
@@ -607,6 +618,15 @@ func make(id,w,b,img,where=Vector3.ZERO,deep=false):
 					line(a,z,w1+(4.2 if w1>=6 else (1.2 if w1>=4 else .3)),verge)
 				# Footpaths stop at the kerb instead of cutting across the road.
 				elif w1>=4: line(a,z,w1,tarmac if w1>15 else paved)
+	for row in rails:
+		if row[1]!="": continue
+		for i in range(1,row[0].size()):
+			var size=row[0][i].distance_to(row[0][i-1])
+			for k in ceili(size/5.):
+				var q=row[0][i-1].lerp(row[0][i],k*5./maxf(size,.01))
+				var cell=Vector2i((q/60.).floor())
+				if not rail_cells.has(cell): rail_cells[cell]=[]
+				rail_cells[cell].append(q)
 	for lot in houses: house(lot[0],lot[1],known)
 	preload("res://streets.gd").new().plan(self,streets,runways,signs)
 	mask.generate_mipmaps()

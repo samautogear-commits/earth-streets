@@ -10,11 +10,11 @@ An open world you can walk, drive, fly and ride through, built on real map data.
 
 1. Open [Releases](https://github.com/samautogear-commits/earth-streets/releases/latest).
 2. Download **Earth-Streets-Setup.exe** and run it. It installs for you only, so it needs no administrator password.
-3. To update later, press **F5** in the game, or Esc and then the update entry in Settings. The game asks GitHub for the newest release, checks the download, installs it and starts again. Your save is kept.
+3. To update later, press **Esc** and click the update button at the top of the menu. (Versions before 2028.4: press **F5**.) The game asks GitHub for the newest release, checks the download, installs it and starts again. Your save is kept.
 
 Windows may say "Windows protected your PC", because the installer is not signed with a paid certificate. If you downloaded it from the page above, choose *More info*, then *Run anyway*.
 
-Prefer no installer? **Earth.Streets.2028.3.exe** on the same page is the whole game in one file.
+Prefer no installer? **Earth.Streets.2028.4.exe** on the same page is the whole game in one file.
 
 ## Controls
 
@@ -32,7 +32,7 @@ Prefer no installer? **Earth.Streets.2028.3.exe** on the same page is the whole 
 | W, mouse wheel | Plane: power, climb and descend |
 | E / Q | Helicopter: up and down. F high in the air jumps out, Space opens the parachute |
 
-The undercover 2011 Ford Crown Victoria Police Interceptor waits at the kerb by 100 York. Traffic pulls over for its police lights and siren. It is also first in the Garage (Tab), and Settings has an entry that brings it to you.
+The undercover 2011 Ford Crown Victoria Police Interceptor waits at the kerb by 100 York. Traffic pulls over for its police lights and siren. It has its own page in the menu (Tab), with buttons to drive it, call it over and switch its lights and siren. The menu also has an Avatar page for your own character.
 
 ## What goes over the internet
 

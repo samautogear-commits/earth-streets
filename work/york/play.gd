@@ -155,9 +155,10 @@ func stop():
 	if thinker.is_started(): thinker.wait_to_finish()
 
 # ---- Save ----
-func pack(): return {"cash":cash,"found":found,"records":records,"trips":trips,"station":station,"weather":town.life.mode}
+func pack(): return {"cash":cash,"found":found,"records":records,"trips":trips,"station":station,"weather":town.life.mode,"avatar":town.avatar.pack()}
 func unpack(d):
 	if not d is Dictionary: return
+	town.avatar.unpack(d.get("avatar",null))
 	cash=int(d.get("cash",0))
 	found=d.get("found",{})
 	records=d.get("records",{})

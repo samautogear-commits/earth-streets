@@ -45,6 +45,36 @@ const specs={
 		"top":[[-2.78,.99],[-2.4,1.20],[-1.9,1.33],[-1.2,1.2],[2.78,1.16]],
 		"roof":[[-2.22,1.255],[-1.85,1.64],[-1.45,2.06],[-1.05,2.34],[-.4,2.47],[1.6,2.49],[2.55,2.47],[2.73,2.38]],
 		"glass":[-1.36,2.73],"side":[-.62,-.62],"post":-9.,"doors":[-1.72,-.56,1.0],"tumble":.10,"eye":[-.42,1.72,-.95],"spokes":8,"rim":"8c9096","top_speed":40},
+	"supermini":{"z":[-2.02,1.98],"wheel":[-1.26,1.24],"r":[.315,.315],"low":.17,"nose":[.5,.66,.18,.88],
+		"w":[[-2.02,.82],[-1.2,.865],[.4,.87],[1.98,.83]],
+		"belt":[[-2.02,.66],[-1.6,.80],[-.9,.89],[.5,.94],[1.98,.98]],
+		"top":[[-2.02,.71],[-1.65,.88],[-1.0,1.0],[.5,1.02],[1.98,1.06]],
+		"roof":[[-1.08,.985],[-.72,1.19],[-.32,1.38],[.05,1.47],[.7,1.475],[1.35,1.41],[1.70,1.29],[1.93,1.03]],
+		"glass":[-.36,1.5],"side":[1.24,.98],"post":.18,"doors":[-.78,.18,.98],"tumble":.30,"eye":[-.35,1.20,.02],"spokes":5,"rim":"b4b7bc","top_speed":48},
+	"estate":{"z":[-2.42,2.42],"wheel":[-1.45,1.38],"r":[.335,.335],"low":.18,"nose":[.5,.70,.2,.86],
+		"w":[[-2.42,.89],[-1.45,.92],[.3,.915],[1.4,.92],[2.42,.88]],
+		"belt":[[-2.42,.68],[-1.9,.82],[-1.0,.89],[.6,.93],[2.42,.99]],
+		"top":[[-2.42,.73],[-1.95,.90],[-1.0,1.005],[.6,1.02],[2.42,1.07]],
+		"roof":[[-1.06,.995],[-.65,1.185],[-.2,1.365],[.2,1.45],[.9,1.465],[1.7,1.42],[2.12,1.30],[2.36,1.04]],
+		"glass":[-.24,1.92],"side":[1.64,1.36],"post":.22,"doors":[-.8,.22,1.06],"tumble":.33,"eye":[-.37,1.17,.06],"spokes":10,"rim":"a9adb3","top_speed":56},
+	"city":{"z":[-1.38,1.34],"wheel":[-.90,.90],"r":[.285,.285],"low":.18,"nose":[.42,.70,.2,.86],
+		"w":[[-1.38,.77],[-.8,.81],[.8,.82],[1.34,.78]],
+		"belt":[[-1.38,.72],[-.95,.85],[0,.92],[1.34,.96]],
+		"top":[[-1.38,.77],[-1.0,.95],[-.6,1.03],[1.34,1.04]],
+		"roof":[[-.90,.98],[-.60,1.24],[-.27,1.45],[.05,1.54],[.6,1.53],[1.02,1.39],[1.29,1.02]],
+		"glass":[-.30,.92],"side":[.62,.50],"post":-9.,"doors":[-.60,.44],"tumble":.28,"eye":[-.33,1.24,.02],"spokes":8,"rim":"c3c6ca","top_speed":38},
+	"kei":{"z":[-1.70,1.70],"wheel":[-1.18,1.20],"r":[.285,.285],"low":.17,"nose":[.28,.78,.14,.90],
+		"w":[[-1.70,.71],[-1.1,.735],[1.70,.725]],
+		"belt":[[-1.70,.84],[-1.3,.95],[1.70,1.0]],
+		"top":[[-1.70,.90],[-1.35,1.04],[1.70,1.06]],
+		"roof":[[-1.38,1.03],[-1.14,1.34],[-.90,1.62],[-.6,1.76],[0,1.80],[1.3,1.79],[1.54,1.70],[1.66,1.22]],
+		"glass":[-.92,1.42],"side":[1.24,1.16],"post":.05,"doors":[-.86,.05,.92],"tumble":.12,"eye":[-.32,1.36,-.20],"spokes":6,"rim":"9da1a7","top_speed":38},
+	"cab":{"z":[-2.28,2.28],"wheel":[-1.42,1.42],"r":[.345,.345],"low":.20,"nose":[.42,.70,.24,.82],
+		"w":[[-2.28,.84],[-1.4,.885],[1.4,.89],[2.28,.84]],
+		"belt":[[-2.28,.78],[-1.8,.92],[-1.0,.98],[2.28,.98]],
+		"top":[[-2.28,.84],[-1.85,1.03],[-1.0,1.10],[2.28,1.04]],
+		"roof":[[-1.02,1.085],[-.72,1.36],[-.38,1.62],[0,1.77],[.7,1.82],[1.4,1.76],[1.85,1.50],[2.12,1.05]],
+		"glass":[-.44,1.60],"side":[1.42,1.12],"post":.25,"doors":[-.80,.25,1.02],"tumble":.20,"eye":[-.38,1.42,-.05],"spokes":8,"rim":"8c9096","top_speed":42},
 	"bus":{"z":[-5.7,5.7],"wheel":[-3.55,3.0],"r":[.5,.5],"low":.32,"nose":[.3,.86,.12,.9],
 		"w":[[-5.7,1.24],[0,1.27],[5.7,1.24]],
 		"belt":[[-5.7,1.22],[5.7,1.22]],"top":[[-5.7,1.3],[-5.2,1.26],[5.7,1.24]],
@@ -408,7 +438,7 @@ func cabin():
 		both(rows,PAINT,Vector3(0,.5,0))
 	if s.post>-8: stripe("house",Vector2(s.post,.012),Vector2(s.post,.45),.085,BLACK,8 if fine else 2,.0105)
 	if fine:
-		stripe("house",Vector2(z0+.22,.02),Vector2(minf(a,z1-.05),.02),.022,CHROME if kind in ["family","suv"] else BLACK,16,.013)
+		stripe("house",Vector2(z0+.22,.02),Vector2(minf(a,z1-.05),.02),.022,CHROME if kind in ["family","suv","estate","cab"] else BLACK,16,.013)
 		for f in [-1,1]:
 			var base=Vector3(f*(ring(z0+.4)[0]-.02),curve(s.belt,z0+.4)+.10,z0+.46)
 			ball(base+Vector3(f*.115,.03,0),Vector3(.21,.135,.13),PAINT,12,8,.75)
@@ -471,6 +501,37 @@ func lamps():
 			face([V2.call(-.46,.875),V2.call(.46,.875),V2.call(.46,.895),V2.call(-.46,.895)],CHROME,true,.010,10,1,false)
 			face([V2.call(-.62,.23),V2.call(.62,.23),V2.call(.58,.36),V2.call(-.58,.36)],TRIM,true,.008,10,2,false)
 			for f in [-1,1]: ball(Vector3(f*.56,.27,s.z[1]-.02),Vector3(.12,.07,.12),CHROME,10,6)
+		"supermini","estate","city","kei","cab":
+			var h=curve(s.belt,a)
+			var hb=curve(s.belt,s.z[1])
+			var l=s.low
+			if kind=="cab":
+				face([V2.call(-.36,l+.16),V2.call(.36,l+.16),V2.call(.32,h-.04),V2.call(-.32,h-.04)],BLACK,false,.007,8,4,false)
+				for j in 6: face([V2.call(-.30+j*.112,l+.18),V2.call(-.27+j*.112,l+.18),V2.call(-.27+j*.112,h-.06),V2.call(-.30+j*.112,h-.06)],CHROME,false,.016,2,3,false)
+				for f in [-1,1]:
+					ball(Vector3(f*.58,h-.13,tip(.58,h-.13,false)+.02),Vector3(.25,.25,.14),CHROME,14,8)
+					ball(Vector3(f*.58,h-.13,tip(.58,h-.13,false)-.005),Vector3(.205,.205,.13),LAMP,14,8)
+				ball(Vector3(0,curve(s.roof,-.12)+.055,-.12),Vector3(.46,.15,.17),[Color(1.,.62,.12,0),0.,.3,1.],12,8,.6)
+			else:
+				var gap=.40 if kind!="kei" else .34
+				face([V2.call(-gap*.9,h-.13),V2.call(gap*.9,h-.13),V2.call(gap,h-.05),V2.call(-gap,h-.05)],BLACK,false,.007,10,2,false)
+				face([V2.call(gap+.02,h-.17),V2.call(w*.97,h-.13),V2.call(w*.97,h+.015),V2.call(gap+.05,h-.045)],[Color(.12,.13,.14,0),.4,.1],false,.006)
+				face([V2.call(gap+.06,h-.145),V2.call(w*.94,h-.105),V2.call(w*.94,h-.03),V2.call(gap+.08,h-.07)],LAMP,false,.011,8,1)
+				face([V2.call(-w*.66,l+.08),V2.call(w*.66,l+.08),V2.call(w*.58,l+.24),V2.call(-w*.58,l+.24)],BLACK,false,.008,12,3,false)
+				if kind=="estate":
+					for j in 3: face([V2.call(-gap*.9,h-.118+j*.024),V2.call(gap*.9,h-.118+j*.024),V2.call(gap*.9,h-.110+j*.024),V2.call(-gap*.9,h-.110+j*.024)],CHROME,false,.014,10,1,false)
+			var side1=t*(.93 if kind in ["kei","cab"] else .97)
+			face([V2.call(t*.70,hb-.27),V2.call(side1,hb-.27),V2.call(side1,hb-.04),V2.call(t*.74,hb-.04)],TAIL,true,.010,5,4)
+			if kind=="estate": face([V2.call(-t*.72,hb-.085),V2.call(t*.72,hb-.085),V2.call(t*.72,hb-.065),V2.call(-t*.72,hb-.065)],CHROME,true,.012,12,1,false)
+			face([V2.call(-t*.76,l+.05),V2.call(t*.76,l+.05),V2.call(t*.72,l+.18),V2.call(-t*.72,l+.18)],TRIM,true,.012,12,2,false)
+			if kind=="estate" and fine: stripe("house",Vector2(-.1,.60),Vector2(1.7,.60),.03,CHROME,14,.045)
+			# Long plates at both ends; the small ones are for the narrow boxy car.
+			var pw=.26 if kind!="kei" else .165
+			var ph=.056 if kind!="kei" else .08
+			var pf=l+.16 if kind!="cab" else l+.08
+			face([V2.call(-pw,pf-ph),V2.call(pw,pf-ph),V2.call(pw,pf+ph),V2.call(-pw,pf+ph)],PLATE,false,.022,4,1,false)
+			face([V2.call(-pw,hb-.20-ph),V2.call(pw,hb-.20-ph),V2.call(pw,hb-.20+ph),V2.call(-pw,hb-.20+ph)],PLATE if kind!="cab" else [Color(.86,.70,.10,0),0.,.6],true,.016,4,1,false)
+			return
 		"suv","pickup","van","bus":
 			var low1=s.low
 			var high1=curve(s.belt,a)
@@ -516,7 +577,7 @@ func interior():
 	var e=Vector3(s.eye[0],s.eye[1],s.eye[2])
 	var floor1=s.low+.10
 	var seat=e.y-.68
-	for row in ([0.] if kind in ["sport","van","bus"] else [0.,.88]):
+	for row in ([0.] if kind in ["sport","van","bus","city"] else [0.,.88]):
 		for f in [-1,1]:
 			var p=Vector3(f*absf(e.x),seat,e.z+.10+row)
 			ball(p+Vector3(0,-.02,0),Vector3(.50,.20,.52),CLOTH,10,6,.6)

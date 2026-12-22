@@ -10,7 +10,7 @@ var waited=0
 func setup(owner,cars,people):
 	town=owner
 	rng.seed=5512
-	for n in cars: drivers.append({"n":n,"on":false,"v":0.,"yaw":0.,"aside":0.,"half":5.7 if n.get_meta("kind","")=="bus" else 2.3})
+	for n in cars: drivers.append({"n":n,"on":false,"v":0.,"yaw":0.,"aside":0.,"land":"us","number":drivers.size(),"half":5.7 if n.get_meta("kind","")=="bus" else 2.3})
 	for n in people: walkers.append({"n":n,"on":false,"step":rng.randf()*TAU,"cross":null,"moving":false})
 func reset():
 	for d in drivers+walkers:
@@ -69,7 +69,27 @@ func extend(c,d):
 		var next=options[rng.randi()%options.size()]
 		d.path.append(next)
 		total+=c.verts[here].distance_to(c.verts[next])
+func localise(d):
+	# A car that comes back into the traffic is swapped for one that belongs in this part of the world.
+	var land=town.land[0]
+	if d.land==land: return
+	d.land=land
+	var i=d.number
+	var mix=town.Country.MIX[land]
+	var kind=mix[i*5%mix.size()]
+	var c=town.street_paints[i*5%12]
+	if i%13==5:
+		kind="bus"
+		c=town.Country.BUS[land]
+	elif i in [3,17,29] or kind=="cab":
+		kind=town.Country.TAXI_KIND[land]
+		c=town.Country.TAXI[land]
+	for n in d.n.get_children():
+		if n is MeshInstance3D: n.free()
+	town.sedan(d.n,c,true,kind)
+	d.half=5.7 if kind=="bus" else 2.3
 func start(d):
+	localise(d)
 	var spot=pick(50,300)
 	if spot==null: return
 	var c=town.chunks[spot[0]][0]
@@ -102,7 +122,7 @@ func lane_point(c,d):
 	# Pulled over: right up to the edge. A car in the inner lane only makes room beside the outer one.
 	var inner=w>=12. and shift>0. and d.n.get_instance_id()%2
 	var over=1.2 if inner else clampf(w*.5-1.05-shift,.6,3.6)
-	return [a+dir*d.s+Vector2(-dir.y,dir.x)*(shift+smoothstep(0.,1.,d.aside)*over),dir,w]
+	return [a+dir*d.s+Vector2(-dir.y,dir.x)*(shift+smoothstep(0.,1.,d.aside)*over)*(-1. if town.land[1] else 1.),dir,w]
 func gives_way(d,me):
 	# Does this driver see the undercover car coming?
 	var cop=town.my_vic()
@@ -182,7 +202,7 @@ func drive(d,dt):
 		var room=true
 		if d.aside<.35:
 			# Roll on slowly past a junction or a parked car, then pull in.
-			var edge=me+dir*4.+Vector3(-d.dir.y,0,d.dir.x)*clampf(here[2]*.5-2.,1.,3.6)
+			var edge=me+dir*4.+Vector3(-d.dir.y,0,d.dir.x)*clampf(here[2]*.5-2.,1.,3.6)*(-1. if town.land[1] else 1.)
 			room=not in_junction(c,d) and town.parked_at(edge,2.6)==null
 		d.hold=d.get("hold",0.)+dt if not room else 0.
 		if room or d.hold>5.:

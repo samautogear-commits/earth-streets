@@ -176,6 +176,7 @@ func vehicle(p,k,c,a=0.0,npc=false,kind=""):
 	var rotor=node(Vector3.ZERO,n)
 	if k==0:
 		sedan(n,c,npc,kind)
+	elif k==1: Planes.fit(self,n,rotor,c,kind if kind!="" else "plane trainer")
 	else:
 		shape(Vector3(0,.87,0),Vector3(1.68,.88,3.6),c,n,1)
 		shape(Vector3(0,1.2,2.8),Vector3(.4,.44,4.7),c,n)
@@ -187,23 +188,20 @@ func vehicle(p,k,c,a=0.0,npc=false,kind=""):
 		for f in [-1,1]:
 			shape(Vector3(f*.74,1.66,-.92),Vector3(.075,1.2,.09),ink,n)
 			shape(Vector3(f*.86,.49,0),Vector3(.1,1,.12),ink,n)
-			if k==1:
-				shape(Vector3(f*.86,.31,0),Vector3(.55,.21,.55),ink,n,2,Vector3(0,0,PI/2))
-				shape(Vector3(f*3,2.25,0),Vector3(5.9,.17,1.55),c,n)
-				shape(Vector3(f*5.46,2.25,0),Vector3(.42,.2,1.6),white,n)
-			else: shape(Vector3(f*.86,.11,0),Vector3(.14,.16,3.5),ink,n)
-		rotor.position=Vector3(0,1,-1.84) if k==1 else Vector3(0,2.6,0)
-		shape(Vector3.ZERO,Vector3(2.6,.07,.055) if k==1 else Vector3(10,.06,.21),ink,rotor)
+			shape(Vector3(f*.86,.11,0),Vector3(.14,.16,3.5),ink,n)
+		rotor.position=Vector3(0,2.6,0)
+		shape(Vector3.ZERO,Vector3(10,.06,.21),ink,rotor)
 		shape(Vector3.ZERO,Vector3(.32,.32,.32),gold,rotor,1)
 	if not npc:
 		for obj in n.get_children():
-			if obj is MeshInstance3D and k!=0: obj.visibility_range_end=330
+			if obj is MeshInstance3D and k==2: obj.visibility_range_end=330
 		cars.append(n)
 		types.append(k)
 		rotors.append(rotor)
 	return n
 func motion(dt):
 	york_movement()
+	know_land(dt)
 	traffic1.update(dt)
 
 var savefile="user://earth-streets-2028.save"
@@ -568,7 +566,7 @@ func interact():
 			yaw+=look
 			look=0
 			speed=0
-			third=false
+			third=avatar.walk_third
 		"drive","fly","hover":
 			ride=nearest()
 			if ride<0: ride=borrow(parked_at(pos,1.5))
@@ -719,18 +717,20 @@ func aim_cam():
 			var scale1=cars[ride].scale.y
 			if third:
 				var chase=Basis.from_euler(Vector3(clampf(asin(-attitude.z.y)*.42+pitch,-1.3,1.3),yaw+look,0))
-				cam.position=pos+chase.z*17*scale1+Vector3.UP*5.2*scale1
+				var back=scale1*cars[ride].get_meta("cam",1.)
+				cam.position=pos+chase.z*15*back+Vector3.UP*4.6*back
 				cam.position.y=maxf(cam.position.y,land_y(cam.position)+1.65)
 				cam.look_at(pos+Vector3.UP*1.65*scale1)
 			else:
 				cam.basis=attitude*Basis.from_euler(Vector3(pitch,look,0))
-				cam.position=pos+attitude.y*1.86*scale1
+				cam.position=pos+attitude*(cars[ride].get_meta("eye",Vector3(0,1.86,0))*scale1)
 	if ride>=0 and types[ride]==2 and not third:
 		var b=cars[ride].basis.orthonormalized()
 		cam.basis=b*Basis.from_euler(Vector3(pitch,look,0))
 		cam.position=pos+b.y*1.86*cars[ride].scale.y
 	deck.visible=skateboard and ride<0
-	rider.visible=deck.visible or (ride<0 and third)
+	rider.visible=deck.visible or (ride<0 and third) or (ride>=0 and third and types[ride]==0 and avatar.sit(cars[ride]))
+	pilot_view()
 	if deck.visible:
 		deck.position=pos+Vector3.UP*.08
 		deck.rotation=Vector3(0,yaw,TAU*clampf((elapsed-start_jump)/.74,0,1) if pos.y>ground(pos)+.1 else 0.0)
@@ -740,7 +740,7 @@ func aim_cam():
 		rider.get_child(1).rotation.x=-.31
 		cam.position=pos+cam.basis.z*4.25+Vector3(0,1.85,0)
 		cam.look_at(pos+Vector3.UP*1.16)
-	if rider.visible and not deck.visible:
+	if rider.visible and not deck.visible and ride<0:
 		rider.position=pos
 		rider.rotation=Vector3(0,yaw,0)
 		var walking=Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_D)
@@ -891,7 +891,7 @@ func customize(i,p,a):
 	var k=mode(i)
 	var c=paint(i)
 	var f=fleet[i][1]
-	var n=vehicle(p,k,c,a,false,car_kind(f,i))
+	var n=vehicle(p,k,c,a,false,f if k==1 else car_kind(f,i))
 	n.set_meta("catalog",i)
 	var big=f in ["bus","articulated","tanker","box","tractor","dump","flatbed","recovery","van"]
 	n.set_meta("long",big)
@@ -932,19 +932,6 @@ func customize(i,p,a):
 			if f=="articulated": n.scale=Vector3(1,1,1.35)
 			
 	elif k==1:
-		if jet:
-			r.visible=false
-			for side in [-1,1]:
-				shape(Vector3(2.7*side,1.96,1),Vector3(6.6,.21,1.4),c,n,0,Vector3(0,-side*.51,0))
-		if jet or "twin" in f or "commuter" in f or "trimotor" in f or "cargo" in f:
-			for side in [-1,1]:
-				shape(Vector3(2.51*side,1.61,0),Vector3(.96,2.88,.96),white,n,2,Vector3(PI/2,0,0))
-				shape(Vector3(2.51*side,1.61,-1.45),Vector3(.77,.08,.77),dark,n,2,Vector3(PI/2,0,0))
-			shape(Vector3(0,1.45,3),Vector3(1.68,1.66,6),c,n,1)
-			for j in 6: shape(Vector3(0,1.6,1+j*.52),Vector3(1.62,.36,.32),glass,n)
-		if "biplane" in f:
-			shape(Vector3(0,.98,0),Vector3(10,.16,1.4),c,n)
-			for side in [-1,1]: shape(Vector3(4*side,1.6,0),Vector3(.09,1.3,.09),ink,n)
 		n.scale=Vector3.ONE*(2.8 if "jumbo" in f else (1.65 if "cargo" in f or "regional" in f else 1.0+float(f.hash()%7)*.04))
 	else:
 		shape(Vector3(0,1.24,1.28),Vector3(1.87,1.86,2.7),c,n,1)
@@ -1205,7 +1192,7 @@ func resume_game():
 			wheel_mode=v[14][7]
 			wheel_angle=v[14][8]
 			auto_launch=v[14][9]
-	third=ride>=0
+	third=ride>=0 or avatar.walk_third
 var tab=0
 var offset=0
 var entries=[]
@@ -1215,18 +1202,91 @@ var category=0
 
 var skateboard=false
 var input_delay=0.0
-const labels=["Garage","Aircraft","Guns","Inventory","Travel","Controls"]
+const labels=["Garage","Aircraft","Guns","Inventory","Travel","Controls","Crown Vic","Avatar"]
+const tab_order=[0,6,1,2,3,4,7,5]
+const vic_card=preload("res://vic_card.png")
+const update_box=Rect2(540,20,276,42)
+func vic_buttons():
+	var v=vic_car()
+	var on=v!=null and v.get_meta("vic").lights_on
+	var loud=v!=null and v.get_meta("vic").siren_on
+	return [[846,250,392,60,"Drive it now","drive"],[846,322,392,50,"Bring it next to me","bring"],[846,384,190,50,"Lights   "+("on" if on else "off"),"lights"],[1048,384,190,50,"Siren   "+("on" if loud else "off"),"siren"]]
+func vic_page():
+	box(42,138,780,484,"15191c",10)
+	ui.draw_texture_rect_region(vic_card,Rect2(46,142,772,476),Rect2(48,0,1424,878))
+	label(846,172,"2011 Ford Crown Victoria",25,white,true)
+	label(846,202,"Police Interceptor   •   Undercover",17,lime)
+	var over=ui.get_local_mouse_position()
+	for b in vic_buttons():
+		var main=b[5]=="drive"
+		box(b[0],b[1],b[2],b[3],lime if main else ("47565b" if Rect2(b[0],b[1],b[2],b[3]).has_point(over) else "283038"),8)
+		label(b[0]+20,b[1]+b[3]*.5+7,b[4],20 if main else 17,dark if main else "f0f4f5",main)
+	for i in 4:
+		label(846,476+i*30,"LZQK"[i],16,lime,true)
+		label(878,476+i*30,["Police lights","Siren","Air horn","Inside or outside view"][i],16,"bdc6c4")
+	label(43,682,"TAB   Close",16,"98a7af")
+func vic_click(p):
+	for b in vic_buttons():
+		if not Rect2(b[0],b[1],b[2],b[3]).has_point(p): continue
+		var v=vic_car()
+		match b[5]:
+			"drive":
+				tab=0
+				choose(entries[0][0])
+			"bring":
+				close()
+				bring_vic()
+				save_game()
+			"lights": if v!=null: v.get_meta("vic").lights()
+			"siren": if v!=null: v.get_meta("vic").wail()
+		return
+func street_spot():
+	# The nearest free place in a driving lane, facing along the street.
+	var best=null
+	var dist=60.
+	for id in chunks:
+		var offset1=relative(id)
+		if pos.x<offset1.x-60. or pos.z<offset1.z-60. or pos.x>offset1.x+side+60. or pos.z>offset1.z+side+60.: continue
+		var pt=Vector2(pos.x-offset1.x,pos.z-offset1.z)
+		for section in chunks[id][0].routes:
+			var long=section[0].distance_to(section[1])
+			if section[2]<5. or long<9.: continue
+			var dir=section[0].direction_to(section[1])
+			var along=(pt-section[0]).dot(dir)
+			for step1 in [0.,7.,-7.,14.,-14.,22.,-22.]:
+				var s=clampf(along+step1,4.,long-4.)
+				for f in [-1.,1.]:
+					# f picks the direction of travel; its lane is on the right, or on the left where people drive there.
+					var q=section[0]+dir*s+Vector2(-dir.y,dir.x)*f*(-1. if land[1] else 1.)*clampf(section[2]*.25,1.2,2.6)
+					var gap=q.distance_to(pt)
+					if gap>=dist: continue
+					var p=offset1+Vector3(q.x,0,q.y)
+					p.y=land_y(p)
+					if not lane_clear(p,Vector3(dir.x,0,dir.y)): continue
+					dist=gap
+					best=[p,atan2(-dir.x*f,-dir.y*f)]
+	return best
+func lane_clear(p,way):
+	var wide=Vector3(way.z,0,-way.x)
+	for q in [p,p+way*2.4,p-way*2.4,p+way*2.4+wide*.6,p+way*2.4-wide*.6,p-way*2.4+wide*.6,p-way*2.4-wide*.6]:
+		q.y=land_y(q)
+		if absf(q.y-p.y)>1. or blocked(q): return false
+	for d in traffic1.drivers:
+		if d.on and d.n.position.distance_to(p)<4.5+d.half: return false
+	for c in cars:
+		if c.position.distance_to(p)<5.2: return false
+	return true
 const tools_list=["Walk","Skateboard","Sunrise","Noon","Sunset","Midnight","Photo","Map","Clear GPS","Save spot","Undo build","Sound","Fullscreen","Save game","Controls","Save & quit","Test sound  /  U","Change output","Volume down","Volume up","Check for updates","Taxi job","Delivery job","Race","Weather  /  O","Live weather","Radio  /  N","Drone camera  /  F3","Stop job","Undercover Crown Vic","Sound settings  /  U"]
-const filters=[["All","Cars","Bikes","Trucks","Other"],["All","Planes","Helicopters","Jets"],["All","Pistol","Carbine","Scattergun","SMG","Marksman","Revolver","Burst","Heavy","Compact","Longshot"],["All","Build","Items","Blocks","Mobs","Other"],["All","Cities","Airfields","Local"],["All"]]
+const filters=[["All","Cars","Bikes","Trucks","Other"],["All","Planes","Helicopters","Jets"],["All","Pistol","Carbine","Scattergun","SMG","Marksman","Revolver","Burst","Heavy","Compact","Longshot"],["All","Build","Items","Blocks","Mobs","Other"],["All","Cities","Airfields","Local"],["All"],[],[]]
 var deck
 var rider
 var start_jump=0.0
 func prepare():
 	if deck==null:
 		deck=node(Vector3.ZERO)
-		rider=person(Vector3.ZERO,1)
-		shape(Vector3(0,1.269,.158),Vector3(.339,.437,.18),dark,rider,1)
-		shape(Vector3(0,1.26,.244),Vector3(.19,.039,.028),lime,rider)
+		rider=node(Vector3.ZERO)
+		avatar.setup(self)
+		avatar.wear()
 		shape(Vector3(0,.132,0),Vector3(.32,.055,.94),dark,deck)
 		shape(Vector3(0,.1,0),Vector3(.325,.03,.94),lime,deck)
 		for f in [-1,1]:
@@ -1234,7 +1294,7 @@ func prepare():
 			for b in [-1,1]: shape(Vector3(b*.13,.061,f*.32),Vector3(.096,.068,.096),white,deck,2,Vector3(0,0,PI/2))
 		deck.visible=false
 		rider.visible=false
-	entries=[[],[],[],[],[],[]]
+	entries=[[],[],[],[],[],[],[],[]]
 	entries[0].append(["2011 Ford Crown Victoria",-7,"Cars","4a545c"])
 	for i in fleet.size():
 		var fam=fleet[i][1]
@@ -1276,13 +1336,16 @@ func open_grid(i):
 	dragging=-1
 	category=0
 	menu("grid")
-	edit.visible=true
+	avatar.leave()
+	edit.visible=tab<6
 	edit.placeholder_text="Address or lat, lon  •  Enter" if tab==4 else "Filter by name"
 	edit.release_focus()
 	edit.clear()
 	refresh()
+	if tab==7: avatar.open()
 func close():
 	input_delay=.26
+	avatar.leave()
 	edit.release_focus()
 	edit.visible=false
 	menu("")
@@ -1291,6 +1354,7 @@ func close():
 func choose(row,right=false):
 	if room!=null and tab in [0,1]: leave_room()
 	var i=row[1]
+	var in_air=false
 	close()
 	match tab:
 		0,1:
@@ -1299,8 +1363,13 @@ func choose(row,right=false):
 				if tab==0: pos.y=land_y(pos)
 			if tab==1 and not right:
 				if mode(i)==1:
-					airport_trip()
-					travel(nearest_strip(pos),-.843)
+					# Near Philadelphia the runway; anywhere else you start in the air above where you are.
+					var here1=coordinates(outside_pos if room!=null else pos)
+					in_air=Vector2(here1[0]-40.0819,(here1[1]+75.0106)*.765).length()>.5
+					if in_air: travel(pos,yaw)
+					else:
+						airport_trip()
+						travel(nearest_strip(pos),-.843)
 				else:
 					travel(pos+Vector3.UP*35,yaw)
 					pos.y=maxf(land_y(pos)+36,pos.y)
@@ -1308,8 +1377,13 @@ func choose(row,right=false):
 				var spot=pos+forward()*6
 				if not blocked(spot): pos=spot
 				ride=-1
-			if blocked(pos): find_open()
-			if ride<0:
+			know_land(9.)
+			var lane=street_spot() if tab==0 or (right and mode(i)==1) else null
+			if lane!=null:
+				pos=lane[0]
+				yaw=lane[1]
+			elif not in_air and blocked(pos): find_open()
+			if ride<0 and lane==null and not in_air:
 				for c in cars:
 					if c.position.distance_to(pos)<3:
 						var spot=pos+forward()*6
@@ -1322,6 +1396,7 @@ func choose(row,right=false):
 				n.position=pos
 				n.rotation=Vector3(0,yaw,0)
 			ride=cars.find(n)
+			if tab==1 and not right and types[ride]==1 and not in_air: clear_runway()
 			third=true
 			speed=0
 			look=0
@@ -1329,6 +1404,8 @@ func choose(row,right=false):
 			skateboard=false
 			cam.fov=85
 			note(row[0]+"   •   K  change camera")
+			if in_air: air_start()
+			elif types[ride]==1: note(row[0]+"   •   Hold W to take off     K  Pilot's seat")
 		2:
 			if ride>=0: travel(pos+forward()*2.8,yaw)
 			skateboard=false
@@ -1453,11 +1530,14 @@ func _input(e):
 			var p=e.position
 			if e.button_index==4: flip(-1)
 			elif e.button_index==5: flip(1)
+			elif update_box.has_point(p): updater.press()
 			elif p.y<75:
-				if p.x<830: close()
+				if p.x<540: close()
 			elif p.y<125:
-				var j=int((p.x-42)/200)
-				if j>=0 and j<6: open_grid(j)
+				var j=int((p.x-42)/150)
+				if p.x>=42 and j<8: open_grid(tab_order[j])
+			elif tab==6: vic_click(p)
+			elif tab==7: avatar.click(p)
 			elif p.y<174:
 				var j=int((p.x-42)/108)
 				if j>=0 and j<filters[tab].size():
@@ -1517,14 +1597,15 @@ func _input(e):
 		KEY_H: menu("help")
 		KEY_M: menu("map")
 		KEY_F: interact()
-		KEY_K: third=not third
+		KEY_K:
+			third=not third
+			if ride<0: avatar.walk_third=third
 		KEY_Y: play.menu_job()
 		KEY_O: note("Weather   •   "+life.cycle())
 		KEY_N: play.tune(play.station+1)
 		KEY_Q:
 			if ride>=0 and types[ride]==0: play.honk()
 		KEY_F3: play.toggle_drone()
-		KEY_F5: updater.press()
 		KEY_F1: hidden_ui=not hidden_ui
 		KEY_F2: snapshot()
 		KEY_X:
@@ -1599,10 +1680,17 @@ func grid():
 	box(0,0,1280,720,"0d1218f7",0)
 	label(43,53,"EARTH",32,lime,true)
 	label(43,705,"Developed by Sam Segal   •   "+updater.VERSION,12,"7f8d94")
-	label(240,50,"%d   /   %s"%[filtered.size(),labels[tab].to_upper()],19,white)
-	for j in 6:
-		box(42+j*200,80,191,41,lime if j==tab else "283038",5)
-		label(59+j*200,108,labels[j],19,dark if j==tab else "eff1ef",true)
+	label(196,50,("%d   /   "%filtered.size() if tab<6 else "")+labels[tab].to_upper(),19,white)
+	var hot=updater.state=="ready"
+	var mouse1=ui.get_local_mouse_position()
+	box(update_box.position.x,update_box.position.y,update_box.size.x,update_box.size.y,lime if hot else ("47565b" if update_box.has_point(mouse1) else "283038"),8)
+	label(update_box.position.x+17,update_box.position.y+28,"↻    "+updater.status(),17,dark if hot else "f0f4f5",true)
+	for j in 8:
+		var on=tab_order[j]==tab
+		box(42+j*150,80,142,41,lime if on else "283038",5)
+		label(56+j*150,107,labels[tab_order[j]],18,dark if on else "eff1ef",true)
+	if tab==6: vic_page();return
+	if tab==7: avatar.draw();return
 	for j in filters[tab].size():
 		label(45+j*108,153,filters[tab][j],15,lime if category==j else "b5c0c3",category==j)
 	if tab==3:
@@ -1617,6 +1705,7 @@ func grid():
 		if over==offset+j: box(x,y,4,98,lime,2)
 		if tab==2:
 			ui.draw_texture_rect_region(studio.get_texture(),Rect2(x+11,y+2,208,67),Rect2(j%5*216,int(j/5)*150,216,150))
+		elif tab==0 and row[1]==-7: ui.draw_texture_rect_region(vic_card,Rect2(x+4,y+2,222,68),Rect2(150,215,1220,374))
 		else: glyph(x+115,y+35,row)
 		var txt=row[0]
 		if tab==5 and row[1]==11: txt="Sound off" if muted else "Sound on"
@@ -1624,7 +1713,7 @@ func grid():
 		if tab==5 and row[1]==25: txt="Live weather  on" if life.live else "Live weather  off"
 		if txt.length()>26: txt=txt.left(24)+"…"
 		label(x+12,y+85,txt,14 if txt.length()>20 else 16,"f0f4f5",true)
-	var hint=["Click to drive","Plane at PNE   /   Helicopter here   /   Right click to spawn here","Click to equip   /   X to holster","Click to select   /   B to place   /   Z to undo","Enter an address or lat, lon above   •   Click to travel   •   Right click to pin","Click a setting"][tab]
+	var hint=["Click to drive","Click to fly   /   Right click to put it on the street here","Click to equip   /   X to holster","Click to select   /   B to place   /   Z to undo","Enter an address or lat, lon above   •   Click to travel   •   Right click to pin","Click a setting"][tab]
 	if over>=0:
 		hint=filtered[over][0]+"    •    "+hint
 		if tab==2: hint+="    •    %d rounds    /    %d rpm"%[capacity(filtered[over][1]),60/rate(filtered[over][1])]
@@ -1646,7 +1735,7 @@ func draw_ui():
 	if page=="help":
 		box(243,95,794,530,"13191df8",15)
 		label(285,161,"EARTH   /   CONTROLS",30,lime,true)
-		var lines=["Tab   All grids       I   Inventory       T   Travel       J   Guns       Esc   Settings","WASD   Move or steer     Ctrl   Run     Space   Jump or brake     V   Skate","F   Enter or leave     K   Camera     R   Center view or reload","P  Runway   Hold W to take off   Wheel down/up  Climb/descend   L  Level","Guns     Left click   Fire     Right click   Aim     X   Holster","1–9 / wheel   Build     Right   Place    Left   Remove    Middle   Pick    X   Done","M   Map    F1   HUD    F2   Photo    F11   Fullscreen    Shift   Unrestricted flight","Helicopter   W/S tilt   Z/C strafe   A/D yaw   E/Q lift   Space hover","U   Sound settings     Shift + U   Next speakers     Backspace   Recover     Esc   Settings","Y   Start or stop a job     Q   Horn     N   Radio     O   Weather     F3   Drone     F5   Update","In the air   F   Skydive, then Space for the parachute     •     Trains   F   Board at a stop"]
+		var lines=["Tab   All grids       I   Inventory       T   Travel       J   Guns       Esc   Settings","WASD   Move or steer     Ctrl   Run     Space   Jump or brake     V   Skate","F   Enter or leave     K   Camera     R   Center view or reload","P  Runway   Hold W to take off   Wheel down/up  Climb/descend   L  Level","Guns     Left click   Fire     Right click   Aim     X   Holster","1–9 / wheel   Build     Right   Place    Left   Remove    Middle   Pick    X   Done","M   Map    F1   HUD    F2   Photo    F11   Fullscreen    Shift   Unrestricted flight","Helicopter   W/S tilt   Z/C strafe   A/D yaw   E/Q lift   Space hover","U   Sound settings     Shift + U   Next speakers     Backspace   Recover     Esc   Settings","Y   Start or stop a job     Q   Horn     N   Radio     O   Weather     F3   Drone     Update   Esc, top of the menu","In the air   F   Skydive, then Space for the parachute     •     Trains   F   Board at a stop"]
 		for i in lines.size(): label(285,200+i*35,lines[i],17,white)
 		label(285,593,"M   Local map & data credits     T   Find a place on Earth     P   Northeast Philadelphia Airport",15,"bdc6c4")
 		label(285,612,"Developed by Sam Segal",13,"8b979c")
@@ -1719,6 +1808,30 @@ func nearest_strip(_p):
 	var pt=relative(airport_id)+Vector3(.094,0,.723)*side
 	pt.y=land_y(pt)
 	return pt
+func clear_runway():
+	# Aircraft left at the start of the runway are moved to a parking row beside it.
+	var strip=nearest_strip(pos)
+	var way=Vector3(-sin(-.843),0,-cos(-.843))
+	var out=Vector3(-way.z,0,way.x)
+	var row=0.
+	var taken=[]
+	for i in cars.size():
+		if types[i]==0 or i==ride: continue
+		if cars[i].position.distance_to(strip)<48.: taken.append(i)
+	for i in taken:
+		var size=16.*cars[i].scale.x
+		var free=false
+		while not free and row<900.:
+			row+=size*.5
+			var p=strip+out*(30.+size*.5)+way*row
+			p.y=land_y(p)
+			free=true
+			for j in cars.size():
+				if j!=i and types[j]>0 and cars[j].position.distance_to(p)<size*.5+8.*cars[j].scale.x: free=false
+			if free:
+				cars[i].position=p
+				cars[i].rotation=Vector3(0,-.843+PI*.5,0)
+			row+=size*.5
 func airport_trip():
 	pending_landing=false
 	map_notice=""
@@ -1748,6 +1861,7 @@ func runway_reset():
 	if ride<0 or types[ride]!=1:
 		ride=starter_plane
 	pos=spot
+	clear_runway()
 	yaw=-.843
 	look=0
 	pitch=0
@@ -1782,7 +1896,33 @@ func fly(dt):
 	cars[ride].position=pos
 	var scale_factor=cars[ride].scale
 	cars[ride].basis=attitude.scaled_local(scale_factor)
-	rotors[ride].rotation.z+=dt*(2+throttle*43)
+	spin_props(dt)
+func spin_props(dt):
+	# Idles on the ground, blurs into a disc at power.
+	var n=cars[ride]
+	rotors[ride].rotation.z+=dt*(7.+throttle*38.)
+	for p in n.get_meta("props",[]): p.rotation.z=rotors[ride].rotation.z
+	for p in n.get_meta("discs",[]): p.visible=throttle>.12
+func pilot_view():
+	# From the pilot's seat the cabin walls give way to the instrument panel.
+	for i in cars.size():
+		if types[i]!=1 or not cars[i].has_meta("plane"): continue
+		var parts1=cars[i].get_meta("plane")
+		var inside1=i==ride and not third and not play.drone and page!="photo"
+		parts1.skin.visible=not inside1
+		parts1.dash.visible=inside1
+func air_start():
+	# Anywhere else on Earth there may be no runway near: begin in the air, level and trimmed.
+	pos.y=land_y(pos)+420.
+	reset_flight()
+	on_ground=false
+	auto_launch=false
+	level=true
+	throttle=.7
+	air_velocity=forward()*maxf(trim_speed*1.9,cars[ride].get_meta("top",82)*.72)
+	speed=air_velocity.length()
+	cars[ride].position=pos
+	note("You are flying   •   W/S  Power     A/D  Turn     Wheel  Climb or descend     P  Runway")
 func air_step(h,elevator,bank,rudder,power,brakes):
 	var top=float(cars[ride].get_meta("top",82))*1.43
 	var heavy=trim_speed>30
@@ -1841,6 +1981,11 @@ func air_step(h,elevator,bank,rudder,power,brakes):
 		roll_rate*=.46
 	rates=rates.lerp(Vector3(pitch_rate,yaw_rate,roll_rate),1-exp(-h*5.1))
 	attitude=(attitude*Basis.from_euler(rates*h)).orthonormalized()
+	if not on_ground and not stalled:
+		# Fast aircraft would need kilometres to turn; carry the whole flight path round with the bank.
+		var swing=sin(roll)*(.30 if heavy else .12)*h
+		attitude=(Basis(Vector3.UP,swing)*attitude).orthonormalized()
+		air_velocity=air_velocity.rotated(Vector3.UP,swing)
 	nose=-attitude.z
 	up=attitude.y
 	right=attitude.x
@@ -1885,7 +2030,8 @@ func air_step(h,elevator,bank,rudder,power,brakes):
 	if pos.y<land_y(pos)-.2: crash_wait=2
 	if pos.y<land_y(pos)+1100:
 		var span=5.25*cars[ride].scale.x
-		if blocked(pos) or blocked(pos+nose*1.7*cars[ride].scale.z) or blocked(pos-nose*4.8*cars[ride].scale.z+up) or blocked(pos+right*span+up*1.75) or blocked(pos-right*span+up*1.75): crash_wait=2
+		var tall1=cars[ride].scale.y
+		if blocked(pos) or blocked(pos+nose*1.7*cars[ride].scale.z+up*.6*tall1) or blocked(pos-nose*4.8*cars[ride].scale.z+up*tall1) or blocked(pos+right*span+up*1.75*tall1) or blocked(pos-right*span+up*1.75*tall1): crash_wait=2
 func test_key(code,down):
 	var e=InputEventKey.new()
 	e.keycode=code
@@ -2424,6 +2570,17 @@ func mount(n,m):
 	part.mesh=m
 	return part
 const Autos=preload("res://autos.gd")
+const Planes=preload("res://planes.gd")
+const Country=preload("res://country.gd")
+var land=["us",false]
+var land_wait=0.
+var avatar=preload("res://avatar.gd").new()
+func know_land(dt):
+	land_wait-=dt
+	if land_wait>0.: return
+	land_wait=.7
+	var g=coordinates(outside_pos if room!=null else pos)
+	land=Country.find(g[0],g[1])
 const street_paints=["e6e8ea","16181c","8b9097","3a3f46","74171f","1f3b57","b7bdc2","43523f","93adba","b9a98a","c9ccd0","25282d"]
 const street_types=["family","suv","hybrid","electric","suv","pickup","family","van","electric","hybrid","family","sport","suv","pickup"]
 var car_models={}
@@ -2516,8 +2673,9 @@ func car_kind(f,i):
 	match f:
 		"sport","open": return "sport"
 		"sedan": return ["family","electric"][i%2]
-		"hatch": return "hybrid"
-		"wagon","buggy": return "suv"
+		"hatch": return "city" if i%6==0 else ("hybrid" if i%6==3 else "supermini")
+		"wagon": return "suv" if i%4==3 else "estate"
+		"buggy": return "suv"
 		"bus","articulated": return "bus"
 		"van","box": return "van"
 	return "pickup"
@@ -3213,6 +3371,7 @@ func trip(title):
 	pitch=.142 if title=="100 York" else 0.
 	vy=0
 	speed=0
+	know_land(9.)
 	arriving=title!="100 York"
 	if load_local(info[0]):
 		pos.y=land_y(pos)
@@ -3416,19 +3575,24 @@ func attach_detail(key,made):
 		text.shaded=l[3]<.004
 		text.visibility_range_end=95
 	var offset=relative(key[0])
+	var g2=coordinates(offset+Vector3(side*.5,0,side*.5))
+	var here2=Country.find(g2[0],g2[1])
 	for car in made.parked:
 		var at=offset+car[0]
 		if at.distance_to(pos)<4.5: continue
 		var n=node(car[0],root)
-		var kind=street_types[car[2]%street_types.size()]
-		sedan(n,street_paints[(car[2]>>5)%12],true,kind)
+		var mix=Country.MIX[here2[0]]
+		var kind=mix[car[2]%mix.size()]
+		var tint1=street_paints[(car[2]>>5)%12] if kind!="cab" else Country.TAXI.uk
+		if here2[1]: car[1]+=PI
+		sedan(n,tint1,true,kind)
 		traffic1.seat(n,at,car[1])
 		n.position-=offset
 		var spot=Vector2i(floori(at.x/6),floori(at.z/6))
 		if kerbside.has(spot):
 			n.queue_free()
 			continue
-		kerbside[spot]=[at,car[1],n,kind,street_paints[(car[2]>>5)%12]]
+		kerbside[spot]=[at,car[1],n,kind,tint1]
 		row[1].append(spot)
 	for v in made.lights: row[4].append(offset+v)
 func parked_at(p,radius):

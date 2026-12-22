@@ -1,7 +1,7 @@
 extends Node
 # Checks GitHub for a newer release, downloads its installer, verifies it, and starts it.
 # Nothing is sent except the ordinary web request. Nothing is installed until the player asks.
-const VERSION="2028.3"
+const VERSION="2028.4"
 const REPO="samautogear-commits/earth-streets"
 const FILE="Earth-Streets-Setup.exe"
 var town
@@ -57,7 +57,7 @@ func read_release(result,status,_headers,body,quiet):
 			size=int(a.get("size",0))
 	if newer(latest,VERSION) and trusted(link) and digest.length()==64:
 		state="ready"
-		town.note("Update %s is ready   •   F5  Update now"%latest.trim_prefix("v"))
+		town.note("Update %s is ready   •   Press Esc and click Update"%latest.trim_prefix("v"))
 		if after: install()
 	else:
 		state="current"

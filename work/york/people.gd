@@ -61,14 +61,20 @@ static func loft(k,keys,col,rough=.85,steps=14,grow=0.,skip=null,cap=true):
 	k.add(ps,ns,col,rough,0.,0.)
 static func at(x,y,z,r=Vector3.ZERO): return Transform3D(Basis.from_euler(r),Vector3(x,y,z))
 static func tone(hex): return Color(hex).srgb_to_linear()
-static func build(i):
-	var slim=i%2==0
-	var skin=tone(SKIN[i*5%6])
-	var hair=tone(HAIR[i*3%7])
-	var pants=tone(PANTS[(i*7+i/4)%6])
-	var top=tone(TOPS[(i*5+i/3)%12])
-	var bare=i%4!=1
-	var long_hair=slim and i%6!=4
+static func build(i,o={}):
+	# o: the choices of the player's avatar; everyone else gets a look from their number.
+	var slim=o.get("slim",i%2==0)
+	var skin=tone(SKIN[o.get("skin",i*5%6)])
+	var hair=tone(HAIR[o.get("tint",i*3%7)])
+	var pants=tone(o.get("pants",PANTS[(i*7+i/4)%6]))
+	var top=tone(o.get("top",TOPS[(i*5+i/3)%12]))
+	var style=o.get("hair_style",0 if i%11==7 else ((3 if i%3==0 else 2) if slim and i%6!=4 else 1))
+	var bare=o.get("cut",0)==0 if o.has("cut") else i%4!=1
+	var tee=bare and (o.has("cut") or i%3==0)
+	var jacket=o.cut==2 if o.has("cut") else (i%4==1 or i%5==2)
+	var beard=o.get("beard",i%2==1 and i%3==1 and not (slim and i%6!=4))
+	var hat=o.get("hat",TOPS[(i+3)%12] if i%7==3 else "")
+	var long_hair=style>1
 	var w=.93 if slim else 1.05
 	var head=[[1.475,.030,.030,.05,-.030],[1.492,.047,.060,.06,-.026],[1.53,.062,.080,.080,-.014],[1.58,.070,.088,.094,-.004],[1.64,.075,.092,.104,.0],[1.695,.073,.086,.102,.004],[1.74,.055,.062,.080,.008],[1.765,.02,.025,.035,.012]]
 	var out={}
@@ -97,27 +103,27 @@ static func build(i):
 	k.ball(at(0,1.5615,-.0915),Vector3(.034,.002,.006),dark.darkened(.3),.8)
 	# Hair is a second skin over the skull, open at the face.
 	var line=1.683 if i%5 else 1.70
-	var bald=i%11==7
+	var bald=style==0
 	if not bald:
 		var open=func(p): return p.z<-.012-(.05 if p.y>1.665 else 0.) and p.y<line or (p.y<(1.50 if long_hair else 1.575)) or (absf(p.x)>.045 and p.z<.022 and p.y<(1.55 if long_hair else 1.645) and p.z>-.03)
 		loft(k,head,hair,.8,30,.0115,open,false)
-		k.ball(at(.012 if i%2 else -.012,1.733,-.028,Vector3(.35,0,.12)),Vector3(.128,.058,.130),hair,.8)
+		if hat=="": k.ball(at(.012 if i%2 else -.012,1.733,-.028,Vector3(.35,0,.12)),Vector3(.128,.058,.130),hair,.8)
 	if long_hair:
-		if i%3==0: k.ball(at(0,1.70,.125),Vector3(.075,.075,.075),hair,.8)
+		if style==3: k.ball(at(0,1.70,.125),Vector3(.075,.075,.075),hair,.8)
 		else: loft(k,[[1.33,.05,.012,.03,.115],[1.40,.082,.022,.036,.105],[1.50,.088,.04,.045,.075],[1.60,.080,.05,.055,.062],[1.68,.05,.04,.045,.055]],hair,.8,12)
-	elif not slim and i%3==1:
+	if beard:
 		loft(k,[[1.474,.028,.034,.02,-.034],[1.492,.05,.067,.03,-.028],[1.525,.066,.088,.03,-.014],[1.553,.0715,.091,.02,-.004]],hair.darkened(.1),.9,8,.003,func(p): return p.z>.0,false)
-	if i%7==3:
-		loft(k,[[1.688,.083,.098,.112,.002],[1.72,.081,.094,.108,.004],[1.765,.055,.065,.075,.008],[1.782,.012,.015,.015,.01]],tone(TOPS[(i+3)%12]),.9,10)
-		k.ball(at(0,1.695,-.125,Vector3(-.12,0,0)),Vector3(.135,.012,.12),tone(TOPS[(i+3)%12]).darkened(.1),.9)
+	if hat!="":
+		loft(k,[[1.688,.083,.098,.112,.002],[1.72,.081,.094,.108,.004],[1.765,.055,.065,.075,.008],[1.782,.012,.015,.015,.01]],tone(hat),.9,10)
+		k.ball(at(0,1.695,-.125,Vector3(-.12,0,0)),Vector3(.135,.012,.12),tone(hat).darkened(.1),.9)
 	# Real heads are shorter than the sculpted one: about 7.5 heads to a body.
 	for q in range(face_start,k.v.size()):
 		var p=k.v[q]
 		k.v[q]=Vector3(p.x*.96,1.765-(1.765-p.y)*.83,p.z*.95)
-	if i%4==1 or i%5==2:
+	if jacket:
 		# Open jacket with a lighter shirt underneath
 		var under=tone(TOPS[(i*7+4)%12]).lightened(.25)
-		loft(k,[[.89,.05,.133,.02,-.0],[1.06,.045,.113,.02,-.002],[1.22,.045,.1345,.02,-.002],[1.34,.05,.119,.02,.0],[1.42,.05,.077,.02,.006]],under,.9,12)
+		loft(k,[[.89,.055,.141,.02,-.0],[1.06,.05,.122,.02,-.002],[1.22,.05,.1425,.02,-.002],[1.34,.055,.126,.02,.0],[1.42,.05,.082,.02,.006]],under,.9,12)
 	out.torso=k
 	# Legs, hung from the hip
 	k=Kit.new()
@@ -125,17 +131,17 @@ static func build(i):
 	out.leg=k
 	k=Kit.new()
 	loft(k,[[-.415,.050,.052,.055,.006],[-.36,.048,.05,.056,.006],[-.18,.056,.056,.074,.008],[-.04,.059,.062,.062,-.002],[.03,.056,.06,.058,-.004]],pants,.9,12)
-	var shoe=tone(["1b1a1b","e3e1dc","4b3324","2c3138"][(i/2)%4])
+	var shoe=tone(o.get("shoes",["1b1a1b","e3e1dc","4b3324","2c3138"][(i/2)%4]))
 	loft(k,[[-.462,.041,.150,.062,.0],[-.445,.046,.158,.068,.0],[-.42,.044,.13,.066,.002],[-.395,.042,.075,.062,.004],[-.37,.045,.055,.06,.005]],shoe,.6,9)
 	loft(k,[[-.474,.047,.160,.070,.0],[-.452,.048,.162,.071,.0]],Color(.80,.79,.76) if shoe.get_luminance()<.3 else Color(.9,.9,.88),.8,2)
 	out.shin=k
 	# Arms, hung from the shoulder; short or long sleeves
 	k=Kit.new()
-	loft(k,[[-.285,.040,.042,.044,.0],[-.15,.048,.052,.050,.0],[-.05,.052,.058,.056,.0],[.01,.046,.052,.051,.0],[.04,.028,.034,.034,.0],[.052,.008,.01,.01,.0]],top if not (bare and i%3==0) else skin,.88 if not (bare and i%3==0) else .55,12)
-	if bare and i%3==0: loft(k,[[-.165,.057,.061,.059,.0],[-.05,.056,.062,.060,.0],[.01,.050,.056,.055,.0],[.045,.030,.036,.036,.0],[.057,.008,.01,.01,.0]],top,.9,10)
+	loft(k,[[-.285,.040,.042,.044,.0],[-.15,.048,.052,.050,.0],[-.05,.052,.058,.056,.0],[.01,.046,.052,.051,.0],[.04,.028,.034,.034,.0],[.052,.008,.01,.01,.0]],top if not tee else skin,.88 if not tee else .55,12)
+	if tee: loft(k,[[-.165,.057,.061,.059,.0],[-.05,.056,.062,.060,.0],[.01,.050,.056,.055,.0],[.045,.030,.036,.036,.0],[.057,.008,.01,.01,.0]],top,.9,10)
 	out.arm=k
 	k=Kit.new()
-	var sleeve=not bare or i%3!=0
+	var sleeve=not tee
 	loft(k,[[-.255,.024,.029,.029,.0],[-.18,.029,.034,.033,.0],[-.07,.037,.041,.041,.0],[.02,.038,.041,.041,.0]],skin,.55,9)
 	if sleeve: loft(k,[[-.235,.034,.038,.037,.0],[-.12,.040,.044,.043,.0],[.02,.0425,.045,.045,.0]],top,.9,8)
 	loft(k,[[-.335,.014,.036,.034,-.004],[-.30,.0165,.041,.037,-.004],[-.262,.018,.034,.032,-.002],[-.24,.02,.027,.027,.0]],skin,.55,8)
@@ -150,14 +156,15 @@ static func build(i):
 static func look(i):
 	i=posmod(i,36)
 	if not cache.has(i):
-		if mat==null:
-			mat=ShaderMaterial.new()
-			mat.shader=preload("res://props.gdshader")
-		var parts=build(i)
-		var row={}
-		for name in parts: row[name]=parts[name].mesh(mat)
-		cache[i]=row
+		cache[i]=meshes(build(i))
 	return cache[i]
+static func meshes(parts):
+	if mat==null:
+		mat=ShaderMaterial.new()
+		mat.shader=preload("res://props.gdshader")
+	var row={}
+	for name in parts: row[name]=parts[name].mesh(mat)
+	return row
 static func part(parent,m,p=Vector3.ZERO):
 	var n=Node3D.new()
 	parent.add_child(n)
@@ -171,9 +178,10 @@ static func skin_on(n,m):
 static func dress(n,i):
 	# Children: 0,1 legs (first child = shin), 2,3 arms (first child = forearm), 4 upper body.
 	Kit.prepare()
-	var m=look(i)
 	var slim=posmod(i,36)%2==0
-	n.scale=Vector3(1.,1.,1.)*((.955 if slim else 1.02)+.03*sin(i*3.6))
+	wear(n,look(i),slim,(.955 if slim else 1.02)+.03*sin(i*3.6))
+static func wear(n,m,slim,size):
+	n.scale=Vector3.ONE*size
 	for f in [-1,1]:
 		var leg=part(n,null,Vector3(f*.088,.905,0))
 		var shin=part(leg,null,Vector3(0,-.435,0))

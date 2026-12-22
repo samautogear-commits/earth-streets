@@ -217,8 +217,11 @@ var last_save=0.0
 var lamps=[]
 var street_lights=[]
 var hand=Node3D.new()
+var mixer=preload("res://mixer.gd").new()
 func _ready():
 	get_tree().auto_accept_quit=false
+	add_child(mixer)
+	mixer.setup(self)
 	rng.seed=731
 	var atlas=preload("res://materials.png").get_image()
 	if atlas.is_compressed(): atlas.decompress()
@@ -330,16 +333,30 @@ func _ready():
 func sfx():
 	if shutting_down: return
 	var k=types[ride] if ride>=0 else -1
-	var id=[0,2,1][k] if k>=0 else 3
-	if audio.stream!=sounds[id]:
-		audio.stream=sounds[id]
-		audio.play()
-	if not audio.playing: audio.play()
-	audio.volume_db=-80 if muted else (-13 if k<0 else -6)
-	var tone=[.84+minf(1.6,abs(speed)*.04),.81+throttle*.79,.81+minf(.39,speed*.004)+absf(rotor_velocity.y)*.004,1.0][id if id==3 else k]
-	audio.pitch_scale=lerpf(audio.pitch_scale,tone,.13)
+	var dt=get_process_delta_time()
+	# On foot there is no engine and no wind loop: only the world around you.
+	if k<0:
+		if audio.playing: audio.stop()
+	else:
+		var id=[0,2,1][k]
+		if audio.stream!=sounds[id]: audio.stream=sounds[id]
+		if not audio.playing:
+			audio.volume_db=-40.
+			audio.play()
+		var push=clampf(absf(speed)/42.,0.,1.) if k==0 else (throttle if k==1 else 1.)
+		var loud=[-13.,-10.,-10.][k]+[9.,6.,0.][k]*push-(4. if k==0 and not third else 0.)
+		audio.volume_db=-80. if muted else move_toward(audio.volume_db,loud,dt*30.)
+		var tone=[.62+minf(1.25,absf(speed)*.027),.7+throttle*.55,.86+minf(.3,speed*.004)+absf(rotor_velocity.y)*.004][k]
+		audio.pitch_scale=lerpf(audio.pitch_scale,tone,.13)
 	gun_sound.volume_db=-80 if muted else -5
-	breeze.volume_db=-80 if muted else clampf(-25+abs(speed)*.17,-25,-13)
+	# Air rushing past, only at real speed. It stops completely otherwise.
+	var air=clampf((absf(speed)-(16. if k==0 else 26.))/70.,0.,1.) if k>=0 and k<2 else 0.
+	if air<=0. or muted:
+		if breeze.playing: breeze.stop()
+	else:
+		if not breeze.playing: breeze.play()
+		breeze.volume_db=linear_to_db(air*.42)
+
 func cycle_sound():
 	var devices=AudioServer.get_output_device_list()
 	if devices.size()>0:
@@ -351,14 +368,17 @@ var output="Default"
 var db=0.0
 func ping(test=false):
 	if test: muted=false
-	AudioServer.set_bus_mute(0,muted)
-	AudioServer.set_bus_volume_db(0,db)
+	mixer.apply()
 	if not muted:
-		chime.volume_db=-4
+		chime.volume_db=-12
 		chime.play()
-	if test: note("Test   •   "+AudioServer.output_device+"     "+str(int(db))+" dB     /     Shift + U   Next output")
+	if test: note("Test   •   "+AudioServer.output_device+"     /     Shift + U   Next output")
 func sound_setup():
 	if output in AudioServer.get_output_device_list(): AudioServer.output_device=output
+	audio.bus="Engines"
+	breeze.bus="Engines"
+	gun_sound.bus="Effects"
+	chime.bus="Effects"
 	add_child(chime)
 	var wav=AudioStreamWAV.new()
 	wav.format=AudioStreamWAV.FORMAT_16_BITS
@@ -385,7 +405,6 @@ func sound_setup():
 	add_child(breeze)
 	breeze.stream=sounds[3]
 	breeze.volume_db=-42
-	breeze.play()
 	sfx()
 var shutting_down=false
 func finish():
@@ -864,7 +883,7 @@ func bring_vic():
 		var side=d.cross(Vector3.UP)
 		if blocked(q) or blocked(q+side*2.) or blocked(q-side*2.) or absf(q.y-pos.y)>2.5: continue
 		traffic1.seat(n,q,atan2(-side.x,-side.z))
-		note("Undercover car delivered   •   F  Drive")
+		note("Crown Vic delivered   •   F  Drive")
 		return
 	note("No room here   •   Try a street")
 func customize(i,p,a):
@@ -1131,7 +1150,7 @@ func save_game():
 	for b in (outside_objects if room!=null else builds): made.append([b[0].position,b[1],record_spot(b[0])])
 	var f=FileAccess.open(savefile,FileAccess.WRITE)
 	if not f: push_error("Save failed: ",FileAccess.get_open_error())
-	if f: f.store_var([outside_pos if room!=null else pos,outside_yaw if room!=null else yaw,ride,speed,data,made,hour,photo,elapsed,muted,gun,selection,places,pin,[attitude,air_velocity,rates,throttle,flap,level,on_ground,wheel_mode,wheel_angle,auto_launch],quick,active_slot,output,db,room_items,anchor,play.pack()])
+	if f: f.store_var([outside_pos if room!=null else pos,outside_yaw if room!=null else yaw,ride,speed,data,made,hour,photo,elapsed,muted,gun,selection,places,pin,[attitude,air_velocity,rates,throttle,flap,level,on_ground,wheel_mode,wheel_angle,auto_launch],quick,active_slot,output,db,room_items,anchor,play.pack(),mixer.pack()])
 func resume_game():
 	var path=savefile
 	# First start: carry on from the older game, whose own save is only read, never written.
@@ -1165,6 +1184,7 @@ func resume_game():
 	muted=v[9]
 	if v.size()>19: room_items=v[19]
 	if v.size()>21: play.unpack(v[21])
+	if v.size()>22: mixer.unpack(v[22])
 	if v.size()>18:
 		output=v[17]
 		db=v[18]
@@ -1196,7 +1216,7 @@ var category=0
 var skateboard=false
 var input_delay=0.0
 const labels=["Garage","Aircraft","Guns","Inventory","Travel","Controls"]
-const tools_list=["Walk","Skateboard","Sunrise","Noon","Sunset","Midnight","Photo","Map","Clear GPS","Save spot","Undo build","Sound","Fullscreen","Save game","Controls","Save & quit","Test sound  /  U","Change output","Volume down","Volume up","Check for updates","Taxi job","Delivery job","Race","Weather  /  O","Live weather","Radio  /  N","Drone camera  /  F3","Stop job","Undercover car"]
+const tools_list=["Walk","Skateboard","Sunrise","Noon","Sunset","Midnight","Photo","Map","Clear GPS","Save spot","Undo build","Sound","Fullscreen","Save game","Controls","Save & quit","Test sound  /  U","Change output","Volume down","Volume up","Check for updates","Taxi job","Delivery job","Race","Weather  /  O","Live weather","Radio  /  N","Drone camera  /  F3","Stop job","Undercover Crown Vic","Sound settings  /  U"]
 const filters=[["All","Cars","Bikes","Trucks","Other"],["All","Planes","Helicopters","Jets"],["All","Pistol","Carbine","Scattergun","SMG","Marksman","Revolver","Burst","Heavy","Compact","Longshot"],["All","Build","Items","Blocks","Mobs","Other"],["All","Cities","Airfields","Local"],["All"]]
 var deck
 var rider
@@ -1215,6 +1235,7 @@ func prepare():
 		deck.visible=false
 		rider.visible=false
 	entries=[[],[],[],[],[],[]]
+	entries[0].append(["2011 Ford Crown Victoria",-7,"Cars","4a545c"])
 	for i in fleet.size():
 		var fam=fleet[i][1]
 		var k=mode(i)
@@ -1232,7 +1253,8 @@ func prepare():
 	for i in bag.size(): entries[3].append([bag[i][0],i+6,bag[i][1],finishes[bag[i][0].hash()%10]])
 	for s in places:
 		entries[4].append([s,s,"Airfields" if s.ends_with(" Air") else ("Local" if s=="100 York" or s.begins_with("Spot") else "Cities"),lime])
-	for i in tools_list.size(): entries[5].append([tools_list[i],i,"",lime])
+	# Sound settings sits next to the sound switch; testing, speakers and volume live inside it.
+	for i in [0,1,2,3,4,5,6,7,29,30,11,24,25,26,20,21,22,23,28,14,8,9,10,27,12,13,15]: entries[5].append([tools_list[i],i,"",lime])
 func refresh(t=""):
 	filtered.clear()
 	offset=0
@@ -1293,8 +1315,13 @@ func choose(row,right=false):
 						var spot=pos+forward()*6
 						if not blocked(spot): pos=spot
 			flight_id=-1
-			var n=customize(i,pos,yaw)
-			ride=cars.size()-1
+			# There is one undercover car, so choosing it brings that one here.
+			var n=vic_car() if i==-7 else null
+			if n==null: n=customize(i,pos,yaw)
+			else:
+				n.position=pos
+				n.rotation=Vector3(0,yaw,0)
+			ride=cars.find(n)
 			third=true
 			speed=0
 			look=0
@@ -1332,7 +1359,7 @@ func choose(row,right=false):
 				11:
 					muted=not muted
 					ping()
-					note("Sound off   •   U to restore" if muted else "Sound on")
+					note("Sound off   •   U  Sound settings" if muted else "Sound on")
 				12: fullscreen()
 				13: note("Saved locally")
 				14: menu("help")
@@ -1353,12 +1380,16 @@ func choose(row,right=false):
 				26: play.tune(play.station+1)
 				27: play.toggle_drone()
 				29: bring_vic()
+				30: open_sound()
 				28:
 					if play.job!="": play.cancel("Job stopped")
 				18,19:
 					db=clampf(db+(-3 if i==18 else 3),-30,6)
 					ping(true)
 	save_game()
+func open_sound():
+	edit.visible=false
+	menu("sound")
 func fullscreen():
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 func undo():
@@ -1396,6 +1427,10 @@ func _input(e):
 	var key=e is InputEventKey and e.pressed and not e.echo
 	var click=e is InputEventMouseButton and e.pressed
 	if key and e.keycode==KEY_F11: fullscreen()
+	if page=="sound":
+		mixer.input(e)
+		get_viewport().set_input_as_handled()
+		return
 	if page!="":
 		if key and e.keycode in [KEY_ESCAPE,KEY_TAB]:
 			close()
@@ -1464,7 +1499,7 @@ func _input(e):
 	match e.keycode:
 		KEY_U:
 			if e.shift_pressed: cycle_sound()
-			else: ping(true)
+			else: open_sound()
 		KEY_BACKSPACE: recover()
 		KEY_P: runway_reset()
 		KEY_L:
@@ -1559,7 +1594,7 @@ func glyph(x,y,row):
 			ui.draw_circle(Vector2(x,y-6),14,Color(lime))
 			ui.draw_circle(Vector2(x,y-6),6,Color(dark))
 			box(x-2,y+5,4,14,lime)
-		5: label(x-15,y+9,["↗","»","◔","☀","◕","☾","◉","⌖","×","+","↶","♫","□","↓","?","×","♫","⇆","−","+","↻","$","▣","⚑","☂","☁","♪","◎","×"][i],29,lime,true)
+		5: label(x-15,y+9,["↗","»","◔","☀","◕","☾","◉","⌖","×","+","↶","♫","□","↓","?","×","♫","⇆","−","+","↻","$","▣","⚑","☂","☁","♪","◎","×","★","♬"][i],29,lime,true)
 func grid():
 	box(0,0,1280,720,"0d1218f7",0)
 	label(43,53,"EARTH",32,lime,true)
@@ -1594,7 +1629,7 @@ func grid():
 		hint=filtered[over][0]+"    •    "+hint
 		if tab==2: hint+="    •    %d rounds    /    %d rpm"%[capacity(filtered[over][1]),60/rate(filtered[over][1])]
 	if tab==4 and map_notice!="": hint=map_notice
-	if tab==5: hint="Audio   /   "+AudioServer.output_device.left(74)+"    •    "+str(int(db))+" dB"
+	if tab==5: hint="Click a setting    •    U   Sound settings"
 	label(43,645,hint,17,white)
 	label(43,682,"TAB   Close      •      Wheel or arrows   Browse",16,"98a7af")
 	label(820,672,"Page %d / %d"%[int(offset/20)+1,maxi(1,ceili(filtered.size()/20.0))],17,white)
@@ -1605,12 +1640,13 @@ func draw_ui():
 	play.mini.visible=page=="" and not hidden_ui and not play.drone and room==null
 	if play.mini.visible: play.mini.queue_redraw()
 	if page=="grid": grid();return
+	if page=="sound": mixer.draw();return
 	if page=="map": map_ui();return
 	if page=="credits": credits();return
 	if page=="help":
 		box(243,95,794,530,"13191df8",15)
 		label(285,161,"EARTH   /   CONTROLS",30,lime,true)
-		var lines=["Tab   All grids       I   Inventory       T   Travel       J   Guns       Esc   Settings","WASD   Move or steer     Ctrl   Run     Space   Jump or brake     V   Skate","F   Enter or leave     K   Camera     R   Center view or reload","P  Runway   Hold W to take off   Wheel down/up  Climb/descend   L  Level","Guns     Left click   Fire     Right click   Aim     X   Holster","1–9 / wheel   Build     Right   Place    Left   Remove    Middle   Pick    X   Done","M   Map    F1   HUD    F2   Photo    F11   Fullscreen    Shift   Unrestricted flight","Helicopter   W/S tilt   Z/C strafe   A/D yaw   E/Q lift   Space hover","U   Enable & test sound     Backspace   Recover     Esc   Settings & audio","Y   Start or stop a job     Q   Horn     N   Radio     O   Weather     F3   Drone     F5   Update","In the air   F   Skydive, then Space for the parachute     •     Trains   F   Board at a stop"]
+		var lines=["Tab   All grids       I   Inventory       T   Travel       J   Guns       Esc   Settings","WASD   Move or steer     Ctrl   Run     Space   Jump or brake     V   Skate","F   Enter or leave     K   Camera     R   Center view or reload","P  Runway   Hold W to take off   Wheel down/up  Climb/descend   L  Level","Guns     Left click   Fire     Right click   Aim     X   Holster","1–9 / wheel   Build     Right   Place    Left   Remove    Middle   Pick    X   Done","M   Map    F1   HUD    F2   Photo    F11   Fullscreen    Shift   Unrestricted flight","Helicopter   W/S tilt   Z/C strafe   A/D yaw   E/Q lift   Space hover","U   Sound settings     Shift + U   Next speakers     Backspace   Recover     Esc   Settings","Y   Start or stop a job     Q   Horn     N   Radio     O   Weather     F3   Drone     F5   Update","In the air   F   Skydive, then Space for the parachute     •     Trains   F   Board at a stop"]
 		for i in lines.size(): label(285,200+i*35,lines[i],17,white)
 		label(285,593,"M   Local map & data credits     T   Find a place on Earth     P   Northeast Philadelphia Airport",15,"bdc6c4")
 		label(285,612,"Developed by Sam Segal",13,"8b979c")

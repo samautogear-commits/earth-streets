@@ -55,6 +55,7 @@ func setup(owner):
 	flies=glowflies()
 	for row in [["birds","amb_birds",true],["night","amb_night",true],["rain","amb_rain",true],["wind","amb_wind",true],["thunder","sfx_thunder",false]]:
 		var p=AudioStreamPlayer.new()
+		p.bus="Nature" if row[0] in ["birds","night"] else "Weather"
 		add_child(p)
 		p.stream=load("res://%s.wav"%row[1])
 		if row[2]: loop(p.stream)
@@ -129,6 +130,8 @@ func make_train(i):
 		p.max_distance=row[2]
 		p.unit_size=16.
 	loop(t.sound.stream)
+	t.sound.bus="Engines"
+	t.horn.bus="Horns"
 	return t
 var cabin
 func make_cabin():
@@ -287,7 +290,7 @@ func run_train(t,dt):
 		n.transform=Transform3D(Basis(right,right.cross(dir),-dir),(a+b)*.5+Vector3.UP*.24)
 		if j==4: n.basis=Basis(-right,right.cross(dir),dir)
 		n.visible=mid>8.
-	t.sound.volume_db=-80. if town.muted else lerpf(-26.,-3.,clampf(t.v/20.,0,1))
+	t.sound.volume_db=-80. if town.muted else lerpf(-32.,-9.,clampf(t.v/20.,0,1))
 	t.horn.volume_db=-80. if town.muted else 0.
 	t.sound.pitch_scale=clampf(t.v/19.,.4,1.25)
 func train_near(p,reach=4.2):
@@ -639,10 +642,11 @@ func sound(dt):
 	var out=1. if town.room==null else .22
 	var dark=smoothstep(19.,21.,town.hour) if town.hour>12. else 1.-smoothstep(5.,6.5,town.hour)
 	var quiet=(1.-rain_now)*(1.-snow_now*.7)*out*near*(.45 if town.ride>=0 else 1.)
-	voice("birds",.30*quiet*(1.-dark),dt)
-	voice("night",.24*quiet*dark,dt)
-	voice("rain",.55*rain_now*out,dt)
-	voice("wind",clampf(.05+mist*.10+snow_now*.2+(1.-near)*.35,0.,.5)*out,dt)
+	voice("birds",.48*quiet*(1.-dark),dt)
+	voice("night",.36*quiet*dark,dt)
+	voice("rain",.42*rain_now*out,dt)
+	# No wind at all on a calm day.
+	voice("wind",clampf(mist*.06+snow_now*.2+(1.-near)*.3*(0. if town.ride>=0 else 1.),0.,.4)*out,dt)
 func update(dt):
 	var t=town.elapsed
 	update_weather(dt)

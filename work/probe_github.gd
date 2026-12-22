@@ -10,7 +10,7 @@ func run():
 	var u=town.updater
 	u.check(false)
 	await until(20,func(): return u.state in ["current","ready","failed"])
-	ok("asks GitHub",u.state=="current" and u.latest=="v2028.1",u.state+" "+u.latest+"  "+town.message)
+	ok("asks GitHub",u.state=="current" and u.latest=="v"+u.VERSION and u.newer(u.latest,"2028.1"),u.state+" "+u.latest+"  "+town.message)
 	ok("link accepted",u.trusted(u.link) and u.digest.length()==64)
 	var r=HTTPRequest.new()
 	town.add_child(r)

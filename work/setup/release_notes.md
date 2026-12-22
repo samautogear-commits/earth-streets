@@ -1,20 +1,16 @@
 **Developed by Sam Segal**
 
-Download **Earth-Streets-Setup.exe** and run it. From now on the game can update itself: press **F5**.
+Already have Earth Streets 2028? Press **F5** in the game to update. New here? Download **Earth-Streets-Setup.exe** and run it.
+
+### Fixed
+- **The constant static is gone.** Two wind loops played nonstop on foot and in vehicles. They are removed, and rain, wind, birds, night and engine sounds are remade without hiss.
+- The Undercover Crown Vic button in Settings had no name or icon.
 
 ### New
-- **Undercover 2011 Ford Crown Victoria Police Interceptor.** Full interior, working gauges, three working mirrors, real reflections. **L** police lights, **Z** siren, **Q** air horn. Traffic pulls over for the siren. It waits by 100 York.
-- **Jobs and money:** taxi rides, deliveries, street races, sky races and hidden gold stars.
-- **Weather:** rain with wet streets, storms, snow, fog, and optional live weather.
-- **Trains** you can board, with a proper cabin, plus skydiving and a camera drone.
-- **More on the map:** playgrounds, sports fields, bus shelters, fountains, graveyards, power lines, fuel stations and more.
-- **Radio, minimap, street routes,** lit windows at night, brighter nights.
-- **Installer and one-button updates.** Every update is checked against GitHub's fingerprint before it runs.
+- **Sound settings: press U.** Separate sliders for everything, engines, nature, weather, siren and horns, effects, and radio. Also sound on or off, speaker choice, quiet when you switch to another window, and reset. Your choices are saved.
+- **2011 Ford Crown Victoria** is now first in the Garage.
 
 ### Good to know
 - Windows may warn about an unknown publisher, because the installer has no paid certificate.
-- It carries on from your 2027 save and leaves that save as it was.
-- Bridges are still drawn at ground level, and rooms inside buildings are invented, not copies of the real ones.
-- A few cars still roll through just after a light turns red.
 
 Ford, Crown Victoria and Police Interceptor are trademarks of Ford Motor Company. This is a fan-made game with no connection to Ford.

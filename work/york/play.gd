@@ -56,6 +56,9 @@ var pop_time=0.
 func setup(owner):
 	town=owner
 	rng.randomize()
+	radio.bus="Radio"
+	fx.bus="Effects"
+	horn.bus="Horns"
 	add_child(radio)
 	add_child(fx)
 	add_child(horn)
@@ -192,8 +195,11 @@ func honk():
 	if town.my_vic()!=null:
 		town.my_vic().horn()
 		return
+	toot()
+func toot():
+	if town.muted: return
 	horn.volume_db=-6.
-	horn.pitch_scale=.7 if town.cars[town.ride].get_meta("kind","") in ["bus","van"] else 1.
+	horn.pitch_scale=.7 if town.ride>=0 and town.cars[town.ride].get_meta("kind","") in ["bus","van"] else 1.
 	horn.play()
 
 # ---- Jobs ----

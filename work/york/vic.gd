@@ -160,6 +160,7 @@ func setup(owner,n):
 		add_child(row[0])
 		row[0].stream=load("res://%s.wav"%row[1])
 		row[0].unit_size=24.
+		row[0].bus="Horns"
 		row[0].max_distance=520.
 		row[0].position=Vector3(0,.6,-2.3)
 	siren.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD

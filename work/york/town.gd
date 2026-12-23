@@ -231,6 +231,7 @@ var street_lights=[]
 var hand=Node3D.new()
 var mixer=preload("res://mixer.gd").new()
 var gfx=preload("res://gfx.gd").new()
+var gore=preload("res://gore.gd").new()
 var reliefs=[preload("res://relief0.png"),preload("res://relief1.png"),preload("res://relief2.png"),preload("res://relief3.png")]
 var cloud_shift=0.
 func _ready():
@@ -313,6 +314,8 @@ func _ready():
 		lamps.append(lamp)
 	add_child(gfx)
 	gfx.setup(self)
+	add_child(gore)
+	gore.setup(self)
 	planet_start()
 	add_child(life)
 	life.setup(self)
@@ -443,6 +446,7 @@ func finish():
 	breeze.stop()
 	life.stop()
 	play.stop()
+	gore.stop()
 	for n in cars:
 		if n.has_meta("vic"): n.get_meta("vic").stop()
 	gun_sound.stream=null
@@ -764,8 +768,7 @@ func aim_cam():
 		deck.rotation=Vector3(0,yaw,TAU*clampf((elapsed-start_jump)/.74,0,1) if pos.y>ground(pos)+.1 else 0.0)
 		rider.position=pos+Vector3.UP*.22
 		rider.rotation.y=yaw+1.1
-		rider.get_child(0).rotation.x=.31
-		rider.get_child(1).rotation.x=-.31
+		People.surf(rider)
 		cam.position=pos+cam.basis.z*4.25+Vector3(0,1.85,0)
 		cam.look_at(pos+Vector3.UP*1.16)
 	if rider.visible and not deck.visible and ride<0:
@@ -803,7 +806,11 @@ func _process(delta):
 		life.update(dt)
 		if not play.drone: drive(dt)
 		play.update(dt)
+		gore.update(dt)
 		update_cam()
+		if absf(gore.jolt)>.0005 and ride>=0:
+			cam.position.y+=gore.jolt
+			cam.rotation.x+=gore.jolt*.12
 		combat(dt)
 		ttl-=dt
 		last_save+=dt
@@ -1069,9 +1076,12 @@ func shoot(dir):
 	for b in builds:
 		var hit=AABB(b[0].position-Vector3(.5,0,.5),Vector3.ONE).intersects_ray(from,dir)
 		if hit!=null: dist=minf(dist,hit.distance_to(from))
+	# People do their own test against walls, and take no paint.
+	var struck=gore.shot_at(from,dir,190.,gun) if room==null else -1.
+	if struck>=0.: dist=struck
 	var p=from+dir*maxf(.2,dist-.015)
 	var n=node(p)
-	if dist<189: shape(Vector3.ZERO,Vector3(.21,.21,.21),finishes[gun%10],n,1)
+	if dist<189 and struck<0.: shape(Vector3.ZERO,Vector3(.21,.21,.21),finishes[gun%10],n,1)
 	marks.append(n)
 	if marks.size()>90: marks.pop_front().queue_free()
 	var ray=node(from+dir*(dist*.5))
@@ -1310,7 +1320,7 @@ func lane_clear(p,way):
 	for c in cars:
 		if c.position.distance_to(p)<5.2: return false
 	return true
-const tools_list=["Walk","Skateboard","Sunrise","Noon","Sunset","Midnight","Photo","Map","Clear GPS","Save spot","Undo build","Sound","Fullscreen","Save game","Controls","Save & quit","Test sound  /  U","Change output","Volume down","Volume up","Check for updates","Taxi job","Delivery job","Race","Weather  /  O","Live weather","Radio  /  N","Drone camera  /  F3","Stop job","Undercover Crown Vic","Sound settings  /  U","Graphics"]
+const tools_list=["Walk","Skateboard","Sunrise","Noon","Sunset","Midnight","Photo","Map","Clear GPS","Save spot","Undo build","Sound","Fullscreen","Save game","Controls","Save & quit","Test sound  /  U","Change output","Volume down","Volume up","Check for updates","Taxi job","Delivery job","Race","Weather  /  O","Live weather","Radio  /  N","Drone camera  /  F3","Stop job","Undercover Crown Vic","Sound settings  /  U","Graphics","Blood"]
 const filters=[["All","Cars","Bikes","Trucks","Other"],["All","Planes","Helicopters","Jets"],["All","Pistol","Carbine","Scattergun","SMG","Marksman","Revolver","Burst","Heavy","Compact","Longshot"],["All","Build","Items","Blocks","Mobs","Other"],["All","Cities","Airfields","Local"],["All"],[],[]]
 var deck
 var rider
@@ -1348,7 +1358,7 @@ func prepare():
 	for s in places:
 		entries[4].append([s,s,"Airfields" if s.ends_with(" Air") else ("Local" if s=="100 York" or s.begins_with("Spot") else "Cities"),lime])
 	# Sound settings sits next to the sound switch; testing, speakers and volume live inside it.
-	for i in [0,1,2,3,4,5,6,7,31,29,30,11,24,25,26,20,21,22,23,28,14,8,9,10,27,12,13,15]: entries[5].append([tools_list[i],i,"",lime])
+	for i in [0,1,2,3,4,5,6,7,31,32,29,30,11,24,25,26,20,21,22,23,28,14,8,9,10,27,12,13,15]: entries[5].append([tools_list[i],i,"",lime])
 func refresh(t=""):
 	filtered.clear()
 	offset=0
@@ -1493,6 +1503,7 @@ func choose(row,right=false):
 				29: bring_vic()
 				30: open_sound()
 				31: note("Graphics   •   "+gfx.cycle())
+				32: note("Blood   •   "+gore.cycle())
 				28:
 					if play.job!="": play.cancel("Job stopped")
 				18,19:
@@ -1710,7 +1721,7 @@ func glyph(x,y,row):
 			ui.draw_circle(Vector2(x,y-6),14,Color(lime))
 			ui.draw_circle(Vector2(x,y-6),6,Color(dark))
 			box(x-2,y+5,4,14,lime)
-		5: label(x-15,y+9,["↗","»","◔","☀","◕","☾","◉","⌖","×","+","↶","♫","□","↓","?","×","♫","⇆","−","+","↻","$","▣","⚑","☂","☁","♪","◎","×","★","♬","◐"][i],29,lime,true)
+		5: label(x-15,y+9,["↗","»","◔","☀","◕","☾","◉","⌖","×","+","↶","♫","□","↓","?","×","♫","⇆","−","+","↻","$","▣","⚑","☂","☁","♪","◎","×","★","♬","◐","●"][i],29,lime,true)
 func grid():
 	box(0,0,1280,720,"0d1218f7",0)
 	label(43,53,"EARTH",32,lime,true)
@@ -1745,6 +1756,7 @@ func grid():
 		var txt=row[0]
 		if tab==5 and row[1]==11: txt="Sound off" if muted else "Sound on"
 		if tab==5 and row[1]==31: txt="Graphics  "+gfx.LEVELS[gfx.level]
+		if tab==5 and row[1]==32: txt="Blood  "+gore.level_name()
 		if tab==5 and row[1]==20: txt=updater.status()
 		if tab==5 and row[1]==25: txt="Live weather  on" if life.live else "Live weather  off"
 		if txt.length()>26: txt=txt.left(24)+"…"
@@ -2557,8 +2569,11 @@ func york_movement():
 	var active=york_block.visible and pos.distance_to(york)<780 and room==null
 	for j in locals.size():
 		var n=locals[j]
+		# On the ground: gore.gd has this one.
+		if n.has_meta("down"): continue
 		n.visible=active
 		if not active: continue
+		var was=n.position
 		var t=elapsed*.099+j*2.9
 		if j<3:
 			var q=york_ground(8.34,4.55)+Basis(Vector3.UP,.915)*Vector3(sin(t)*10,0,6.6+j)
@@ -2570,6 +2585,15 @@ func york_movement():
 			var z=28+sin(t*.35)*68
 			n.position=york_ground(34.7-.365*z,z)
 			n.rotation.y=-.35+(PI if cos(t*.35)>0 else 0)
+		if n.has_meta("back"):
+			# Got up somewhere else: walk back to the usual way.
+			var d=n.position-was
+			var step=get_process_delta_time()*1.5
+			if d.length()<step*2.: n.remove_meta("back")
+			else:
+				n.position=was+d.normalized()*step
+				n.position.y=ground(n.position)
+				n.rotation.y=atan2(-d.x,-d.z)
 		People.gait(n,elapsed*4.5+j,.36)
 
 var bodies={}
@@ -3401,6 +3425,7 @@ func rebase(id):
 	rotor_safe=pos
 	for entry in chunks.values(): entry[1].queue_free()
 	for key in details.keys(): drop_detail(key)
+	gore.reset()
 	traffic1.reset()
 	if worlds_ready:
 		if aboard!=null:

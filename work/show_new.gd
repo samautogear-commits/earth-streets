@@ -124,7 +124,7 @@ func menu():
 	ok("avatar arrow",town.avatar.look!=before)
 	tap.call(Vector2(560+300,628))
 	await frames(5)
-	ok("avatar used",town.page=="" and town.third and town.rider.visible and town.rider.get_child_count()>=5)
+	ok("avatar used",town.page=="" and town.third and town.rider.visible and town.rider.has_meta("rig"))
 	var kept=town.avatar.look.duplicate()
 	town.save_game()
 	town.avatar.look=town.avatar.LOOKS[2].duplicate()

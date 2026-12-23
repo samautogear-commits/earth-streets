@@ -76,9 +76,12 @@ func cycle():
 	level=(level+1)%LEVELS.size()
 	apply()
 	return LEVELS[level]
-func pack(): return {"level":level}
+func pack(): return {"level":level,"blood":town.gore.blood,"told":town.gore.told}
 func unpack(d):
-	if d is Dictionary: level=clampi(int(d.get("level",2)),0,LEVELS.size()-1)
+	if d is Dictionary:
+		level=clampi(int(d.get("level",2)),0,LEVELS.size()-1)
+		town.gore.set_blood(clampi(int(d.get("blood",0)),0,2))
+		town.gore.told=bool(d.get("told",false))
 	apply()
 func steady(dt):
 	var id=get_viewport().get_viewport_rid()

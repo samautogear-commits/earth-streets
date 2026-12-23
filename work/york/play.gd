@@ -562,6 +562,7 @@ func fall(dt):
 func pose():
 	canopy.visible=chute==2
 	if chute==0: return
+	town.People.dive(town.rider,chute==2,town.elapsed)
 	if chute==1:
 		town.rider.rotation=Vector3(-1.25,town.yaw,sin(town.elapsed*2.)*.08)
 		town.rider.position=town.pos+Vector3.UP*.8

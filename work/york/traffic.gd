@@ -11,11 +11,12 @@ func setup(owner,cars,people):
 	town=owner
 	rng.seed=5512
 	for n in cars: drivers.append({"n":n,"on":false,"v":0.,"yaw":0.,"aside":0.,"land":"us","number":drivers.size(),"half":5.7 if n.get_meta("kind","")=="bus" else 2.3})
-	for n in people: walkers.append({"n":n,"on":false,"step":rng.randf()*TAU,"cross":null,"moving":false})
+	for n in people: walkers.append({"n":n,"on":false,"step":rng.randf()*TAU,"cross":null,"moving":false,"down":null,"fear":0.,"limp":false,"dirty":false,"shock":0.,"moving_at":Vector3.ZERO})
 func reset():
 	for d in drivers+walkers:
 		d.on=false
 		d.n.visible=false
+	for w in walkers: w.fear=0.
 func pick(low,high,narrow=false)->Variant:
 	# A random stretch of road at a sensible distance from the player.
 	if town.chunks.is_empty(): return null
@@ -122,7 +123,7 @@ func lane_point(c,d):
 	# Pulled over: right up to the edge. A car in the inner lane only makes room beside the outer one.
 	var inner=w>=12. and shift>0. and d.n.get_instance_id()%2
 	var over=1.2 if inner else clampf(w*.5-1.05-shift,.6,3.6)
-	return [a+dir*d.s+Vector2(-dir.y,dir.x)*(shift+smoothstep(0.,1.,d.aside)*over)*(-1. if town.land[1] else 1.),dir,w]
+	return [a+dir*d.s+Vector2(-dir.y,dir.x)*((shift+smoothstep(0.,1.,d.aside)*over)*(-1. if town.land[1] else 1.)+d.get("dodge",0.)),dir,w]
 func gives_way(d,me):
 	# Does this driver see the undercover car coming?
 	var cop=town.my_vic()
@@ -185,7 +186,7 @@ func drive(d,dt):
 			if o!=d and o.on and Vector2(o.dir).dot(d.dir)>-.35: others.append([o.n.position,o.half])
 		# Cars wait for people crossing and for trains.
 		for w in walkers:
-			if w.on and w.cross!=null and w.moving: others.append([w.n.position,.6])
+			if w.on and w.down==null and ((w.cross!=null and w.moving) or w.fear>0.): others.append([w.n.position,.6])
 		for t in town.life.trains:
 			if t.path.size():
 				for n in t.cars: others.append([n.position,9.4])
@@ -196,6 +197,7 @@ func drive(d,dt):
 			var f=q.dot(dir)
 			if f<.5 or absf(q.x*dir.z-q.z*dir.x)>1.75: continue
 			want=minf(want,maxf(0.,(f-2.-d.half-row[1])*.9))
+		want=minf(want,around(d,me,dir,dt))
 	# Everyone pulls over for police lights and sirens.
 	if gives_way(d,me):
 		d.stuck=0.
@@ -238,6 +240,31 @@ func drive(d,dt):
 	# Sliding to the edge must not leave the nose pointing at the kerb.
 	if d.aside>.01 and d.dir.dot(here[1])>.6: d.dir=d.dir.lerp(here[1],1.-exp(-dt*(6.+16.*d.aside))).normalized()
 	seat(d.n,town.relative(d.id)+Vector3(d.p.x,0,d.p.y),atan2(-d.dir.x,-d.dir.y))
+func around(d,me,dir,dt):
+	# Somebody lies on the road: stop, wait a moment, then steer slowly past.
+	var want=99.
+	var goal=0.
+	var right=Vector3(-dir.z,0,dir.x)
+	var near=false
+	for b in town.gore.bodies:
+		var q=b.n.position-me
+		if absf(q.x)+absf(q.z)>34. or absf(q.y)>4.: continue
+		var f=q.dot(dir)
+		var s=q.dot(right)
+		if f<-d.half-2. or f>30. or absf(s)>4.6: continue
+		# s: how far to the right of the car it lies, wherever the car has moved to.
+		near=true
+		d.pause=d.get("pause",0.)+(dt if d.v<1.2 else 0.)
+		if absf(s)<1.95 and f>d.half: want=minf(want,maxf(0.,(f-d.half-2.6)*.9))
+		if d.pause>2.2:
+			var lane=s+d.get("dodge",0.)
+			goal=lane-2.5 if lane>=0. else lane+2.5
+			if absf(goal)>4.2: goal=0.
+			# Creep while pulling out; the wheels need room to turn.
+			if f>d.half: want=maxf(want,2.2) if absf(s)>.9 or f-d.half>1.6 else want
+	if not near: d.pause=0.
+	d.dodge=move_toward(d.get("dodge",0.),goal,dt*(1.3 if near else .8)*clampf(d.v*.6,.25,1.))
+	return want
 func seat(n,at,yaw):
 	# Rest all four wheels on the slope.
 	var f=Vector3(-sin(yaw),0,-cos(yaw))*1.4
@@ -264,17 +291,135 @@ func stroll(w,dt):
 	var d=a.direction_to(b)
 	place(w,a+d*w.s+Vector2(-d.y,d.x)*w.side,d*w.way,dt)
 	w.step+=dt*w.pace*4.1
-	town.People.gait(w.n,w.step,.42)
+	stride(w,.42)
 func place(w,p,d,dt):
 	w.p=p
 	var at=town.relative(w.id)+Vector3(p.x,0,p.y)
 	at.y=town.land_y(at)
+	w.moving_at=(at-w.n.position)/maxf(dt,.001)
+	if w.moving_at.length_squared()>64.: w.moving_at=Vector3.ZERO
 	w.n.position=at
 	w.n.rotation.y=lerp_angle(w.n.rotation.y,atan2(-d.x,-d.y),1.-exp(-dt*6.))
 func trims(c,w):
 	# Bends are walked straight through; junctions leave room for the crossing.
 	w.trim0=0. if c.links[w.a].size()==2 else 7.
 	w.trim1=0. if c.links[w.b].size()==2 else 7.
+func stride(w,swing):
+	town.People.gait(w.n,w.step,swing)
+	if not w.limp: return
+	# One stiff leg, and the body leans over it.
+	var s=w.n.get_meta("rig")
+	var k=.5+.5*sin(w.step)
+	for b in [[14,.35],[15,.25]]: s.set_bone_pose_rotation(b[0],Quaternion.IDENTITY.slerp(s.get_bone_pose_rotation(b[0]),b[1]))
+	s.set_bone_pose_rotation(1,Quaternion.from_euler(Vector3(-.16,.05,-.05-.10*k)))
+	s.set_bone_pose_rotation(11,Quaternion.from_euler(Vector3(.30,0,-.22)))
+	s.set_bone_pose_rotation(12,Quaternion.from_euler(Vector3(1.15,-.5,0)))
+# ---- Fear ----
+func panic(w,at,strong=1.):
+	# Something terrible happened there: scream, freeze or run away from it.
+	w.threat=at
+	if w.fear>0.:
+		w.fear=maxf(w.fear,5.)
+		return
+	w.fear=rng.randf_range(6.5,12.)*strong+1.5
+	w.freeze=rng.randf_range(1.,2.8) if rng.randf()<.2 else rng.randf_range(.05,.45)
+	w.leap=0.
+	w.hurry=rng.randf_range(.88,1.16)
+	w.cry=rng.randf_range(.1,.9) if rng.randf()<.55*strong else -1.
+	town.People.expression(w.n,1)
+func dodge(w,at,side):
+	# A car heads straight for this person. Most jump, some only stare.
+	panic(w,at,.8)
+	w.freeze=0.
+	if rng.randf()<.28: w.freeze=2.2
+	else:
+		w.leap=.75
+		w.leap_to=side
+	w.cry=.05 if rng.randf()<.6 else -1.
+func cower(w):
+	# Frozen with fear: knees bent, shoulders up, hands before the face.
+	var s=w.n.get_meta("rig")
+	var shake=.03*sin(town.elapsed*37.+w.step)
+	for j in 2:
+		var f=j*2-1.
+		town.People.turn(s,5+j*6,Vector3(.95+shake,0,f*.10))
+		town.People.turn(s,6+j*6,Vector3(1.75,f*.45,0))
+		town.People.turn(s,8+j*6,Vector3(.34,0,f*.05))
+		town.People.turn(s,9+j*6,Vector3(-.62,0,0))
+		town.People.turn(s,10+j*6,Vector3(.28,0,0))
+	town.People.turn(s,1,Vector3(-.10,0,0))
+	town.People.turn(s,4,Vector3(-.12+shake,.10,0))
+	town.People.settle(w.n,s)
+func limp_off(w,hurt):
+	# Back on the feet after a fall: away from here.
+	w.p=Vector2(w.n.position.x,w.n.position.z)-Vector2(town.relative(w.id).x,town.relative(w.id).z)
+	w.limp=hurt
+	w.dirty=true
+	w.fear=0.
+	w.cross=null
+	panic(w,town.pos)
+	w.freeze=0.
+	w.cry=-1.
+func open(c,w,q):
+	if c.built(q) or q.x<1. or q.y<1. or q.x>c.side-1. or q.y>c.side-1.: return false
+	var at=town.relative(w.id)+Vector3(q.x,0,q.y)
+	at.y=w.n.position.y
+	return not town.thin_hit(at,.25) and town.parked_at(at,.25)==null
+func flee(w,dt):
+	var c=town.chunks[w.id][0]
+	w.fear-=dt
+	if w.cry>=0.:
+		w.cry-=dt
+		if w.cry<0.: town.gore.scream(w.n)
+	var here=Vector2(town.relative(w.id).x,town.relative(w.id).z)
+	var away=w.p+here-Vector2(w.threat.x,w.threat.z)
+	var gap=away.length()
+	away=away/gap if gap>.05 else Vector2.RIGHT
+	if w.freeze>0.:
+		w.freeze-=dt
+		place(w,w.p,-away,dt)
+		town.People.gait(w.n,w.step,.06+.04*sin(town.elapsed*21.))
+		cower(w)
+		return
+	var fast=(1.9 if w.limp else 4.7)*w.hurry*clampf(w.fear*.7,.35,1.)
+	var want=away
+	if w.leap>0.:
+		w.leap-=dt
+		want=w.leap_to
+		fast=5.4
+	else:
+		# Along the pavement if that leads away, not across the traffic.
+		var way=c.verts[w.a].direction_to(c.verts[w.b])
+		if way.dot(away)<0.: way=-way
+		want=(away*clampf(9./maxf(gap,1.),.15,1.)+way*1.1).normalized()
+		if c.road(w.p+want*2.2) and not c.road(w.p): want=(way+want*.2).normalized()
+	var d=Vector2.ZERO
+	for k in [0.,.45,-.45,.95,-.95,1.6,-1.6,2.4,-2.4]:
+		var q=want.rotated(k)
+		if open(c,w,w.p+q*1.1):
+			d=q
+			break
+	if d==Vector2.ZERO:
+		w.fear=minf(w.fear,.5)
+		place(w,w.p,away,dt)
+		town.People.gait(w.n,w.step,.1)
+	else:
+		place(w,w.p+d*fast*dt,d,dt*1.6)
+		w.moving_at=Vector3(d.x,0,d.y)*fast
+		w.step+=dt*fast*2.25
+		stride(w,.5 if w.limp else clampf(fast/4.4,.45,1.))
+	if w.fear<=0.: calm(c,w)
+func calm(c,w):
+	# Back to the pavement on foot.
+	w.fear=0.
+	town.People.expression(w.n,0)
+	var a=c.verts[w.a]
+	var b=c.verts[w.b]
+	var d=a.direction_to(b)
+	w.s=clampf((w.p-a).dot(d),minf(w.trim0,a.distance_to(b)*.5),maxf(a.distance_to(b)-w.trim1,a.distance_to(b)*.5))
+	w.cross=[w.p,a+d*w.s+Vector2(-d.y,d.x)*w.side]
+	w.moving=true
+	w.held=0.
 func turn_corner(c,w):
 	var v=w.b if w.way>0 else w.a
 	var from=w.a if w.way>0 else w.b
@@ -321,7 +466,7 @@ func walk_over(c,w,dt):
 	var step=minf(w.p.distance_to(w.cross[1]),dt*w.pace*1.2)
 	place(w,w.p+d*step,d,dt)
 	w.step+=dt*w.pace*4.9
-	town.People.gait(w.n,w.step,.46)
+	stride(w,.46)
 	if w.p.distance_to(w.cross[1])<.05:
 		w.cross=null
 		w.moving=false
@@ -348,6 +493,12 @@ func begin(w):
 	w.on=true
 	w.n.visible=true
 	w.p=p
+	w.fear=0.
+	w.limp=false
+	if w.dirty:
+		w.dirty=false
+		town.People.clean(w.n)
+	town.People.expression(w.n,0)
 	stroll(w,.001)
 func update(dt):
 	var show=town.room==null and town.pos.y<town.land_y(town.pos)+320
@@ -361,8 +512,12 @@ func update(dt):
 			start(d)
 		d.n.visible=d.on
 	for w in walkers:
+		# Whoever lies on the ground belongs to gore.gd.
+		if w.down!=null: continue
 		if w.on and (not show or not town.chunks.has(w.id) or w.n.position.distance_to(town.pos)>170): w.on=false
-		if w.on: stroll(w,dt)
+		if w.on:
+			if w.fear>0.: flee(w,dt)
+			else: stroll(w,dt)
 		elif show and starts>0:
 			starts-=1
 			begin(w)

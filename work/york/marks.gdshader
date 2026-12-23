@@ -10,6 +10,10 @@ void vertex(){
 	facing=MODELVIEW_NORMAL_MATRIX*NORMAL;
 	flat_up=NORMAL.y;
 	spot=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	// Paint lies almost on the road, drawn a little nearer to the eye so the two never fight.
+	vec4 v=MODELVIEW_MATRIX*vec4(VERTEX,1.);
+	v.xyz-=normalize(v.xyz)*(.012+min(.0025*length(v.xyz),.30));
+	POSITION=PROJECTION_MATRIX*v;
 }
 void fragment(){
 	NORMAL=normalize(facing);

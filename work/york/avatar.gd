@@ -41,6 +41,14 @@ func fill(n):
 	Kit.prepare()
 	People.wear(n,People.meshes(People.build(1,options())),look.body==0,1.)
 	if look.bag:
+		# The backpack rides on the chest.
+		var hook=BoneAttachment3D.new()
+		n.get_meta("rig").add_child(hook)
+		hook.bone_idx=2
+		var bag=Node3D.new()
+		hook.add_child(bag)
+		bag.position=-People.joint(2,look.body==0)
+		n=bag
 		town.shape(Vector3(0,1.25,.178),Vector3(.31,.42,.17),"1c2126",n,1)
 		town.shape(Vector3(0,1.17,.25),Vector3(.20,.16,.06),"2b3238",n,1)
 		town.shape(Vector3(0,1.32,.262),Vector3(.16,.022,.02),town.lime,n)
@@ -56,19 +64,10 @@ func sit(n):
 	var r=town.rider
 	var b=n.basis.orthonormalized()
 	var size=r.scale.y
-	var hip=Vector3(0,1.06,.24) if bike else Vector3(eye.x,eye.y-.70*size,eye.z+.10)
+	var hip=Vector3(0,1.165,.10) if bike else Vector3(eye.x,eye.y-.70*size,eye.z+.10)
 	r.position=n.position+b*(hip*n.scale.y-Vector3(0,.905*size,0))
 	r.basis=b.scaled_local(Vector3.ONE*size)
-	for j in 2:
-		var leg=r.get_child(j)
-		leg.rotation.x=1.02 if bike else 1.38
-		leg.get_child(0).rotation.x=-1.25 if bike else -1.05
-		var arm=r.get_child(j+2)
-		arm.rotation.x=.95 if bike else .78
-		arm.get_child(0).rotation.x=.35 if bike else .62
-	var body=r.get_child(4)
-	body.rotation.y=0.
-	body.position.y=0.
+	People.seat(r,bike)
 	return true
 # ---- The Avatar page of the menu ----
 func open():
@@ -89,6 +88,7 @@ func update(dt):
 	if changed:
 		changed=false
 		fill(shown)
+		shown.scale=Vector3.ONE*4.6
 	turned+=dt*.5
 	shown.rotation.y=PI+sin(turned)*.75
 	People.gait(shown,town.elapsed*1.2,.03)

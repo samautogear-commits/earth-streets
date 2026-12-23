@@ -6,6 +6,8 @@ An open world you can walk, drive, fly and ride through, built on real map data.
 
 ![A house street before and after 2028.5](outputs/2028%20pictures/2028.5%20-%20street.png)
 
+![New pedestrians running from a car](outputs/2028%20pictures/2028.6%20-%20crowd.png)
+
 ![Undercover car at night](outputs/2028%20pictures/Undercover%20-%20cabin%20at%20night.png)
 
 ## Play it
@@ -16,7 +18,7 @@ An open world you can walk, drive, fly and ride through, built on real map data.
 
 Windows may say "Windows protected your PC", because the installer is not signed with a paid certificate. If you downloaded it from the page above, choose *More info*, then *Run anyway*.
 
-Prefer no installer? **Earth.Streets.2028.5.exe** on the same page is the whole game in one file.
+Prefer no installer? **Earth.Streets.2028.6.exe** on the same page is the whole game in one file.
 
 ## Controls
 
@@ -35,6 +37,10 @@ Prefer no installer? **Earth.Streets.2028.5.exe** on the same page is the whole 
 | E / Q | Helicopter: up and down. F high in the air jumps out, Space opens the parachute |
 
 The undercover 2011 Ford Crown Victoria Police Interceptor waits at the kerb by 100 York. Traffic pulls over for its police lights and siren. It has its own page in the menu (Tab), with buttons to drive it, call it over and switch its lights and siren. The menu also has an Avatar page for your own character.
+
+## People, and the Blood setting
+
+Pedestrians react to danger, and cars and bullets knock them down with ragdoll physics. This includes graphic violence. **Esc**, then **Blood**, switches between Full, Less (no pools or severed limbs) and Off.
 
 ## Picture quality
 

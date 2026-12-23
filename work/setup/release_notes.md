@@ -1,6 +1,14 @@
 **Developed by Sam Segal**
 
-Already have Earth Streets 2028.4? Press **Esc** and click the **Update** button at the top of the menu. On an older 2028 version, press **F5** instead. New here? Download **Earth-Streets-Setup.exe** and run it.
+Already have Earth Streets 2028.4 or 2028.5? Press **Esc** and click the **Update** button at the top of the menu. On an older 2028 version, press **F5** instead. New here? Download **Earth-Streets-Setup.exe** and run it.
+
+### New in 2028.6
+- **People look real now.** New faces, eyes, hair, hands and skin, and clothes with folds, stitching, zips and worn denim: hoodies, shirts, coats, jeans, skirts, caps and more. Your own avatar uses the same new body.
+- **Pedestrians can be hit** by cars, bikes, trucks, planes, helicopters and bullets. They fall with ragdoll physics: over the bonnet, off the roof, down a slope. Slow hits knock them over and they get up and limp away.
+- **Blood and gore.** Spray, wounds, smears, pools, tyre tracks and a stained car that rain washes clean.
+- **People react.** They scream, jump aside, freeze or run, and traffic steers around someone lying in the road.
+- **New sounds** for impacts, falls, bullets and voices.
+- **Blood setting:** press **Esc** and click **Blood** for Full, Less or Off. This version contains graphic violence, so choose Off for younger players.
 
 ### New in 2028.5
 - **The whole world looks far more real.** New sky with proper sunlight and drifting clouds, rooms behind windows, relief on brick, roads and bark, mirrored car paint, soft shadows under cars, thicker grass and better night light.

@@ -190,14 +190,42 @@ func blocked_line(a,b):
 	for i in n+1:
 		if c.built(a.lerp(b,i/float(maxi(1,n)))): return true
 	return false
-func strip(a,b,half,tint,lift=.035):
-	# A flat painted quad, split so it follows the ground.
-	var n=maxi(1,ceili(a.distance_to(b)/7.))
+func strip(a,b,half,tint,lift=-.027):
+	# A flat painted quad that follows the ground exactly: cut where the ground bends, and only there.
 	var o=a.direction_to(b).orthogonal()*half
-	for i in n:
-		var p=a.lerp(b,i/float(n))
-		var q=a.lerp(b,(i+1)/float(n))
+	var cuts=bends(a,b)
+	var p=a
+	for i in range(1,cuts.size()):
+		var q=a.lerp(b,cuts[i])
 		face(c.on3(p-o,lift),c.on3(p+o,lift),c.on3(q+o,lift),c.on3(q-o,lift),Vector3.UP,tint)
+		p=q
+func bends(a,b):
+	# The ground is a net of flat triangles. Every net line that the stripe crosses can be a fold.
+	var k=c.G/c.side
+	var u=a*k
+	var v=b*k
+	var t=[0.,1.]
+	for row in [[u.x,v.x],[u.y,v.y],[u.x+u.y,v.x+v.y]]:
+		var low=minf(row[0],row[1])
+		var far=row[1]-row[0]
+		if absf(far)<.001: continue
+		for i in range(ceili(low),floori(maxf(row[0],row[1]))+1): t.append(clampf((i-row[0])/far,0.,1.))
+	t.sort()
+	var y=[]
+	for s in t: y.append(c.height(a.lerp(b,s)))
+	var out=[0.]
+	var last=0
+	for i in range(1,t.size()-1):
+		# Keep this fold if the stripe would float or sink by more than 3 mm without it.
+		for j in range(last+1,i+1):
+			var s=(t[j]-t[last])/maxf(.000001,t[i+1]-t[last])
+			if absf(lerpf(y[last],y[i+1],s)-y[j])>.003:
+				if t[i]>t[last]:
+					out.append(t[i])
+					last=i
+				break
+	out.append(1.)
+	return out
 func face(a,b,d,e,normal,tint):
 	c.marks_v.append_array(PackedVector3Array([a,b,d,a,d,e]))
 	for i in 6:
@@ -315,9 +343,9 @@ func arrow(p,d,turn):
 	strip(p-d*1.5,p+d*.6,.09,WHITE)
 	strip(p+d*.5,p+d*.5+o*.7,.09,WHITE)
 	var tip=p+d*.5+o*1.35
-	var a=c.on3(tip,.036)
-	var b=c.on3(p+d*.92+o*.62,.036)
-	var e=c.on3(p+d*.08+o*.62,.036)
+	var a=c.on3(tip,-.026)
+	var b=c.on3(p+d*.92+o*.62,-.026)
+	var e=c.on3(p+d*.08+o*.62,-.026)
 	c.marks_v.append_array(PackedVector3Array([a,b,e]))
 	for i in 3:
 		c.marks_n.append(Vector3.UP)

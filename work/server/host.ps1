@@ -1,12 +1,14 @@
 # Keeps the shared world running on this PC and lets players in through a Cloudflare tunnel.
 # The tunnel hides this PC's own internet address; no router or firewall setting is changed.
-# host.ps1 [-Game <exe>] [-Tunnel <cloudflared.exe>] [-Once]
-param([string]$Game="$PSScriptRoot\Earth Streets Server.exe",[string]$Tunnel="$PSScriptRoot\cloudflared.exe",[string]$Repo='samautogear-commits/earth-streets',[switch]$Once)
+# The window shows how it is going. Closing the window stops the server and the tunnel.
+param([string]$Game="$PSScriptRoot\Earth Streets Server.exe",[string]$Tunnel="$PSScriptRoot\cloudflared.exe",[string]$Repo='samautogear-commits/earth-streets')
+$env:Path+=";$env:ProgramFiles\GitHub CLI;$env:LOCALAPPDATA\Programs\GitHub CLI"
+$Host.UI.RawUI.WindowTitle='Earth Streets Server'
 $ErrorActionPreference='Continue'
 $log="$PSScriptRoot\host.log"; $out="$PSScriptRoot\tunnel.log"
-function Write-Line($t){ "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $t" | Add-Content $log -Encoding utf8 }
+function Write-Line($t){ Write-Host "  $(Get-Date -Format 'HH:mm')  $t"; "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $t" | Add-Content $log -Encoding utf8 }
 # Only one copy at a time.
-$first=$false; $lock=New-Object Threading.Mutex($true,'Local\EarthStreetsHost',[ref]$first); if(-not $first){ return }
+$first=$false; $lock=New-Object Threading.Mutex($true,'Local\EarthStreetsHost',[ref]$first); if(-not $first){ Write-Host "`n  The server is already running in another window."; Start-Sleep 6; return }
 function Publish-Address($url){
   # Posts where the server is on its own small branch, under the public no-reply name.
   $env:GH_PROMPT_DISABLED='1'
@@ -23,22 +25,34 @@ function Publish-Address($url){
   gh api @a
   return ($LASTEXITCODE -eq 0)
 }
+# Both programs belong to this window: Windows ends them when it closes, however it closes.
+Add-Type -TypeDefinition @'
+using System;using System.Runtime.InteropServices;
+public static class Leash{
+[DllImport("kernel32.dll",CharSet=CharSet.Unicode)]static extern IntPtr CreateJobObject(IntPtr a,string n);
+[DllImport("kernel32.dll")]static extern bool SetInformationJobObject(IntPtr j,int c,IntPtr i,uint l);
+[DllImport("kernel32.dll")]static extern bool AssignProcessToJobObject(IntPtr j,IntPtr p);
+static IntPtr job=Make();
+static IntPtr Make(){var j=CreateJobObject(IntPtr.Zero,null);int n=IntPtr.Size==8?144:112;var m=Marshal.AllocHGlobal(n);for(int i=0;i<n;i++)Marshal.WriteByte(m,i,0);Marshal.WriteInt32(m,16,0x2000);SetInformationJobObject(j,9,m,(uint)n);Marshal.FreeHGlobal(m);return j;}
+public static bool Tie(IntPtr p){return AssignProcessToJobObject(job,p);}
+}
+'@
+Write-Host "`n  EARTH STREETS SERVER`n  Keep this window open while you play. Closing it turns the server off.`n"
 $world=$null; $pipe=$null; $said=''
 try{
   while($true){
     if($null -eq $world -or $world.HasExited){
-      $world=Start-Process $Game -ArgumentList '--headless','--','--server' -WindowStyle Hidden -PassThru; Write-Line "World started, $($world.Id)"
+      $world=Start-Process $Game -ArgumentList '--headless','--','--server' -WindowStyle Hidden -PassThru; [void][Leash]::Tie($world.Handle); Write-Line 'World started'
       Start-Sleep 3
     }
     if($null -eq $pipe -or $pipe.HasExited){
       Remove-Item $out -ErrorAction SilentlyContinue
-      $pipe=Start-Process $Tunnel -ArgumentList 'tunnel','--no-autoupdate','--url','http://127.0.0.1:47620','--logfile',"`"$out`"" -WindowStyle Hidden -PassThru; Write-Line "Tunnel started, $($pipe.Id)"
+      $pipe=Start-Process $Tunnel -ArgumentList 'tunnel','--no-autoupdate','--url','http://127.0.0.1:47620','--logfile',"`"$out`"" -WindowStyle Hidden -PassThru; [void][Leash]::Tie($pipe.Handle); Write-Line 'Opening the connection for players outside'
       $url=''; for($i=0;$i -lt 40 -and -not $url;$i++){ Start-Sleep 1; if(Test-Path $out){ $m=[regex]::Match((Get-Content $out -Raw),'https://([a-z0-9-]+\.trycloudflare\.com)'); if($m.Success){ $url="wss://$($m.Groups[1].Value)" } } }
       if(-not $url){ Write-Line 'No tunnel address yet, trying again'; Stop-Process -Id $pipe.Id -ErrorAction SilentlyContinue; $pipe=$null; Start-Sleep 20; continue }
       $said=''
     }
-    if($url -ne $said){ if(Publish-Address $url){ $said=$url; Write-Line "Address posted" } else { Write-Line 'Could not post the address, trying again' } }
-    if($Once){ break }
+    if($url -ne $said){ if(Publish-Address $url){ $said=$url; Write-Line 'Online. Anyone who starts the game can join now' } else { Write-Line 'Could not post the address, trying again' } }
     Start-Sleep 15
   }
-} finally { if(-not $Once){ foreach($p in $pipe,$world){ if($p -and -not $p.HasExited){ Stop-Process -Id $p.Id } } }; $lock.ReleaseMutex() }
+} finally { foreach($p in $pipe,$world){ if($p -and -not $p.HasExited){ Stop-Process -Id $p.Id } }; $lock.ReleaseMutex() }

@@ -221,3 +221,26 @@ func poses():
 		await process_frame
 	await grab(1280,720)
 	sheet("poses",1)
+func friend():
+	# The way in from outside: the address from GitHub, then the tunnel. Skips the server on this PC.
+	town.net.stage=1
+	town.net.auto=true
+	var end=Time.get_ticks_msec()+30000
+	while Time.get_ticks_msec()<end and not town.net.linked(): await process_frame
+	ok("joined from outside",town.net.linked() and town.net.address.begins_with("wss://"),town.net.words())
+	await together()
+	var o=them()
+	if o==null: return
+	var gaps=[]
+	var last=o.age
+	var was=Time.get_ticks_msec()
+	end=was+8000
+	while Time.get_ticks_msec()<end:
+		if o.age<last:
+			gaps.append(Time.get_ticks_msec()-was)
+			was=Time.get_ticks_msec()
+		last=o.age
+		await process_frame
+	gaps.sort()
+	ok("steady news",gaps.size()>60,"%d updates in 8 s, usual gap %d ms, longest %d ms"%[gaps.size(),gaps[gaps.size()/2] if gaps.size() else 0,gaps[-1] if gaps.size() else 0])
+	await pause(4.)

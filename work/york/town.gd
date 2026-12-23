@@ -118,6 +118,16 @@ func shape(p,s,c,parent=null,k=0,r=Vector3.ZERO):
 			mat.uv1_world_triplanar=true
 			mat.uv1_scale=Vector3.ONE*[.23,.22,.16,.18][slot]
 			mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		if k==0 and c in ["8f8a82","b4afa6","a9a39a","bcb7ad","b7b4ae","8a4b3c"]:
+			# Cast stone and roof-edge brick, weathered by the same scans as the ground and walls.
+			var bricks=c=="8a4b3c"
+			mat.albedo_texture=preload("res://surf_brick.webp") if bricks else preload("res://surf_walk.webp")
+			mat.albedo_color=Color(1.,.92,.90) if bricks else Color(c)*1.55
+			mat.uv1_triplanar=true
+			mat.uv1_world_triplanar=true
+			mat.uv1_scale=Vector3.ONE*(.45 if bricks else .33)
+			mat.roughness=.88
+			mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		if k==6:
 			mat.albedo_texture=preload("res://elm.png")
 			mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -189,26 +199,11 @@ func vehicle(p,k,c,a=0.0,npc=false,kind=""):
 	n.rotation.y=a
 	var rotor=node(Vector3.ZERO,n)
 	if k==0:
-		sedan(n,c,npc,kind)
+		if Rigs.has(kind): rig(n,kind,c)
+		else: sedan(n,c,npc,kind)
 	elif k==1: Planes.fit(self,n,rotor,c,kind if kind!="" else "plane trainer")
-	else:
-		shape(Vector3(0,.87,0),Vector3(1.68,.88,3.6),c,n,1)
-		shape(Vector3(0,1.2,2.8),Vector3(.4,.44,4.7),c,n)
-		shape(Vector3(0,1.92,4.82),Vector3(.16,1.65,1),c,n)
-		shape(Vector3(0,1.46,4.52),Vector3(3,.11,.75),white,n)
-		shape(Vector3(0,1.43,.63),Vector3(1.33,1.35,.53),ink,n)
-		shape(Vector3(0,1.31,-.86),Vector3(1.24,.36,.47),ink,n)
-		shape(Vector3(0,2.22,0),Vector3(1.65,.11,2.1),white,n)
-		for f in [-1,1]:
-			shape(Vector3(f*.74,1.66,-.92),Vector3(.075,1.2,.09),ink,n)
-			shape(Vector3(f*.86,.49,0),Vector3(.1,1,.12),ink,n)
-			shape(Vector3(f*.86,.11,0),Vector3(.14,.16,3.5),ink,n)
-		rotor.position=Vector3(0,2.6,0)
-		shape(Vector3.ZERO,Vector3(10,.06,.21),ink,rotor)
-		shape(Vector3.ZERO,Vector3(.32,.32,.32),gold,rotor,1)
+	else: Copters.fit(self,n,rotor,c,kind)
 	if not npc:
-		for obj in n.get_children():
-			if obj is MeshInstance3D and k==2: obj.visibility_range_end=330
 		cars.append(n)
 		types.append(k)
 		rotors.append(rotor)
@@ -218,7 +213,7 @@ func motion(dt):
 	know_land(dt)
 	traffic1.update(dt)
 
-var savefile="user://earth-streets-2028.save"
+var savefile="user://earth-streets-2028-8.save"
 var life=preload("res://life.gd").new()
 var play=preload("res://play.gd").new()
 var updater=preload("res://updater.gd").new()
@@ -231,8 +226,17 @@ var street_lights=[]
 var hand=Node3D.new()
 var mixer=preload("res://mixer.gd").new()
 var gfx=preload("res://gfx.gd").new()
+var menus=preload("res://menus.gd").new()
+var garage=preload("res://garage.gd").new()
+# The pages Esc steps back through.
+var trail=[]
 var gore=preload("res://gore.gd").new()
-var reliefs=[preload("res://relief0.png"),preload("res://relief1.png"),preload("res://relief2.png"),preload("res://relief3.png")]
+var action1=preload("res://action.gd").new()
+var drv=preload("res://drv.gd").new()
+var arms=preload("res://arms.gd").new()
+var flying=preload("res://flying.gd").new()
+var mine=null
+var reliefs=[preload("res://surf_road_r.webp"),preload("res://surf_walk_r.webp"),preload("res://surf_brick_r.webp"),preload("res://relief3.png")]
 var cloud_shift=0.
 func _ready():
 	get_tree().auto_accept_quit=false
@@ -242,10 +246,11 @@ func _ready():
 	var atlas=preload("res://materials.png").get_image()
 	if atlas.is_compressed(): atlas.decompress()
 	var half=int(atlas.get_width()/2)
-	for j in 4:
-		var tile=atlas.get_region(Rect2i((j%2)*half+3,int(j/2)*half+3,half-6,half-6))
-		tile.generate_mipmaps()
-		tiles.append(ImageTexture.create_from_image(tile))
+	# Road, pavement and brick are scans; the lawn comes from the older picture.
+	tiles=[preload("res://surf_road.webp"),preload("res://surf_walk.webp"),preload("res://surf_brick.webp")]
+	var lawn=atlas.get_region(Rect2i(half+3,half+3,half-6,half-6))
+	lawn.generate_mipmaps()
+	tiles.append(ImageTexture.create_from_image(lawn))
 	add_child(cam)
 	cam.fov=85
 	cam.near=.18
@@ -280,6 +285,7 @@ func _ready():
 	env.adjustment_saturation=1.13
 	env.adjustment_contrast=1.14
 	env.tonemap_exposure=.82
+	env.adjustment_color_correction=film_look()
 	env.ssr_max_steps=40
 	env.ssr_fade_in=.12
 	env.ssr_depth_tolerance=.35
@@ -316,6 +322,11 @@ func _ready():
 	gfx.setup(self)
 	add_child(gore)
 	gore.setup(self)
+	add_child(action1)
+	action1.setup(self)
+	drv.setup(self)
+	arms.setup(self)
+	flying.setup(self)
 	planet_start()
 	add_child(life)
 	life.setup(self)
@@ -323,6 +334,10 @@ func _ready():
 	play.setup(self)
 	add_child(updater)
 	updater.setup(self)
+	add_child(garage)
+	garage.setup(self)
+	add_child(menus)
+	menus.setup(self)
 	worlds_ready=true
 	starter_plane=cars.size()
 	var airport=nearest_strip(pos)
@@ -332,6 +347,9 @@ func _ready():
 	add_child(framed)
 	framed.position=Vector3(0,-900,0)
 	framed.rotation.y=PI/2
+	mine=preload("res://mine.gd").new()
+	add_child(mine)
+	mine.setup(self)
 	if checking: flight_check()
 	else: resume_game()
 	park_vic()
@@ -344,10 +362,16 @@ func _ready():
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.draw.connect(draw_ui)
 	ui.add_child(edit)
-	edit.position=Vector2(864,24)
-	edit.size=Vector2(365,43)
-	edit.placeholder_text="Filter by name"
-	edit.add_theme_font_size_override("font_size",19)
+	edit.add_theme_font_size_override("font_size",16)
+	for look1 in ["normal","focus"]:
+		var plate1=StyleBoxFlat.new()
+		plate1.bg_color=Color("20282ef0")
+		plate1.set_corner_radius_all(5)
+		plate1.content_margin_left=12
+		plate1.border_color=Color("d2ff37" if look1=="focus" else "ffffff18")
+		plate1.set_border_width_all(1)
+		edit.add_theme_stylebox_override(look1,plate1)
+	edit.add_theme_color_override("font_placeholder_color",Color("93a0a7"))
 	edit.visible=false
 	edit.text_changed.connect(refresh)
 	edit.text_submitted.connect(destination_search)
@@ -359,6 +383,17 @@ func _ready():
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	update_cam()
 	if not checking: get_tree().create_timer(9.).timeout.connect(updater.check)
+func film_look():
+	# Print-film toning: cool, slightly lifted shadows and warm highlights.
+	# It also keeps every channel away from pure 0 and 1, which the upscaler turns into black dots.
+	var g=Gradient.new()
+	g.offsets=PackedFloat32Array([0.,.12,.35,.62,.86,1.])
+	g.colors=PackedColorArray([Color(.012,.014,.019),Color(.112,.118,.128),Color(.348,.350,.354),Color(.630,.622,.612),Color(.872,.858,.836),Color(.984,.974,.952)])
+	var t=GradientTexture1D.new()
+	t.width=1024
+	t.use_hdr=true
+	t.gradient=g
+	return t
 func sfx():
 	if shutting_down: return
 	var k=types[ride] if ride>=0 else -1
@@ -367,16 +402,27 @@ func sfx():
 	if k<0:
 		if audio.playing: audio.stop()
 	else:
-		var id=[0,2,1][k]
-		if audio.stream!=sounds[id]: audio.stream=sounds[id]
+		var want=sounds[[0,2,1][k]]
+		var loud=0.
+		var tone=1.
+		if k==0:
+			var e=drv.engine_sound()
+			want=action1.clip(e[0])
+			tone=e[1]
+			loud=e[2]-(5. if not third else 0.)
+		else:
+			loud=-10.+[0.,6.*throttle,0.][k]
+			tone=[1.,.7+throttle*.55,.86+minf(.3,speed*.004)+absf(rotor_velocity.y)*.004][k]
+		if audio.stream!=want:
+			audio.stream=want
+			if want.loop_mode==AudioStreamWAV.LOOP_DISABLED:
+				want.loop_mode=AudioStreamWAV.LOOP_FORWARD
+				want.loop_end=roundi(want.get_length()*want.mix_rate)
 		if not audio.playing:
 			audio.volume_db=-40.
 			audio.play()
-		var push=clampf(absf(speed)/42.,0.,1.) if k==0 else (throttle if k==1 else 1.)
-		var loud=[-13.,-10.,-10.][k]+[9.,6.,0.][k]*push-(4. if k==0 and not third else 0.)
-		audio.volume_db=-80. if muted else move_toward(audio.volume_db,loud,dt*30.)
-		var tone=[.62+minf(1.25,absf(speed)*.027),.7+throttle*.55,.86+minf(.3,speed*.004)+absf(rotor_velocity.y)*.004][k]
-		audio.pitch_scale=lerpf(audio.pitch_scale,tone,.13)
+		audio.volume_db=-80. if muted or page!="" else move_toward(maxf(audio.volume_db,-46.),loud,dt*60.)
+		audio.pitch_scale=lerpf(audio.pitch_scale,tone,.22)
 	gun_sound.volume_db=-80 if muted else -5
 	# Air rushing past, only at real speed. It stops completely otherwise.
 	var air=clampf((absf(speed)-(16. if k==0 else 26.))/70.,0.,1.) if k>=0 and k<2 else 0.
@@ -385,7 +431,9 @@ func sfx():
 	else:
 		if not breeze.playing: breeze.play()
 		breeze.volume_db=linear_to_db(air*.42)
-
+	if k!=0:
+		action1.hold("skid",0.)
+		action1.hold("roll",0.)
 func cycle_sound():
 	var devices=AudioServer.get_output_device_list()
 	if devices.size()>0:
@@ -447,6 +495,8 @@ func finish():
 	life.stop()
 	play.stop()
 	gore.stop()
+	action1.hush()
+	drv.stop()
 	for n in cars:
 		if n.has_meta("vic"): n.get_meta("vic").stop()
 	gun_sound.stream=null
@@ -456,14 +506,30 @@ func finish():
 	get_tree().quit()
 func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready(): finish()
-	if not checking and what==NOTIFICATION_APPLICATION_FOCUS_OUT and page=="" and is_node_ready(): open_grid(5)
+	if not checking and what==NOTIFICATION_APPLICATION_FOCUS_OUT and page=="" and is_node_ready(): menus.open("pause",false)
 func note(t):
 	message=t
 	ttl=4.5
 	bell=.52
 func menu(to):
 	page=to
+	if to=="": trail=[]
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if page=="" else Input.MOUSE_MODE_VISIBLE
+func show_page(to):
+	# A page without a list: leave whatever was open first.
+	avatar.leave()
+	edit.release_focus()
+	edit.visible=false
+	menu(to)
+func back():
+	# Esc: one step back, and out into the street from the last one.
+	if trail.is_empty():
+		close()
+		return
+	var left=trail.duplicate()
+	var to=left.pop_back()
+	menus.open(to,false)
+	trail=left
 func show_photo():
 	var saved=frame_path if FileAccess.file_exists(frame_path) else "user://postcard.png"
 	if not FileAccess.file_exists(saved): return
@@ -489,6 +555,18 @@ func snapshot():
 func build(p,i):
 	var n=node(p)
 	if i>=6: prop(n,i)
+	if i==3 or (i>=6 and bag[i-6][0] in ["Torch","Lantern","Soul Torch","Glowstone","Campfire"]):
+		# Light for caves and dark rooms
+		var glow1=OmniLight3D.new()
+		n.add_child(glow1)
+		glow1.position=Vector3(0,2.5 if i==3 else .95,0)
+		glow1.light_color=Color(1.,.72,.40)
+		glow1.light_energy=2.6
+		glow1.omni_range=11.
+		glow1.omni_attenuation=1.3
+		glow1.distance_fade_enabled=true
+		glow1.distance_fade_begin=50.
+		glow1.distance_fade_length=15.
 	builds.append([n,i])
 	match i:
 		0,4,5:
@@ -519,24 +597,55 @@ func ground(p):
 			return maxf(land_y(p),york_ground(8.34,4.55).y+.273-.061*d.z)
 	return land_y(p)
 func blocked(p):
+	return solid_at(p,.32 if ride<0 else 1.03)
+func solid_at(p,radius):
+	# Is there a wall, a parked car, a vehicle or a block within this distance of a standing person here?
 	if room!=null:
 		var q=p-inside
 		if absf(q.x)>5.59 or absf(q.z)>4.62 or q.y>2.12: return true
 		for obstacle in fittings:
 			if obstacle.has_point(Vector2(q.x,q.z)): return true
-	var radius=.32 if ride<0 else 1.03
 	if room==null:
-		if parked_at(p,radius*.8)!=null: return true
+		if ride<0 and action1.touching(p,radius*.8): return true
 		if not chunks.has(tile_coord(p)) and (ride<0 or types[ride]==0): return true
-		if p.y+.65<land_y(p): return true
-		if absf(p.x-york.x)<410 and absf(p.z-york.z)<410 and york_hit(p,radius): return true
-		var q=Vector2(p.x,p.z)
-		for w in nearby_shapes(p):
-			if p.y<w[2] and p.y+1.7>w[1] and w[0].grow(radius).has_point(q) and york_distance(q,w)<radius: return true
+		if mine!=null and mine.open_near(p):
+			if mine.solid(p,radius): return true
+		else:
+			if p.y+.65<land_y(p): return true
+			if absf(p.x-york.x)<410 and absf(p.z-york.z)<410 and york_hit(p,radius): return true
+			var q=Vector2(p.x,p.z)
+			for w in nearby_shapes(p):
+				if p.y<w[2] and p.y+1.7>w[1] and w[0].grow(radius).has_point(q) and york_distance(q,w)<radius: return true
 	for b in builds:
 		var d=p-b[0].position
 		if d.y> -1.64 and d.y<.98 and abs(d.x)<.48+radius and abs(d.z)<.48+radius: return true
 	return false
+func support_soft(p): return support(p)
+var fling=Vector3.ZERO
+func thrown_out():
+	# The vehicle has just blown up: its driver lands beside it.
+	if ride<0: return
+	var n=cars[ride]
+	var old=ride
+	ride=-1
+	flight_id=-1
+	yaw+=look
+	look=0
+	speed=0
+	pitch=0
+	third=avatar.walk_third
+	var side1=forward().cross(Vector3.UP)
+	var best=pos+Vector3.UP*1.5
+	for d in [-side1,side1,-forward(),forward()]:
+		if not blocked(pos+d*3.4+Vector3.UP*.3):
+			best=pos+d*3.4+Vector3.UP*.4
+			fling=d*7.
+			break
+	pos=best
+	vy=6.5
+	hurt_flash=1.
+	note("Your "+(Real.short(fleet[n.get_meta("catalog",0)][0]) if n.get_meta("catalog",-1)>=0 else "car")+" is wrecked")
+var hurt_flash=0.
 func nearest():
 	var best=-1
 	var dist=5.0
@@ -553,7 +662,7 @@ func action():
 		if pos.distance_to(inside+Vector3(3.9,0,-2.8))<2.05: return "browse shelf"
 		return "go outside"
 	if life.train_near(pos)!=null: return "board train"
-	var door=entrance()
+	var door=entrance() if not mine.open.has(mine.cell(pos+Vector3.UP*.6)) else null
 	if door!=null and (nearest()<0 or pos.distance_to(cars[nearest()].position)>2.55): return "enter building"
 	var j=nearest()
 	if j>=0: return ["drive","fly","hover"][types[j]]
@@ -571,14 +680,14 @@ func interact():
 			recent(item)
 			equip(-1)
 			bar_icons()
-			note(entries[3][item][0]+" added to the hotbar     •     F to browse again")
+			note(entries[3][item][0]+" added to the hotbar")
 		"board train":
 			aboard=life.train_near(pos)
 			aboard.wait=maxf(aboard.wait,3.)
 			look=0
 			pitch=0
 			third=false
-			note("Enjoy the ride   •   K  Outside view     F  Get off at a stop")
+			note("Enjoy the ride")
 		"get off": leave_train()
 		"exit":
 			if types[ride]>0 and pos.y>support(pos)+26:
@@ -590,11 +699,20 @@ func interact():
 			var side=forward().cross(Vector3.UP)
 			var old=ride
 			ride=-1
-			for v in [-side,side,-forward(),forward()]:
-				if not blocked(pos+v*2.2):
-					pos+=v*2.2
-					break
 			cars[old].rotation=Vector3(0,yaw,0)
+			# Beside the driver's door if there is room, further out for a wide plane or a lorry.
+			action1.close=[]
+			for e in action1.around(pos,40.): action1.close.append([e.n,action1.outline(e.n)])
+			var out=false
+			for d in [2.2,3.2,4.4,6.,8.,11.]:
+				for v in [-side,side,-forward(),forward()]:
+					var q=pos+v*d
+					q.y=support(q)
+					if absf(q.y-pos.y)<3. and not blocked(q):
+						pos=q
+						out=true
+						break
+				if out: break
 			yaw+=look
 			look=0
 			speed=0
@@ -608,7 +726,7 @@ func interact():
 			pitch=0
 			speed=0
 			third=cars[ride].has_meta("catalog")
-		"talk": note(["Someone hid gold stars all over town. I found one on a roof.","Press Y if you want some work. Taxis pay best.","Jump out of a helicopter and press Space. Trust me.","The train stops at the station. You can ride it.","Press O if you don't like the weather.","Try the radio. Press N in the car.","Real weather? Esc, then Live weather."][int(elapsed)%7])
+		"talk": note(["Someone hid gold stars all over town. I found one on a roof.","Press Y if you want some work. Taxis pay best.","Jump out of a helicopter and press Space. Trust me.","The train stops at the station. You can ride it.","Press O if you don't like the weather.","Try the radio. Press N in the car.","Real weather? Esc, then World and jobs."][int(elapsed)%7])
 	save_game()
 func leave_train():
 	var t=aboard
@@ -664,42 +782,39 @@ func drive(dt):
 		fly(dt)
 		return
 	flight_id=-1
+	if flying.on and ride<0:
+		flying.step(dt)
+		return
+	if ride>=0:
+		drv.step(dt)
+		return
+	drv.ride=-1
 	var key=not edit.visible and page==""
-	var w=float(Input.is_key_pressed(KEY_W))-float(Input.is_key_pressed(KEY_S)) if key else 0.0
-	var turn=float(Input.is_key_pressed(KEY_A))-float(Input.is_key_pressed(KEY_D)) if key else 0.0
+	var mode1=mode_now()
+	var w=Keys.axis(mode1,"ahead","back") if key else 0.0
+	var turn=Keys.axis(mode1,"left","right") if key else 0.0
 	var step=Vector3.ZERO
 	var floor_y=support(pos)
 	if ride<0:
-		step=(forward()*w+Vector3.UP.cross(forward())*turn).normalized()*(8 if key and Input.is_key_pressed(KEY_CTRL) else 4.6)*dt
-		if key and Input.is_key_pressed(KEY_SPACE) and pos.y<=floor_y+.01:
+		var landed=pos.y<=floor_y+.01
+		step=(forward()*w+Vector3.UP.cross(forward())*turn).normalized()*(8 if key and Keys.held("foot","run") else 4.6)*dt
+		foot_sound(step.length(),landed)
+		step+=fling*dt
+		fling=fling.move_toward(Vector3.ZERO,dt*(5. if landed else 1.5)*3.)
+		if key and Keys.held("foot","jump") and landed:
 			vy=5.7
 			start_jump=elapsed
+			action1.play("step_hard",null,-20.,.8)
 		vy-=14*dt
+		if vy>0. and mine.low_roof(pos): vy=0.
 		if skateboard:
 			speed=move_toward(speed,15*w,dt*(7 if w!=0 else 1.5))
 			step=forward()*speed*dt+Vector3.UP.cross(forward())*turn*dt*4
-	else:
-		var k=types[ride]
-		var climb=0.0
-		if key: climb=float(Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_key_pressed(KEY_E))-float(Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_key_pressed(KEY_Q))
-		if w!=0: speed=move_toward(speed,[-6,-4,-9][k] if w<0 else cars[ride].get_meta("top",[38,82,48][k]),dt*(13 if w<0 else (15 if cars[ride].get_meta("kind","")=="sport" else (11 if cars[ride].get_meta("kind","")=="electric" else (9.5 if my_vic()!=null else 7)))))
-		else: speed=move_toward(speed,0,dt*([2.4,.9,4][k]))
-		if key and Input.is_key_pressed(KEY_SPACE): speed=move_toward(speed,0,dt*19)
-		yaw+=turn*dt*(1.55 if k!=1 else 1.04)*(1 if k==2 else clampf(speed/4,-1,1))
-		step=forward()*speed*dt
-		vy=-8 if k==0 else (climb*19 if k==2 or speed>9 else -5.0)
-		cars[ride].rotation=Vector3(0,yaw,0)
-		if k==0:
-			traffic1.seat(cars[ride],pos,yaw)
-			lean=lean.lerp(Vector2(cars[ride].rotation.x,cars[ride].rotation.z),1.-exp(-dt*10.))
-			cars[ride].rotation=Vector3(lean.x,yaw,lean.y)
-		roll_wheels(cars[ride],dt,turn)
-		if k>0:
-			if cars[ride].has_meta("rotor2"): cars[ride].get_meta("rotor2").rotation.y-=dt*26
-			if k==1: rotors[ride].rotation.z+=dt*29
-			else: rotors[ride].rotation.y+=dt*26
-			if pos.y>1: cars[ride].rotation.z=turn*.24*cars[ride].scale.x/cars[ride].scale.z
 	pos.y=clampf(pos.y+vy*dt,floor_y,15000)
+	if ride<0 and room==null and mine.open_near(pos) and mine.solid(pos,.26) and not mine.solid_at(pos+Vector3.UP):
+		# Caught on the edge just stepped off: slide clear of it.
+		pos.x=move_toward(pos.x,roundf(pos.x),dt*3.5)
+		pos.z=move_toward(pos.z,roundf(pos.z),dt*3.5)
 	var before=pos
 	for part in [Vector3(step.x,0,0),Vector3(0,0,step.z)]:
 		if not body_hits(pos+part): pos+=part
@@ -709,6 +824,31 @@ func drive(dt):
 		vy=0
 	if ride>=0:
 		cars[ride].position=pos
+var foot_far=0.
+var foot_air=0.
+func foot_sound(d,landed):
+	# A step every so often, on whatever is underfoot.
+	var soft=room==null and arms.surface(pos)!="road" and not paved(pos)
+	if not landed:
+		foot_air=minf(foot_air,vy)
+		return
+	if foot_air<-3.:
+		action1.play("step_grass" if soft else "step_hard",null,-12.,.8)
+		if foot_air<-9.: action1.play("crash",null,-22.,.5)
+	foot_air=0.
+	if skateboard: return
+	foot_far+=d
+	if foot_far<(1.25 if d/maxf(.001,get_process_delta_time())>6. else .92): return
+	foot_far=0.
+	action1.play("step_grass" if soft else "step_hard",null,-17.,randf_range(.92,1.08))
+func paved(p):
+	# Pavement: within a few steps of a road.
+	var c=chunks.get(tile_coord(p))
+	if c==null: return false
+	var q=p-relative(c[0].base)
+	for d in [Vector2(2.4,0),Vector2(-2.4,0),Vector2(0,2.4),Vector2(0,-2.4)]:
+		if c[0].road(Vector2(q.x,q.z)+d): return true
+	return false
 func update_cam():
 	aim_cam()
 	if play.chute>0: play.pose()
@@ -738,9 +878,13 @@ func aim_cam():
 		if third:
 			var zoom=cars[ride].scale.z
 			var length=9.0 if types[ride]==0 else 15.5
-			if cars[ride].get_meta("long",false): length=18
-			cam.position=pos+cam.basis.z*length*zoom+Vector3(0,4.3*zoom,0)
-			cam.look_at(pos+Vector3(0,1,0))
+			# Closer behind a motorcycle, further back behind a lorry.
+			var up=4.3
+			var eyes=1.
+			if types[ride]==0: drv.view(cam,gore.hull(cars[ride]))
+			else:
+				cam.position=pos+cam.basis.z*length*zoom+Vector3(0,up*zoom,0)
+				cam.look_at(pos+Vector3(0,eyes,0))
 		elif types[ride]==0:
 			cam.basis=cars[ride].basis.orthonormalized()*Basis.from_euler(Vector3(pitch,look,0))
 			cam.position=pos+cars[ride].basis.orthonormalized()*cars[ride].get_meta("eye",Vector3(0,1.55,.25))*cars[ride].scale.y
@@ -759,8 +903,9 @@ func aim_cam():
 	if ride>=0 and types[ride]==2 and not third:
 		var b=cars[ride].basis.orthonormalized()
 		cam.basis=b*Basis.from_euler(Vector3(pitch,look,0))
-		cam.position=pos+b.y*1.86*cars[ride].scale.y
+		cam.position=pos+b*(cars[ride].get_meta("eye",Vector3(0,1.86,0))*cars[ride].scale.y)
 	deck.visible=skateboard and ride<0
+	avatar.blow(get_process_delta_time())
 	rider.visible=deck.visible or (ride<0 and third) or (ride>=0 and third and types[ride]==0 and avatar.sit(cars[ride]))
 	pilot_view()
 	if deck.visible:
@@ -771,11 +916,15 @@ func aim_cam():
 		People.surf(rider)
 		cam.position=pos+cam.basis.z*4.25+Vector3(0,1.85,0)
 		cam.look_at(pos+Vector3.UP*1.16)
-	if rider.visible and not deck.visible and ride<0:
+	if flying.on and ride<0:
+		rider.visible=true
+		flying.pose(rider,get_process_delta_time())
+		flying.view(cam)
+	elif rider.visible and not deck.visible and ride<0:
 		rider.position=pos
 		rider.rotation=Vector3(0,yaw,0)
-		var walking=Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_D)
-		People.gait(rider,elapsed*(13. if Input.is_key_pressed(KEY_CTRL) else 9.),.56 if walking else 0.)
+		var walking=["ahead","back","left","right"].any(func(d): return Keys.held("foot",d))
+		People.gait(rider,elapsed*(13. if Keys.held("foot","run") else 9.),.56 if walking else 0.)
 		cam.position=pos+cam.basis.z*4.1+Vector3.UP*2.1+cam.basis.x*.52
 		cam.look_at(pos+Vector3.UP*1.45+cam.basis.x*.52)
 	if third or deck.visible:
@@ -786,7 +935,7 @@ func aim_cam():
 			if blocked(q):
 				cam.position=focus+line*((j-1)/18.0)
 				break
-	hand.visible=gun>=0 and not skateboard and ride<0 and page=="" and not third
+	hand.visible=gun>=0 and not skateboard and ride<0 and page=="" and not third and not flying.on
 func _process(delta):
 	var dt=minf(delta,.05)
 	if not shutting_down: stream_step()
@@ -805,13 +954,20 @@ func _process(delta):
 		motion(dt)
 		life.update(dt)
 		if not play.drone: drive(dt)
+		drv.fly_shells(dt)
+		action1.update(dt)
+		drive_lamps(dt)
 		play.update(dt)
 		gore.update(dt)
 		update_cam()
 		if absf(gore.jolt)>.0005 and ride>=0:
 			cam.position.y+=gore.jolt
 			cam.rotation.x+=gore.jolt*.12
-		combat(dt)
+		if combat_on(): cam.fov=lerpf(cam.fov,85.,.2) if ride<0 else (drv.fov if types[ride]==0 and third else 85.)
+		cooldown-=dt
+		arms.update(dt)
+		action1.rattle(cam)
+		hurt_flash=maxf(0.,hurt_flash-dt*.8)
 		ttl-=dt
 		last_save+=dt
 		if last_save>12:
@@ -828,22 +984,26 @@ func _process(delta):
 	var warm=smoothstep(.55,.05,light)
 	sun.light_color=Color(1.,.945,.86).lerp(Color(1.,.56,.27),warm)
 	var grey=smoothstep(.55,1.,life.cloud)
-	sun.light_energy=smoothstep(.0,.30,light)*3.1*lerpf(1.,.10,grey)
+	sun.light_energy=smoothstep(.0,.30,light)*3.5*lerpf(1.,.10,grey)
 	sun.shadow_opacity=1.-.7*grey
 	sun.visible=light>.001
 	# Moonlight: the sky alone leaves the ground black at night.
-	env.ambient_light_color=Color(.50,.62,.95)
+	env.ambient_light_color=Color(.44,.50,.66)
 	env.ambient_light_sky_contribution=lerpf(1.,.25,dusk)
-	env.ambient_light_energy=lerpf(.80,1.15,dusk)*lerpf(1.,1.15,grey)+life.flash*.9*(.4+dusk)
+	env.ambient_light_energy=lerpf(.72,.58,dusk)*lerpf(1.,1.28,grey)+life.flash*.9*(.4+dusk)
 	env.background_energy_multiplier=1.
 	# Eyes adapt after dark.
 	env.tonemap_exposure=lerpf(.82,1.22,dusk)
 	env.adjustment_contrast=lerpf(1.14,1.03,dusk)
 	env.fog_light_color=Color(.62,.74,.88).lerp(Color(.80,.52,.38),warm*(1.-dusk)).lerp(Color(.02,.03,.055),dusk)
 	env.fog_light_energy=.9*lerpf(1.,.78,grey*(1.-dusk))
-	env.fog_density=.00016+pow(life.mist,2.6)*.0085+life.rain_now*.0006+life.snow_now*.0016
+	env.fog_density=.00022+warm*(1.-dusk)*.00030+pow(life.mist,2.6)*.0085+life.rain_now*.0006+life.snow_now*.0016
 	# Wet streets mirror the lights and buildings.
 	env.ssr_enabled=life.wet>.3 and room==null
+	var rich=gfx.level==3 and room==null
+	if env.sdfgi_enabled!=rich:
+		env.sdfgi_enabled=rich
+		env.volumetric_fog_enabled=rich
 	var sky1=env.sky.sky_material
 	sky1.set_shader_parameter("day",smoothstep(0.,.4,light))
 	sky1.set_shader_parameter("cloudy",snappedf(life.cloud,.02))
@@ -854,6 +1014,7 @@ func _process(delta):
 	gfx.update(dt)
 	RenderingServer.global_shader_parameter_set("night",dusk)
 	sfx()
+	drv.traffic_sound(dt)
 	if page=="" and ride<0 and not skateboard and gun<0: aim_build()
 	elif ghost: ghost.visible=false
 	ui.queue_redraw()
@@ -876,6 +1037,12 @@ const finishes=["eb6044","499bbb","f0bb48","637964","eee2cb","af8ac3","277b78","
 var tiles=[]
 var zones={}
 func paint(i):
+	# Liveries that belong to the job: school bus yellow, the black cab and so on.
+	var info=Autos.spec(fleet[i][0]) if mode(i)==0 else null
+	if info!=null and info.d.has("paint"): return info.d.paint
+	if fleet[i][0]=="Tank": return "565a40"
+	var own=Real.colour(fleet[i][0])
+	if own!="": return own
 	var tag=fleet[i][2].get_slice("-",fleet[i][2].get_slice_count("-")-1)
 	return {"arctic":"dce9ee","coast":"2aa9bb","dawn":"ee8456","sunset":"ec5628","forest":"457757","midnight":"28334e","rescue":"f6472b","graphite":"343c48","horizon":"ffbd32","island":"00c997","metro":"8660d4","sport":gold,"sky":"70b4df"}.get(tag,finishes[i%10])
 func mode(i):
@@ -923,7 +1090,7 @@ func bring_vic():
 		var side=d.cross(Vector3.UP)
 		if blocked(q) or blocked(q+side*2.) or blocked(q-side*2.) or absf(q.y-pos.y)>2.5: continue
 		traffic1.seat(n,q,atan2(-side.x,-side.z))
-		note("Crown Vic delivered   •   F  Drive")
+		note("Crown Vic delivered")
 		return
 	note("No room here   •   Try a street")
 func customize(i,p,a):
@@ -931,16 +1098,24 @@ func customize(i,p,a):
 	var k=mode(i)
 	var c=paint(i)
 	var f=fleet[i][1]
-	var n=vehicle(p,k,c,a,false,f if k==1 else car_kind(f,i))
+	if k==1:
+		# Which member of its family this aircraft is.
+		var first=i
+		while first>0 and fleet[first-1][1]==f: first-=1
+		Planes.variant=i-first if i>first or (i+1<fleet.size() and fleet[i+1][1]==f) else -1
+	var n=vehicle(p,k,c,a,false,f if k==1 else (car_kind(f,i) if k==0 else fleet[i][0]))
+	Planes.variant=-1
 	n.set_meta("catalog",i)
 	var big=f in ["bus","articulated","tanker","box","tractor","dump","flatbed","recovery","van"]
 	n.set_meta("long",big)
+	n.set_meta("quick","sport" if f=="sport" else ("electric" if "lectric" in fleet[i][0] or Real.row(fleet[i][0])[0]=="Tesla" else ""))
 	var bike=f in ["bike","scooter","touring","quad"]
 	var jet="jet" in f or "jumbo" in f
 	if k!=0 or bike or f=="tank": n.set_meta("top",[20 if f=="tank" else 41,155 if jet else 78,55][k]+i%9)
 	var r=rotors.back()
 	if k==0:
-		if bike:
+		if n.has_meta("rig"): pass
+		elif bike:
 			n.remove_meta("eye")
 			for a1 in n.get_children(): a1.visible=false
 			for side in [-1,1]:
@@ -974,16 +1149,7 @@ func customize(i,p,a):
 	elif k==1:
 		n.scale=Vector3.ONE*(2.8 if "jumbo" in f else (1.65 if "cargo" in f or "regional" in f else 1.0+float(f.hash()%7)*.04))
 	else:
-		shape(Vector3(0,1.24,1.28),Vector3(1.87,1.86,2.7),c,n,1)
-		shape(Vector3(0,1.44,4.85),Vector3(.13,1.88,.11),white,n,0,Vector3(.5,0,0))
-		if "tandem" in f or "coaxial" in f:
-			var r2=node(Vector3(0,3.13,4 if "tandem" in f else 0),n)
-			shape(Vector3.ZERO,Vector3(9,.09,.16),ink,r2)
-			n.set_meta("rotor2",r2)
-		if "medevac" in f:
-			shape(Vector3(0,1.43,1.52),Vector3(1.93,.18,.78),white,n)
-			shape(Vector3(0,1.43,1.52),Vector3(1.92,.78,.18),white,n)
-		if "lift" in f or "skycrane" in f: n.scale=Vector3(1.32,1.34,1.55)
+		if "lift" in f or "skycrane" in f or "tandem" in f: n.scale=Vector3.ONE*1.36
 	return n
 
 
@@ -992,130 +1158,26 @@ var kick=0.0
 var cooldown=0.0
 var ammo=0
 var reload_time=0.0
-var flash
-var marks=[]
 const classes=["Pistol","Carbine","Scattergun","SMG","Marksman","Revolver","Burst","Heavy","Compact","Longshot"]
 const series=["Axis","Ferry","Cross","Jetty","Mile","Deck","Radio","Signal","Loft","Nova"]
 const finishes_names=["Ember","Tide","Honey","Olive","Chalk","Iris","Lagoon","Berry","Ice","Carbon"]
-func gun_name(i):
-	return series[(int(i/10)+int(i/50))%10]+" "+classes[int(i/50)]+" "+str(101+i)
+func gun_name(i): return arms.title(i)
 func capacity(i):
-	return [12,27,6,34,10,6,24,60,16,5][int(i/50)]+int(i/10)%5+int(i%10/3)
+	return int([17,30,7,30,10,6,30,100,15,5][int(i/50)]*(1.35 if i%10==8 else 1.))
 func rate(i):
-	return [.24,.105,.71,.076,.54,.4,.16,.11,.15,.94][int(i/50)]*(1.0-(i%10)*.018+.04*(int(i/10)%5))
+	return [.17,.082,.80,.070,.30,.42,.078,.080,.15,1.25][int(i/50)]*(1.+.05*(int(i/10)%5))
 func equip(i):
 	if i>=0: skateboard=false
 	gun=i
-	for n in hand.get_children(): n.free()
 	reload_time=0
 	cooldown=0
-	if gun<0: return
-	ammo=capacity(i)
-	var length=gun_length(i)
-	gun_body(hand,i)
-	flash=node(Vector3(0,.025,-length-.09),hand)
-	shape(Vector3.ZERO,Vector3(.135,.13,.21),"fff39c",flash,1)
-	flash.visible=false
-func gun_length(i):
-	return [.29,.64,.69,.43,.83,.37,.55,.75,.34,1.02][int(i/50)]+.029*(int(i/10)%5)+.012*(i%10)
-func gun_body(root,i):
-	var k=int(i/50)
-	var model=int(i/10)%5
-	var kit=i%10
-	var length=gun_length(i)
-	var c=finishes[(model*2+k)%10]
-	var metal=["28333c","293c36","44454a","353235","384557"][model]
-	var frame=.245+.02*model
-	var small=k in [0,5,8]
-	shape(Vector3(0,0,-frame*.46),Vector3(.092,.108,frame),metal,root)
-	shape(Vector3(0,.047,-frame*.49),Vector3(.103,.052,frame+.025),c,root)
-	shape(Vector3(0,-.099,-.063),Vector3(.075,.176,.081),dark,root,0,Vector3(-.27,0,0))
-	for j in 5: shape(Vector3(0,-.066-.021*j,-.057),Vector3(.081,.009,.086),metal,root)
-	shape(Vector3(0,.02,-length*.5),Vector3(.043,length,.043),dark,root,2,Vector3(PI/2,0,0))
-	var tube=.042+.006*kit
-	shape(Vector3(0,.021,-length+tube*.41),Vector3(.052+.005*model,tube,.052+.005*model),metal,root,2,Vector3(PI/2,0,0))
-	if not small:
-		shape(Vector3(0,-.012,-length*.54),Vector3(.083,.099,length*.53),wood if model==3 else metal,root)
-		for j in 4+kit:
-			shape(Vector3(0,.036,-frame-.022*j),Vector3(.086,.012,.013),dark,root)
-		shape(Vector3(0,-.011,.11),Vector3(.091,.112,.24),wood if model==3 else metal,root)
-		shape(Vector3(0,-.042,.227),Vector3(.102,.149,.046),dark,root)
-		if k==7 or kit==8:
-			shape(Vector3(0,-.115,-.2),Vector3(.168,.14,.168),metal,root,2,Vector3(0,0,PI/2))
-		elif k==2:
-			shape(Vector3(0,-.04,-length*.50),Vector3(.049,length*.83,.049),metal,root,2,Vector3(PI/2,0,0))
-			shape(Vector3(0,-.056,-length*.55),Vector3(.117,.077,.19),wood,root)
-		else:
-			shape(Vector3(0,-.112,-.218),Vector3(.065,.144+.007*kit,.081),c,root,0,Vector3(.07*model,0,0))
-	elif k==5:
-		shape(Vector3(0,0,-.185),Vector3(.15,.152,.15),glass,root,2,Vector3(PI/2,0,0))
-	elif k==8:
-		shape(Vector3(0,-.16,-.062),Vector3(.082,.11,.1),metal,root)
-	if k in [4,9] or kit==9:
-		shape(Vector3(0,.095,-.119),Vector3(.048,.06,.11),metal,root)
-		shape(Vector3(0,.14,-.18),Vector3(.082,.27+.014*kit,.082),dark,root,2,Vector3(PI/2,0,0))
-		shape(Vector3(0,.14,.022),Vector3(.079,.027,.079),glass,root,2,Vector3(PI/2,0,0))
-	elif kit in [2,4,6,8] or k in [1,3,6]:
-		for f in [-1,1]: shape(Vector3(f*.035,.104,-.11),Vector3(.012,.07,.027),metal,root)
-		shape(Vector3(0,.141,-.11),Vector3(.08,.012,.028),metal,root)
-	else:
-		for f in [-1,1]: shape(Vector3(f*.024,.081,-.033),Vector3(.013,.019,.022),dark,root)
-		shape(Vector3(0,.082,-frame),Vector3(.01,.028,.014),white,root)
-	if model==2 or kit==5:
-		shape(Vector3(.066,.008,-.233),Vector3(.046,.148,.046),metal,root,2,Vector3(PI/2,0,0))
-	if k==9 or (kit==7 and not small):
-		for f in [-1,1]: shape(Vector3(f*.049,-.089,-length*.63),Vector3(.014,.24,.017),dark,root,0,Vector3(.1,0,.43*f))
-func shoot(dir):
-	var from=cam.global_position
-	var dist=190.0
-	if dir.y<-.001: dist=minf(dist,(from.y-ground(pos))/-dir.y)
-	for list in [nearby_shapes(pos),york_lots]:
-		for w in list:
-			var h=AABB(Vector3(w[0].position.x,w[1],w[0].position.y),Vector3(w[0].size.x,w[2]-w[1],w[0].size.y)).intersects_ray(from,dir)
-			if h!=null: dist=minf(dist,h.distance_to(from))
-	for b in builds:
-		var hit=AABB(b[0].position-Vector3(.5,0,.5),Vector3.ONE).intersects_ray(from,dir)
-		if hit!=null: dist=minf(dist,hit.distance_to(from))
-	# People do their own test against walls, and take no paint.
-	var struck=gore.shot_at(from,dir,190.,gun) if room==null else -1.
-	if struck>=0.: dist=struck
-	var p=from+dir*maxf(.2,dist-.015)
-	var n=node(p)
-	if dist<189 and struck<0.: shape(Vector3.ZERO,Vector3(.21,.21,.21),finishes[gun%10],n,1)
-	marks.append(n)
-	if marks.size()>90: marks.pop_front().queue_free()
-	var ray=node(from+dir*(dist*.5))
-	ray.look_at(p)
-	shape(Vector3.ZERO,Vector3(.013,.013,maxf(.02,dist-.5)),"fff39c",ray)
-	get_tree().create_timer(.055).timeout.connect(ray.queue_free)
-func combat(dt):
-	cooldown-=dt
-	kick=maxf(0,kick-dt*9)
-	if gun<0 or ride>=0 or skateboard:
-		cam.fov=85
-		return
-	if reload_time>0:
-		reload_time-=dt
-		if reload_time<=0: ammo=capacity(gun)
-	var aim=Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-	cam.fov=lerpf(cam.fov,48 if aim else 85,dt*13)
-	input_delay-=dt
-	if input_delay<=0 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and cooldown<=0 and reload_time<=0:
-		ammo-=1
-		cooldown=rate(gun)
-		kick=1
-		var k=int(gun/50)
-		gun_sound.stream=sounds[k+4]
-		gun_sound.pitch_scale=.88+(gun%10)*.03
-		gun_sound.play()
-		for j in (7 if k==2 else (3 if k==6 else 1)):
-			var spread=(.067 if k==2 else (.00065 if k in [4,9] else .002+.002*(gun%5)))*(.45 if aim else 1.0)
-			shoot((-cam.basis.z+cam.basis.x*randf_range(-spread,spread)+cam.basis.y*randf_range(-spread,spread)).normalized())
-		if ammo<=0: reload_time=1.12
-	flash.visible=kick>.59
-	hand.position=Vector3(.017 if aim else .202,-.154+kick*.023-minf(reload_time,.4)*.77,-.365+kick*.062)
-	if aim: hand.position.y=-.104
-	hand.rotation=Vector3(kick*(.046+rate(gun)*.13),.065,0)
+	arms.hold(i)
+	if gun>=0: ammo=capacity(i)
+func gun_length(i): return arms.size_of(i)+(.05 if int(i/50) in [0,5,8] else .24)
+func gun_body(root,i): arms.body_for(root,i)
+
+func combat_on():
+	return gun<0 or ride>=0 or skateboard or flying.on
 const material_colors={"red":"c65041","blue":"3872b4","green":"539659","gold":"e5b452","iron":"b8c3cb","diamond":"52d2cf","pink":"e287a3","orange":"ff9332","white":"ebe8db","black":"30313a","copper":"cb8053","stone":"878884","oak":"ad8056","wood":"b0794d","glass":"65afcb","grass":"6c9240","sand":"d1b77f","dirt":"966342","water":"376ca9","quartz":"e7e0ca","snow":"eeffff","brick":"ab5336","coal":"2a3238","lapis":"345ea4","emerald":"44ba71"}
 func prop(n,i):
 	var entry=bag[i-6]
@@ -1180,10 +1242,11 @@ func save_game():
 	for b in (outside_objects if room!=null else builds): made.append([b[0].position,b[1],record_spot(b[0])])
 	var f=FileAccess.open(savefile,FileAccess.WRITE)
 	if not f: push_error("Save failed: ",FileAccess.get_open_error())
-	if f: f.store_var([outside_pos if room!=null else pos,outside_yaw if room!=null else yaw,ride,speed,data,made,hour,photo,elapsed,muted,gun,selection,places,pin,[attitude,air_velocity,rates,throttle,flap,level,on_ground,wheel_mode,wheel_angle,auto_launch],quick,active_slot,output,db,room_items,anchor,play.pack(),mixer.pack(),gfx.pack()])
+	if f: f.store_var([outside_pos if room!=null else pos,outside_yaw if room!=null else yaw,ride,speed,data,made,hour,photo,elapsed,muted,gun,selection,places,pin,[attitude,air_velocity,rates,throttle,flap,level,on_ground,wheel_mode,wheel_angle,auto_launch],quick,active_slot,output,db,room_items,anchor,play.pack(),mixer.pack(),gfx.pack(),mine.regions,mine.stock,mine.pick])
 func resume_game():
 	var path=savefile
 	# First start: carry on from the older game, whose own save is only read, never written.
+	if not FileAccess.file_exists(path) and path.ends_with("2028-8.save"): path="user://earth-streets-2028.save"
 	if not FileAccess.file_exists(path) and path.ends_with("2028.save"): path="user://earth-streets-2027.save"
 	if not FileAccess.file_exists(path) and path.ends_with("2027.save"): path="user://planet.save"
 	if not FileAccess.file_exists(path): return
@@ -1216,9 +1279,19 @@ func resume_game():
 	if v.size()>21: play.unpack(v[21])
 	if v.size()>22: mixer.unpack(v[22])
 	if v.size()>23: gfx.unpack(v[23])
+	if v.size()>25:
+		mine.regions=v[24]
+		if v[25] is Dictionary: mine.stock=v[25]
+		if v.size()>26: mine.pick=v[26]
+		mine.switch_region()
 	if v.size()>18:
 		output=v[17]
 		db=v[18]
+	if path!=savefile:
+		# The first start of this version always has its sound on.
+		muted=false
+		mixer.levels[0]=maxi(80,mixer.levels[0])
+		mixer.apply()
 	equip(v[10])
 	selection=v[11]
 	places=v[12]
@@ -1246,44 +1319,9 @@ var category=0
 
 var skateboard=false
 var input_delay=0.0
-const labels=["Garage","Aircraft","Guns","Inventory","Travel","Controls","Crown Vic","Avatar"]
-const tab_order=[0,6,1,2,3,4,7,5]
-const vic_card=preload("res://vic_card.png")
-const update_box=Rect2(540,20,276,42)
-func vic_buttons():
-	var v=vic_car()
-	var on=v!=null and v.get_meta("vic").lights_on
-	var loud=v!=null and v.get_meta("vic").siren_on
-	return [[846,250,392,60,"Drive it now","drive"],[846,322,392,50,"Bring it next to me","bring"],[846,384,190,50,"Lights   "+("on" if on else "off"),"lights"],[1048,384,190,50,"Siren   "+("on" if loud else "off"),"siren"]]
-func vic_page():
-	box(42,138,780,484,"15191c",10)
-	ui.draw_texture_rect_region(vic_card,Rect2(46,142,772,476),Rect2(48,0,1424,878))
-	label(846,172,"2011 Ford Crown Victoria",25,white,true)
-	label(846,202,"Police Interceptor   •   Undercover",17,lime)
-	var over=ui.get_local_mouse_position()
-	for b in vic_buttons():
-		var main=b[5]=="drive"
-		box(b[0],b[1],b[2],b[3],lime if main else ("47565b" if Rect2(b[0],b[1],b[2],b[3]).has_point(over) else "283038"),8)
-		label(b[0]+20,b[1]+b[3]*.5+7,b[4],20 if main else 17,dark if main else "f0f4f5",main)
-	for i in 4:
-		label(846,476+i*30,"LZQK"[i],16,lime,true)
-		label(878,476+i*30,["Police lights","Siren","Air horn","Inside or outside view"][i],16,"bdc6c4")
-	label(43,682,"TAB   Close",16,"98a7af")
-func vic_click(p):
-	for b in vic_buttons():
-		if not Rect2(b[0],b[1],b[2],b[3]).has_point(p): continue
-		var v=vic_car()
-		match b[5]:
-			"drive":
-				tab=0
-				choose(entries[0][0])
-			"bring":
-				close()
-				bring_vic()
-				save_game()
-			"lights": if v!=null: v.get_meta("vic").lights()
-			"siren": if v!=null: v.get_meta("vic").wail()
-		return
+const labels=["Vehicles","Vehicles","Weapons","Inventory","Travel","Pause","Vehicles","Character"]
+
+
 func street_spot():
 	# The nearest free place in a driving lane, facing along the street.
 	var best=null
@@ -1349,7 +1387,7 @@ func prepare():
 		elif fam in ["bike","scooter","touring","quad"]: group="Bikes"
 		elif fam in ["tank","buggy"]: group="Other"
 		elif fam not in ["sport","sedan","open","wagon","hatch"]: group="Trucks"
-		entries[mini(k,1)].append([fleet[i][0],i,group,paint(i)])
+		entries[mini(k,1)].append([Real.title(fleet[i][0]),i,group,paint(i)])
 	for j in 500:
 		var i=(j%10)*50+int(j/10)*17%50
 		entries[2].append([gun_name(i),i,classes[int(i/50)],finishes[i%10]])
@@ -1360,6 +1398,7 @@ func prepare():
 	# Sound settings sits next to the sound switch; testing, speakers and volume live inside it.
 	for i in [0,1,2,3,4,5,6,7,31,32,29,30,11,24,25,26,20,21,22,23,28,14,8,9,10,27,12,13,15]: entries[5].append([tools_list[i],i,"",lime])
 func refresh(t=""):
+	if page=="grid" and tab in [0,1,6]: menus.filter(t)
 	filtered.clear()
 	offset=0
 	for row in entries[tab]:
@@ -1376,16 +1415,27 @@ func refresh(t=""):
 		filtered=curated+filtered
 	pack_models()
 func open_grid(i):
+	# Tabs: 0, 1 and 6 are the one Vehicles page; 5 was the old settings page.
+	trail=[]
+	if i==5:
+		tab=5
+		menus.at=0
+		show_page("pause")
+		return
 	tab=i
 	dragging=-1
 	category=0
 	menu("grid")
 	avatar.leave()
-	edit.visible=tab<6
-	edit.placeholder_text="Address or lat, lon  •  Enter" if tab==4 else "Filter by name"
+	var cars1=tab in [0,1,6]
+	edit.visible=tab!=7
+	edit.position=Vector2(42,169) if cars1 else Vector2(878,66)
+	edit.size=Vector2(330,34) if cars1 else Vector2(360,38)
+	edit.placeholder_text="Address, city, or lat, lon   •   Enter" if tab==4 else "Search by name"
 	edit.release_focus()
 	edit.clear()
 	refresh()
+	if cars1: menus.garage_open(4 if tab==1 else 0,-7 if tab==6 else (cars[ride].get_meta("catalog",null) if ride>=0 else null))
 	if tab==7: avatar.open()
 func close():
 	input_delay=.26
@@ -1398,6 +1448,7 @@ func close():
 func choose(row,right=false):
 	if room!=null and tab in [0,1]: leave_room()
 	var i=row[1]
+	if tab==6: tab=0
 	var in_air=false
 	close()
 	match tab:
@@ -1447,22 +1498,24 @@ func choose(row,right=false):
 			pitch=0
 			skateboard=false
 			cam.fov=85
-			note(row[0]+"   •   K  change camera")
+			note(row[0])
 			if in_air: air_start()
-			elif types[ride]==1: note(row[0]+"   •   Hold W to take off     K  Pilot's seat")
+			elif types[ride]==1: note(row[0]+"   •   Hold "+Keys.cap("plane","ahead")+" to take off")
 		2:
 			if ride>=0: travel(pos+forward()*2.8,yaw)
 			skateboard=false
 			equip(i)
-			note(row[0]+"    •    Left click fire    Right click aim")
+			note(row[0])
 		3:
 			selection=i
 			equip(-1)
-			note(row[0]+"    •    B  place     Z  undo")
+			note(row[0])
 		4:
 			if right: pin=i
 			else: trip(i)
-		5:
+		5: tool(i)
+	save_game()
+func tool(i):
 			match i:
 				0,1:
 					if ride>=0: travel(pos+forward()*2.8,yaw)
@@ -1480,10 +1533,10 @@ func choose(row,right=false):
 				11:
 					muted=not muted
 					ping()
-					note("Sound off   •   U  Sound settings" if muted else "Sound on")
+					note("Sound off" if muted else "Sound on")
 				12: fullscreen()
 				13: note("Saved locally")
-				14: menu("help")
+				14: show_page("help")
 				15: finish()
 				16: ping(true)
 				17: cycle_sound()
@@ -1509,10 +1562,7 @@ func choose(row,right=false):
 				18,19:
 					db=clampf(db+(-3 if i==18 else 3),-30,6)
 					ping(true)
-	save_game()
-func open_sound():
-	edit.visible=false
-	menu("sound")
+func open_sound(): show_page("sound")
 func fullscreen():
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 func undo():
@@ -1547,60 +1597,41 @@ func travel(p,a=0.0):
 	third=false
 	pitch=0
 func _input(e):
-	var key=e is InputEventKey and e.pressed and not e.echo
-	var click=e is InputEventMouseButton and e.pressed
-	if key and e.keycode==KEY_F11: fullscreen()
-	if page=="sound":
-		mixer.input(e)
-		get_viewport().set_input_as_handled()
-		return
+	var code=Keys.of(e)
+	var shift=e is InputEventWithModifiers and e.shift_pressed
+	if Keys.hit(code,["menu"])=="screen": fullscreen()
 	if page!="":
-		if key and e.keycode in [KEY_ESCAPE,KEY_TAB]:
-			close()
+		if menus.input(e) or edit.has_focus() and e is InputEventKey: 
+			if not edit.has_focus() or not e is InputEventKey or code==KEY_ESCAPE: get_viewport().set_input_as_handled()
+			return
+		if page=="sound":
+			mixer.input(e)
 			get_viewport().set_input_as_handled()
 			return
-		if page=="map" and key and e.keycode==KEY_C:
-			menu("credits")
-			return
-		if page!="grid":
-			if key and e.keycode==KEY_T: open_grid(4)
-			elif click or key: close()
-			return
-		if edit.has_focus() and key: return
+		if page!="grid": return
+		# Lists: weapons, places, the inventory and the character.
 		if tab==3 and e is InputEventMouseButton and (dragging>=0 or e.position.y>=174):
 			pack_click(e)
 			return
-		if key and e.keycode==KEY_RIGHT: flip(1)
-		if key and e.keycode==KEY_LEFT: flip(-1)
-		if click:
+		var what=Keys.hit(code,["page"])
+		if what=="flip_on": flip(1)
+		elif what=="flip_back": flip(-1)
+		elif what in ["tap","tap2"]:
 			var p=e.position
-			if e.button_index==4: flip(-1)
-			elif e.button_index==5: flip(1)
-			elif update_box.has_point(p): updater.press()
-			elif p.y<75:
-				if p.x<540: close()
-			elif p.y<125:
-				var j=int((p.x-42)/150)
-				if p.x>=42 and j<8: open_grid(tab_order[j])
-			elif tab==6: vic_click(p)
-			elif tab==7: avatar.click(p)
+			if p.y<120: return
+			if tab==7: avatar.click(p)
 			elif p.y<174:
-				var j=int((p.x-42)/108)
-				if j>=0 and j<filters[tab].size():
-					category=j
-					refresh(edit.text)
-			elif p.y>=610:
+				var x=42.
+				for j in filters[tab].size():
+					var w=menus.wide(filters[tab][j],15)+24.
+					if p.x>=x and p.x<x+w:
+						category=j
+						refresh(edit.text)
+					x+=w+5.
+			elif p.y>=618:
 				if p.x>1110: flip(1)
 				elif p.x>985: flip(-1)
-				else: close()
-			elif cell(p)>=0: choose(filtered[cell(p)],e.button_index==2)
-		return
-	if click and ride>=0 and types[ride]==2 and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-		rotor_lift=1.0 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1.0
-		return
-	if click and ride>=0 and types[ride]==1 and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-		set_wheel_pitch(1.0 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1.0)
-		get_viewport().set_input_as_handled()
+			elif cell(p)>=0: choose(filtered[cell(p)],what=="tap2")
 		return
 	if e is InputEventMouseMotion and play.drone:
 		play.drone_look.x-=e.relative.x*.0025
@@ -1610,135 +1641,87 @@ func _input(e):
 		if ride>=0: look-=e.relative.x*.0025
 		else: yaw-=e.relative.x*.0025
 		pitch=clampf(pitch-e.relative.y*.0025,-1.32,1.32)
-	if click and ride<0 and gun<0 and not skateboard and not play.drone and play.chute==0 and aboard==null:
-		match e.button_index:
-			1: edit_block(1)
-			2: edit_block(2)
-			3: edit_block(3)
-			4,5: pack_select(posmod(active_slot+(-1 if e.button_index==4 else 1),9))
-	if not key: return
-	if play.drone and e.keycode not in [KEY_F3,KEY_F2,KEY_F1,KEY_O,KEY_N,KEY_ESCAPE]: return
-	if play.chute>0 and e.keycode in [KEY_F,KEY_V,KEY_B,KEY_P,KEY_J,KEY_T,KEY_G,KEY_TAB,KEY_I]: return
-	if e.keycode>=KEY_1 and e.keycode<=KEY_9 and ride<0:
-		pack_select(e.keycode-KEY_1)
-		return
-	match e.keycode:
-		KEY_U:
-			if e.shift_pressed: cycle_sound()
-			else: open_sound()
-		KEY_BACKSPACE: recover()
-		KEY_P: runway_reset()
-		KEY_L:
+	if code==0: return
+	var groups=[mode_now(),"any","menu"]
+	if ride<0: groups=["fly","any","menu"] if flying.on else (["gun","foot","any","menu"] if gun>=0 else ["foot","gun","any","menu"])
+	var act=Keys.hit(code,groups,shift)
+	if play.drone and act not in ["drone","photo","hud","weather","radio","pause"]: return
+	if play.chute>0 and act in ["use","skate","place","runway","job","travel","vehicles","inventory","weapons"]: return
+	var free=ride<0 and gun<0 and not skateboard and play.chute==0 and aboard==null
+	if ride<0 and code==KEY_SPACE and aboard==null and play.chute==0 and not play.drone: flying.tap()
+	match act:
+		"craft": if free: mine.craft()
+		"place": if free: edit_block(2)
+		"remove": if free: edit_block(1)
+		"pick": if free: edit_block(3)
+		"slot": if ride<0: pack_select(code-KEY_1)
+		"slot_back","slot_next": if free: pack_select(posmod(active_slot+(-1 if act=="slot_back" else 1),9))
+		"up","down":
+			if code<0 and ride>=0 and types[ride]==2: rotor_lift=1.0 if act=="up" else -1.0
+		"climb","sink":
+			set_wheel_pitch(1.0 if act=="climb" else -1.0)
+			get_viewport().set_input_as_handled()
+		"speakers": cycle_sound()
+		"recover": recover()
+		"runway": runway_reset()
+		"lights":
 			var v=vic_car()
-			if my_vic()!=null or (ride<0 and v!=null and v.position.distance_to(pos)<9.): v.get_meta("vic").lights() if my_vic()==null else my_vic().lights()
-			if ride>=0 and types[ride]==1:
-				wheel_mode=false
-				wheel_angle=0
-				level=not level
-		KEY_TAB,KEY_G: open_grid(0)
-		KEY_I: open_grid(3)
-		KEY_T: open_grid(4)
-		KEY_J: open_grid(2)
-		KEY_ESCAPE: open_grid(5)
-		KEY_H: menu("help")
-		KEY_M: menu("map")
-		KEY_F: interact()
-		KEY_K:
+			if my_vic()!=null: my_vic().lights()
+			elif ride<0 and v!=null and v.position.distance_to(pos)<9.: v.get_meta("vic").lights()
+		"level":
+			wheel_mode=false
+			wheel_angle=0
+			level=not level
+		"siren": if my_vic()!=null: my_vic().wail()
+		"undo": undo()
+		"vehicles","inventory","travel","weapons","map","controls","audio","pause": menus.open(act,false)
+		"use": interact()
+		"camera":
 			third=not third
 			if ride<0: avatar.walk_third=third
-		KEY_Y: play.menu_job()
-		KEY_O: note("Weather   •   "+life.cycle())
-		KEY_N: play.tune(play.station+1)
-		KEY_Q:
-			if ride>=0 and types[ride]==0: play.honk()
-		KEY_F3: play.toggle_drone()
-		KEY_F1: hidden_ui=not hidden_ui
-		KEY_F2: snapshot()
-		KEY_X:
+		"job": play.menu_job()
+		"weather": note("Weather   •   "+life.cycle())
+		"radio": play.tune(play.station+1)
+		"horn": play.honk()
+		"beams":
+			beams_mode=(beams_mode+1)%3
+			note("Headlights   •   "+["Automatic","On","Off"][beams_mode])
+		"drone": play.toggle_drone()
+		"hud": hidden_ui=not hidden_ui
+		"photo": snapshot()
+		"holster":
 			equip(-1)
 			building=false
-		KEY_R:
+		"centre","reload":
 			look=0
 			pitch=0
-			if gun>=0: reload_time=1
-		KEY_V:
-			if ride<0:
-				skateboard=not skateboard
-				equip(-1)
-				speed=0
-		KEY_B:
-			if ride>=0 and types[ride]==1: flap=not flap
-			if ride<0: edit_block(2)
-		KEY_Z:
-			if my_vic()!=null: my_vic().wail()
-			if ride<0: undo()
+			if gun>=0 and ride<0: arms.reload()
+		"skate":
+			skateboard=not skateboard
+			equip(-1)
+			speed=0
+		"flap": flap=not flap
 func glyph(x,y,row):
-	var c=row[3]
-	var i=row[1]
-	var t=row[2]
-	match tab:
-		0:
-			if t=="Bikes":
-				ui.draw_line(Vector2(x-33,y+10),Vector2(x+19,y-9),Color(c),8)
-				ui.draw_line(Vector2(x+36,y+12),Vector2(x+15,y-18),Color(c),6)
-			else:
-				box(x-54,y-3,108,19,c,6)
-				box(x-28,y-19,58,21,c,5)
-				box(x-22,y-15,23,12,dark,2)
-				box(x+5,y-15,19,12,dark,2)
-				if t=="Trucks": box(x-64,y-28,60,40,c,2)
-				box(x+45,y,9,6,white,2)
-			for f in [-1,1]:
-				ui.draw_circle(Vector2(x+f*34,y+13),12,Color(dark))
-				ui.draw_circle(Vector2(x+f*34,y+13),6,Color("b7bfc2"))
-		1:
-			if mode(i)==2:
-				box(x-26,y-8,67,29,c,13)
-				box(x-56,y,43,6,c)
-				box(x-57,y-11,6,19,c)
-				box(x+14,y-5,19,13,dark)
-				box(x+2,y-19,5,13,white)
-				box(x-48,y-22,106,4,white)
-			else:
-				ui.draw_colored_polygon(PackedVector2Array([Vector2(x-66,y+12),Vector2(x-14,y-3),Vector2(x,y-29),Vector2(x+14,y-3),Vector2(x+66,y+12),Vector2(x+7,y+8),Vector2(x+15,y+23),Vector2(x-15,y+23),Vector2(x-7,y+8)]),Color(c))
-				box(x-4,y-16,8,15,dark)
-		2:
-			var l=30 if int(i/50) in [0,5,8] else 54
-			box(x-l,y-9,l*2,15,c,3)
-			box(x+l,y-7,18,7,white,2)
-			box(x-l+4,y,12,24,c,3)
-			if l>30: box(x-7,y,13,21,"89969a",2)
-			if int(i/50) in [4,6,9]: box(x-30,y-19,32,8,c,3)
-		3:
-			if t=="Blocks" or t=="Build":
-				box(x-21,y-21,42,42,c,4)
-				box(x-21,y-21,42,10,"ffffff55",3)
-				box(x+9,y-21,12,42,"00000045",3)
-			else:
-				ui.draw_circle(Vector2(x,y),24,Color(c))
-				label(x-11,y+7,row[0].left(2),17,dark,true)
-		4:
-			ui.draw_circle(Vector2(x,y-6),14,Color(lime))
-			ui.draw_circle(Vector2(x,y-6),6,Color(dark))
-			box(x-2,y+5,4,14,lime)
-		5: label(x-15,y+9,["↗","»","◔","☀","◕","☾","◉","⌖","×","+","↶","♫","□","↓","?","×","♫","⇆","−","+","↻","$","▣","⚑","☂","☁","♪","◎","×","★","♬","◐","●"][i],29,lime,true)
+	# A small pin for a place on the Travel page.
+	ui.draw_circle(Vector2(x,y-6),14,Color(lime))
+	ui.draw_circle(Vector2(x,y-6),6,Color(dark))
+	box(x-2,y+5,4,14,lime)
 func grid():
-	box(0,0,1280,720,"0d1218f7",0)
-	label(43,53,"EARTH",32,lime,true)
-	label(43,705,"Developed by Sam Segal   •   "+updater.VERSION,12,"7f8d94")
-	label(196,50,("%d   /   "%filtered.size() if tab<6 else "")+labels[tab].to_upper(),19,white)
-	var hot=updater.state=="ready"
-	var mouse1=ui.get_local_mouse_position()
-	box(update_box.position.x,update_box.position.y,update_box.size.x,update_box.size.y,lime if hot else ("47565b" if update_box.has_point(mouse1) else "283038"),8)
-	label(update_box.position.x+17,update_box.position.y+28,"↻    "+updater.status(),17,dark if hot else "f0f4f5",true)
-	for j in 8:
-		var on=tab_order[j]==tab
-		box(42+j*150,80,142,41,lime if on else "283038",5)
-		label(56+j*150,107,labels[tab_order[j]],18,dark if on else "eff1ef",true)
-	if tab==6: vic_page();return
-	if tab==7: avatar.draw();return
+	menus.veil(.86)
+	var said1={2:"Click one to carry it",3:"Click one to hold it, or drag it to a numbered quick slot",4:"Click a place to go there",7:""}.get(tab,"")
+	if tab==4 and map_notice!="": said1=map_notice
+	menus.head(labels[tab],said1)
+	if tab==7:
+		avatar.draw()
+		menus.foot([["Esc","Back"]])
+		return
+	var x0=42.
 	for j in filters[tab].size():
-		label(45+j*108,153,filters[tab][j],15,lime if category==j else "b5c0c3",category==j)
+		var w=menus.wide(filters[tab][j],15)+24.
+		var on=category==j
+		box(x0,130,w,30,lime if on else "20282ee0",4)
+		menus.text(x0+12,151,filters[tab][j],15,dark if on else "eef2f3",menus.heavy if on else null)
+		x0+=w+5.
 	if tab==3:
 		draw_pack()
 		return
@@ -1747,79 +1730,62 @@ func grid():
 		var row=filtered[offset+j]
 		var x=42+j%5*240
 		var y=174+int(j/5)*108
-		box(x,y,230,98,"47565b" if over==offset+j else "242d34",7)
-		if over==offset+j: box(x,y,4,98,lime,2)
-		if tab==2:
-			ui.draw_texture_rect_region(studio.get_texture(),Rect2(x+11,y+2,208,67),Rect2(j%5*216,int(j/5)*150,216,150))
-		elif tab==0 and row[1]==-7: ui.draw_texture_rect_region(vic_card,Rect2(x+4,y+2,222,68),Rect2(150,215,1220,374))
+		box(x,y,230,98,"3b474fee" if over==offset+j else "1b2228dd",6)
+		if over==offset+j: box(x,y+8,3,82,lime,1)
+		if tab==2: ui.draw_texture_rect_region(studio.get_texture(),Rect2(x+11,y+2,208,67),Rect2(j%5*216,int(j/5)*150,216,150))
 		else: glyph(x+115,y+35,row)
 		var txt=row[0]
-		if tab==5 and row[1]==11: txt="Sound off" if muted else "Sound on"
-		if tab==5 and row[1]==31: txt="Graphics  "+gfx.LEVELS[gfx.level]
-		if tab==5 and row[1]==32: txt="Blood  "+gore.level_name()
-		if tab==5 and row[1]==20: txt=updater.status()
-		if tab==5 and row[1]==25: txt="Live weather  on" if life.live else "Live weather  off"
 		if txt.length()>26: txt=txt.left(24)+"…"
-		label(x+12,y+85,txt,14 if txt.length()>20 else 16,"f0f4f5",true)
-	var hint=["Click to drive","Click to fly   /   Right click to put it on the street here","Click to equip   /   X to holster","Click to select   /   B to place   /   Z to undo","Enter an address or lat, lon above   •   Click to travel   •   Right click to pin","Click a setting"][tab]
-	if over>=0:
-		hint=filtered[over][0]+"    •    "+hint
-		if tab==2: hint+="    •    %d rounds    /    %d rpm"%[capacity(filtered[over][1]),60/rate(filtered[over][1])]
-	if tab==4 and map_notice!="": hint=map_notice
-	if tab==5: hint="Click a setting    •    U   Sound settings"
-	label(43,645,hint,17,white)
-	label(43,682,"TAB   Close      •      Wheel or arrows   Browse",16,"98a7af")
-	label(820,672,"Page %d / %d"%[int(offset/20)+1,maxi(1,ceili(filtered.size()/20.0))],17,white)
-	for j in 2:
-		box(990+122*j,629,113,53,lime,6)
-		label(1011+122*j,663,["‹   Prev","Next   ›"][j],19,dark,true)
+		menus.text(x+14,y+85,txt,15,"eef2f3")
+	if over>=0 and tab==2: menus.text(43,640,filtered[over][0]+"   •   %d rounds   •   %d a minute"%[capacity(filtered[over][1]),60/rate(filtered[over][1])],16)
+	if tab==4 and pin!="": menus.text(43,640,"Pinned: "+pin.left(60),16)
+	pager(20)
+	menus.foot([["Esc","Back"],["Left click","Go there"],["Right click","Pin it"]] if tab==4 else [["Esc","Back"],["Left click","Carry it"]])
+func pager(count):
+	if filtered.size()<=count: return
+	menus.text(960,652,"%d of %d"%[int(offset/count)+1,maxi(1,ceili(filtered.size()/float(count)))],15,menus.MUTED,null,true)
+	for j in 2: menus.button(Rect2(985+125*j,630,115,36),["Previous","Next"][j])
 func draw_ui():
 	play.mini.visible=page=="" and not hidden_ui and not play.drone and room==null
 	if play.mini.visible: play.mini.queue_redraw()
-	if page=="grid": grid();return
-	if page=="sound": mixer.draw();return
-	if page=="map": map_ui();return
-	if page=="credits": credits();return
-	if page=="help":
-		box(243,95,794,530,"13191df8",15)
-		label(285,161,"EARTH   /   CONTROLS",30,lime,true)
-		var lines=["Tab   All grids       I   Inventory       T   Travel       J   Guns       Esc   Settings","WASD   Move or steer     Ctrl   Run     Space   Jump or brake     V   Skate","F   Enter or leave     K   Camera     R   Center view or reload","P  Runway   Hold W to take off   Wheel down/up  Climb/descend   L  Level","Guns     Left click   Fire     Right click   Aim     X   Holster","1–9 / wheel   Build     Right   Place    Left   Remove    Middle   Pick    X   Done","M   Map    F1   HUD    F2   Photo    F11   Fullscreen    Shift   Unrestricted flight","Helicopter   W/S tilt   Z/C strafe   A/D yaw   E/Q lift   Space hover","U   Sound settings     Shift + U   Next speakers     Backspace   Recover     Esc   Settings","Y   Start or stop a job     Q   Horn     N   Radio     O   Weather     F3   Drone     Update   Esc, top of the menu","In the air   F   Skydive, then Space for the parachute     •     Trains   F   Board at a stop"]
-		for i in lines.size(): label(285,200+i*35,lines[i],17,white)
-		label(285,593,"M   Local map & data credits     T   Find a place on Earth     P   Northeast Philadelphia Airport",15,"bdc6c4")
-		label(285,612,"Developed by Sam Segal",13,"8b979c")
-		return
+	menus.mouse=ui.get_local_mouse_position()
+	if menus.draw(): return
+	match page:
+		"grid": grid()
+		"sound": mixer.draw()
+		"map": map_ui()
+		"credits": credits()
+	if page!="": return
 	if map_notice!="":
-		box(350,86,580,43,"10161ddf",7)
+		box(350,86,580,43,"0b1014d8",7)
 		label(370,114,map_notice,16,white)
+	if gfx.counter: menus.text(1258,704,"%d fps"%Engine.get_frames_per_second(),14,"eef2f3",null,true)
 	if hidden_ui: return
-	label(13,712,"OpenFreeMap   © OpenMapTiles   © OpenStreetMap contributors",11,"fffdf4")
+	label(13,712,"OpenFreeMap   © OpenMapTiles   © OpenStreetMap contributors",11,"fffdf4b0")
 	if play.drone: return
+	if hurt_flash>0.: ui.draw_rect(Rect2(-400,-400,2080,1520),Color(.55,.02,.01,hurt_flash*.38))
+	arms.draw(ui)
+	mine.draw(ui)
 	play.draw_hud()
-	var tip="WASD  Move     F  Interact     Y  Job     N  Radio     O  Weather     T  Travel     H  Help     Esc  Menu"
-	if ride<0 and gun<0 and not skateboard and play.chute==0 and aboard==null:
-		draw_bar()
-		var prompt=action()
-		if prompt!="":
-			var text1="F    "+prompt.capitalize()
-			var size1=ThemeDB.fallback_font.get_string_size(text1,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x
-			box(625-size1/2,532,size1+30,38,"0c171eea",9)
-			label(640-size1/2,557,text1,17,white,true)
+	var ask=hint_now()
+	if ride<0 and gun<0 and not skateboard and play.chute==0 and aboard==null: draw_bar()
+	if ask.size(): menus.prompt(ask[0],ask[1])
 	if ttl>0 and message!="" and message.length()<114:
 		var w1=ThemeDB.fallback_font.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
-		box(622-w1/2,29,w1+36,40,"12181ddd",8)
+		box(622-w1/2,29,w1+36,40,"0b1014d8",8)
 		label(640-w1/2,55,message,16,"f0f3f6")
-	if ride>=0:
-		tip=["W/S  Drive     A/D  Steer     Space  Brake     Q  Horn     N  Radio     Y  Job     F  Exit     K  View","W/S  Power     Wheel ↓/↑  Climb / descend     A/D  Roll     Z/C  Yaw     L  Level     K  View     P  Reset","W/S  Tilt     A/D  Turn     Z/C  Strafe     E/Q or wheel ↓/↑  Lift / lower     Space  Hover     K  View     F  Exit"][types[ride]]
-		if my_vic()!=null: tip="W/S  Drive     A/D  Steer     Space  Brake     L  Police lights     Z  Siren     Q  Air horn     K  View     F  Exit"
-	elif gun>=0: tip="Left click  Fire     Right click  Aim     R  Reload     X  Holster     J  Guns     I  Pack     H  Controls"
-	elif skateboard: tip="WASD  Skate     Space  Kickflip     V  Walk     Tab  Browse     H  Controls"
-	elif building: tip="1–9 / Wheel  Select     Right  Place     Left  Remove     Middle  Pick     Z  Undo     X  Done     F  Interact"
-	if play.chute>0: tip="WASD  Steer     Space  Open parachute" if play.chute==1 else "W  Faster     S  Slower     A/D  Drift     Mouse  Turn"
-	elif aboard!=null: tip="Mouse  Look around     K  Outside view     F  Get off at a stop     N  Radio"
-	var width=ThemeDB.fallback_font.get_string_size(tip,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
-	box(621-width/2,656,width+38,42,"10161bd5",8)
-	label(640-width/2,683,tip,16,"f3f6fa")
 	play.draw_intro()
+func hint_now():
+	# One short prompt, and only when there is something to do right here.
+	if play.chute==1: return [Keys.cap("foot","jump"),"Open parachute"]
+	if play.chute>1: return []
+	if aboard!=null: return [Keys.cap("foot","use"),"Get off"] if aboard.v<1. else []
+	if ride>=0:
+		if types[ride]==1 and on_ground and absf(speed)<1.: return [Keys.cap("plane","ahead"),"Hold to take off"]
+		return []
+	if gun>=0 or skateboard: return []
+	var what=action()
+	return [] if what=="" else [Keys.cap("foot","use"),what.capitalize()]
 var starter_plane=0
 var air_velocity=Vector3.ZERO
 var attitude=Basis.IDENTITY
@@ -1920,14 +1886,16 @@ func runway_reset():
 	cars[ride].rotation=Vector3(0,yaw,0)
 	cars[ride].position=pos
 	reset_flight()
-	note("Hold W to take off    •    Scroll down to climb    /    Scroll up to descend")
-func controls(positive,negative):
-	return float(Input.is_key_pressed(positive))-float(Input.is_key_pressed(negative))
+	note("Hold "+Keys.cap("plane","ahead")+" to take off")
+func mode_now():
+	# Which set of controls works right now.
+	if ride>=0: return ["car","plane","heli"][types[ride]]
+	return "fly" if flying.on else "foot"
 func fly(dt):
 	if flight_id!=ride: reset_flight()
-	var elevator=clampf(controls(KEY_E,KEY_Q)+controls(KEY_DOWN,KEY_UP),-1,1)
-	var bank=controls(KEY_A,KEY_D)
-	var rudder=clampf(controls(KEY_Z,KEY_C)+controls(KEY_LEFT,KEY_RIGHT),-1,1)
+	var elevator=clampf(Keys.axis("plane","up","down"),-1,1)
+	var bank=Keys.axis("plane","left","right")
+	var rudder=clampf(Keys.axis("plane","yaw_left","yaw_right"),-1,1)
 	if elevator or bank or rudder: level=false
 	if elevator!=0:
 		wheel_mode=false
@@ -1935,7 +1903,7 @@ func fly(dt):
 		auto_launch=elevator>0
 	var count=maxi(1,ceili(dt*120))
 	for j in count:
-		air_step(dt/count,elevator,bank,rudder,controls(KEY_W,KEY_S),Input.is_key_pressed(KEY_SPACE))
+		air_step(dt/count,elevator,bank,rudder,Keys.axis("plane","ahead","back"),Keys.held("plane","jump"))
 		if crash_wait>0:
 			runway_reset()
 			note("Back at the airstrip   /   "+("Hard landing" if crash_wait==1 else "Obstacle or map edge"))
@@ -1957,8 +1925,8 @@ func pilot_view():
 		if types[i]!=1 or not cars[i].has_meta("plane"): continue
 		var parts1=cars[i].get_meta("plane")
 		var inside1=i==ride and not third and not play.drone and page!="photo"
-		parts1.skin.visible=not inside1
-		parts1.dash.visible=inside1
+		parts1.skin.visible=not inside1 or cars[i].get_meta("cabin",false)
+		parts1.dash.visible=inside1 and not cars[i].get_meta("cabin",false)
 func air_start():
 	# Anywhere else on Earth there may be no runway near: begin in the air, level and trimmed.
 	pos.y=land_y(pos)+420.
@@ -1970,7 +1938,7 @@ func air_start():
 	air_velocity=forward()*maxf(trim_speed*1.9,cars[ride].get_meta("top",82)*.72)
 	speed=air_velocity.length()
 	cars[ride].position=pos
-	note("You are flying   •   W/S  Power     A/D  Turn     Wheel  Climb or descend     P  Runway")
+	note("You are flying")
 func air_step(h,elevator,bank,rudder,power,brakes):
 	var top=float(cars[ride].get_meta("top",82))*1.43
 	var heavy=trim_speed>30
@@ -2012,7 +1980,7 @@ func air_step(h,elevator,bank,rudder,power,brakes):
 	var yaw_rate=rudder*.55*authority-slip*1.7
 	if absf(bank)<.01 and absf(roll)<1.45: roll_rate-=roll*.58
 	if not on_ground:
-		if not Input.is_key_pressed(KEY_SHIFT):
+		if not Keys.held("plane","free"):
 			pitch_rate=clampf(pitch_rate,(-.55-angle)*1.7,(.53-angle)*1.7)
 			roll_rate=clampf(roll_rate,(-1.14-roll)*2.5,(1.14-roll)*2.5)
 		yaw_rate+=sin(roll)*9.81/maxf(12,v)
@@ -2102,15 +2070,16 @@ var bank_angle=0.0
 var spin=0.0
 func support(p):
 	var base=ground(p)
+	if mine!=null and room==null: base=mine.base(p,base)
 	for b in builds:
 		var d=p-b[0].position
 		if d.y>=.98 and absf(d.x)<.76 and absf(d.z)<.76: base=maxf(base,b[0].position.y+1)
 	if absf(p.x-york.x)<410 and absf(p.z-york.z)<410:
 		for w in york_lots:
-			if w[2]>base and w[2]<=p.y+.21 and w[0].has_point(Vector2(p.x,p.z)) and Geometry2D.is_point_in_polygon(Vector2(p.x,p.z),w[3]): base=w[2]
+			if w[2]>base and w[2]<=p.y+.21 and w[0].has_point(Vector2(p.x,p.z)) and Geometry2D.is_point_in_polygon(Vector2(p.x,p.z),w[3]) and not (mine!=null and mine.gone(p,w[2])): base=w[2]
 	if room==null:
 		for w in nearby_shapes(p):
-			if w[2]<=p.y+.18 and w[2]>base and w[0].grow(.28).has_point(Vector2(p.x,p.z)) and york_distance(Vector2(p.x,p.z),w)<.28: base=w[2]
+			if w[2]<=p.y+.18 and w[2]>base and w[0].grow(.28).has_point(Vector2(p.x,p.z)) and york_distance(Vector2(p.x,p.z),w)<.28 and not (mine!=null and mine.gone(p,w[2])): base=w[2]
 	return base
 func body_hits(p):
 	if blocked(p) or life.hits_train(p+Vector3.UP): return true
@@ -2140,13 +2109,13 @@ func helicopter(dt):
 		bank_angle=0
 		spin=0
 	var n=cars[ride]
-	var ahead=controls(KEY_W,KEY_S)
-	var steer=controls(KEY_A,KEY_D)
-	var side=controls(KEY_C,KEY_Z)
-	var lift=controls(KEY_E,KEY_Q)
+	var ahead=Keys.axis("heli","ahead","back")
+	var steer=Keys.axis("heli","left","right")
+	var side=Keys.axis("heli","yaw_right","yaw_left")
+	var lift=Keys.axis("heli","up","down")
 	if abs(rotor_lift)>.001: lift=clampf(lift+rotor_lift*2,-1,1)
 	rotor_lift=move_toward(rotor_lift,0,dt*1.15)
-	var hover=Input.is_key_pressed(KEY_SPACE)
+	var hover=Keys.held("heli","jump")
 	if hover:
 		ahead=0
 		steer=0
@@ -2192,6 +2161,8 @@ func helicopter(dt):
 	n.position=pos
 	rotors[ride].rotation.y+=dt*(29+speed*.05)
 	if n.has_meta("rotor2"): n.get_meta("rotor2").rotation.y-=dt*31
+	if n.has_meta("tail_rotor"): n.get_meta("tail_rotor").rotation.x+=dt*43
+	for p in n.get_meta("discs",[]): p.visible=true
 
 var texmats={}
 func wrap_texture(n,id):
@@ -2386,14 +2357,12 @@ func draw_pack():
 		ui.draw_texture_rect_region(studio.get_texture(),Rect2(935,211,224,224),Rect2(j%9*120,int(j/9)*120,120,120))
 		label(899,455,row[0].left(28),18,white,true)
 		if row[0].length()>28: label(899,477,row[0].substr(28,29),16,white)
-		label(899,515,"Click to equip    •    B to place",16)
-		label(899,546,"Drag to a numbered quick slot",16)
-		label(899,577,"Right click to fill the next slot",16)
-	label(43,665,"1–9   Quick slots      •      Wheel   Browse      •      Tab   Close",17,white)
-	label(749,666,"Page %d / %d"%[int(offset/36)+1,maxi(1,ceili(filtered.size()/36.0))],17,lime)
-	for k in 2:
-		box(953+k*143,638,134,48,lime,6)
-		label(978+k*143,669,["‹   Back","Next   ›"][k],18,dark,true)
+		menus.text(899,515,"Click to hold it",15,"c3ccd0")
+		menus.text(899,543,"Drag it to a numbered quick slot",15,"c3ccd0")
+		menus.text(899,571,"Right click fills the next slot",15,"c3ccd0")
+	menus.text(850,652,"Page %d of %d"%[int(offset/36)+1,maxi(1,ceili(filtered.size()/36.0))],15,menus.MUTED,null,true)
+	for k in 2: menus.button(Rect2(953+k*143,632,134,38),["Previous","Next"][k])
+	menus.foot([["Esc","Close"],["I","Close"],["1 – 9","Quick slots"],["Wheel","More items"]])
 
 func gun_previews():
 	for n in display_models.get_children(): n.free()
@@ -2437,6 +2406,7 @@ func york_hit(p,radius):
 	for w in york_lots:
 		if p.y<w[2] and p.y+1.7>w[1] and w[0].grow(radius).has_point(q) and york_distance(q,w)<=radius: return true
 	return false
+const york_facing_guess=.915
 func york_town():
 	var walls_st=SurfaceTool.new()
 	walls_st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2498,9 +2468,53 @@ func york_town():
 					if home:
 						shape(v+out*.14+Vector3(0,.39,0),Vector3(1.74,.07,.055),white,null,0,rot)
 						shape(v+out*.11-Vector3(0,.86,0),Vector3(1.98,.105,.35),"b7b4ae",null,0,rot)
+						# Concrete lintel, and here and there somebody's air conditioner under the sill.
+						shape(v+out*.045+Vector3(0,.99,0),Vector3(2.16,.19,.12),"a9a39a",null,0,rot)
+						if (floor_id*5+k*11+j*3)%7<2:
+							shape(v+out*.17-Vector3(0,1.17,0),Vector3(.72,.44,.36),"c9c7bf",null,0,rot)
+							shape(v+out*.355-Vector3(0,1.17,0),Vector3(.60,.33,.02),"4a4d4f",null,0,rot)
+							for g in 4: shape(v+out*.368-Vector3(0,1.05+g*.08,0),Vector3(.60,.018,.02),"9b9d9b",null,0,rot)
+			if home and width>1.2:
+				var middle=(a+b)*.5
+				var run=Vector3(width+.16,0,0)
+				var at1=func(y): return Vector3(middle.x,y,middle.y)
+				# Stone base, a band above the ground floor, the roof edge with its coping, and downpipes.
+				shape(at1.call((high+.83+low)*.5)+out*.05,Vector3(width+.12,high+.83-low,.12),"8f8a82",null,0,rot)
+				shape(at1.call(high+.86)+out*.07,Vector3(width+.16,.07,.17),"b4afa6",null,0,rot)
+				shape(at1.call(roof-.42)+out*.05,Vector3(width+.12,.16,.12),"a9a39a",null,0,rot)
+				shape(at1.call(roof+.42),Vector3(width+.10,.92,.30),"8a4b3c",null,0,rot)
+				shape(at1.call(roof+.92),Vector3(width+.26,.12,.46),"bcb7ad",null,0,rot)
+				if width>9.:
+					for e in [.5/count,1.-.5/count] if count>2 else []:
+						var q=a.lerp(b,e+(1. if e<.5 else -1.)*.5/count)
+						shape(Vector3(q.x,(roof+high)*.5,q.y)+out*.12,Vector3(.11,roof-high,.11),"6f5148",null,2,rot)
+						for g in int(h/6.): shape(Vector3(q.x,high+3.+g*6.,q.y)+out*.09,Vector3(.19,.06,.17),"5e453d",null,0,rot)
+						shape(Vector3(q.x,roof-.62,q.y)+out*.16,Vector3(.32,.34,.26),"6f5148",null,0,rot)
 			if peak>0:
 				for point in [a,b,bounds.get_center()]:
 					top_st.add_vertex(Vector3(point.x,roof+(peak if point==bounds.get_center() else 0.),point.y))
+		if home:
+			# On the roof: lift house, tanks, vents and an aerial.
+			var spots=[]
+			for i in 60:
+				var q=bounds.position+Vector2(fmod(i*.618,1.),fmod(i*.755,1.))*bounds.size
+				if york_distance(q,[bounds,low,roof,poly])>0. or poly.size()<3: continue
+				var clear=true
+				for k in poly.size(): clear=clear and q.distance_to(Geometry2D.get_closest_point_to_segment(q,poly[k-1],poly[k]))>4.2
+				if clear and spots.all(func(s): return s.distance_to(q)>7.): spots.append(q)
+			for i in mini(9,spots.size()):
+				var q=Vector3(spots[i].x,roof,spots[i].y)
+				var r1=Vector3(0,york_facing_guess,0)
+				if i%3==0:
+					shape(q+Vector3.UP*1.6,Vector3(4.6,3.2,3.6),"8a4b3c",null,0,r1)
+					shape(q+Vector3.UP*3.27,Vector3(4.9,.16,3.9),"bcb7ad",null,0,r1)
+				elif i%3==1:
+					shape(q+Vector3.UP*.75,Vector3(2.4,1.3,1.5),"aeb1b0",null,0,r1)
+					for g in 5: shape(q+Vector3(0,.38+g*.18,0),Vector3(2.46,.03,1.56),"6d7173",null,0,r1)
+				else:
+					shape(q+Vector3.UP*.5,Vector3(.5,1.,.5),"999c9a",null,2)
+					shape(q+Vector3.UP*1.06,Vector3(.8,.14,.8),"7d8180",null,2)
+					shape(q+Vector3(1.4,2.2,0),Vector3(.05,4.4,.05),"8d9091",null,2)
 		for index in Geometry2D.triangulate_polygon(poly):
 			top_st.set_normal(Vector3.UP)
 			top_st.add_vertex(Vector3(poly[index].x,roof,poly[index].y))
@@ -2529,7 +2543,24 @@ func york_town():
 	var rot=Vector3(0,a,0)
 	var b=Basis(Vector3.UP,a)
 	var door=york_ground(8.34,4.55)
-	shape(door+b*Vector3(0,1.64,.22),Vector3(6.4,3.36,.44),"173643",null,0,rot)
+	shape(door+b*Vector3(0,1.64,.20),Vector3(6.4,3.36,.40),"293e4c",null,0,rot)
+	# Frame, transom, kick plates and push bars of the glass doors, a mat, an intercom.
+	for y in [.05,2.46,3.22]: shape(door+b*Vector3(0,y,.47),Vector3(6.4,.10,.13),"a9acab",null,0,rot)
+	for f in [-1,1]:
+		shape(door+b*Vector3(f*.82,.24,.46),Vector3(1.42,.28,.05),"8d9091",null,0,rot)
+		shape(door+b*Vector3(f*.82,1.05,.56),Vector3(1.20,.05,.05),"999c9a",null,0,rot)
+		shape(door+b*Vector3(f*2.63,.09,3.62),Vector3(.44,.20,.44),"7d8180",null,2)
+		shape(door+b*Vector3(f*2.63,3.02,3.62),Vector3(.34,.14,.34),"7d8180",null,2)
+		# Stone planters either side of the path
+		var tub=door+b*Vector3(f*3.75,.0,4.6)
+		shape(tub+Vector3.UP*.33,Vector3(1.05,.74,1.05),"a9a39a",null,0,rot)
+		shape(tub+Vector3.UP*.72,Vector3(1.17,.09,1.17),"bcb7ad",null,0,rot)
+		shape(tub+Vector3.UP*.74,Vector3(.95,.08,.95),"3a2c20",null,0,rot)
+		mount(node(tub+Vector3.UP*.70),props.meshes["flowers"]).scale=Vector3(.85,.9,.85)
+	shape(door+b*Vector3(0,.015,1.55),Vector3(3.0,.03,1.7),"26282a",null,0,rot)
+	shape(door+b*Vector3(3.36,1.42,.50),Vector3(.24,.42,.06),"5b6062",null,0,rot)
+	shape(door+b*Vector3(0,3.06,2.5),Vector3(7.64,.07,7.03),"8d9091",null,2,rot)
+	shape(door+b*Vector3(0,3.48,2.5),Vector3(7.70,.07,7.09),"8d9091",null,2,rot)
 	for f in [-1,1]:
 		for i in [0,1,2]:
 			shape(door+b*Vector3(f*(.065+i*1.54),1.52,.51),Vector3(.095,3.18,.13),"ccbfb1",null,0,rot)
@@ -2642,6 +2673,9 @@ func mount(n,m):
 	part.mesh=m
 	return part
 const Autos=preload("res://autos.gd")
+const Rigs=preload("res://rigs.gd")
+const Copters=preload("res://copters.gd")
+const Keys=preload("res://keys.gd")
 const Planes=preload("res://planes.gd")
 const Country=preload("res://country.gd")
 var land=["us",false]
@@ -2654,11 +2688,15 @@ func know_land(dt):
 	var g=coordinates(outside_pos if room!=null else pos)
 	land=Country.find(g[0],g[1])
 const street_paints=["e6e8ea","16181c","8b9097","3a3f46","74171f","1f3b57","b7bdc2","43523f","93adba","b9a98a","c9ccd0","25282d"]
-const street_types=["family","suv","hybrid","electric","suv","pickup","family","van","electric","hybrid","family","sport","suv","pickup"]
+const street_types=["family","suv","supermini","electric","suv","pickup","family","van","electric","hybrid","family","sport","suv","pickup"]
 var car_models={}
 var coats={}
 var car_glass
 var car_count=0
+# Which finished design a catalogue car, or a street car, uses.
+func car_base(kind):
+	var info=Autos.spec("family" if kind=="interceptor" else kind)
+	return info.d.base if info!=null else ""
 func car_model(kind,detail,wheels=true):
 	var key=kind+str(detail)+str(wheels)
 	if not car_models.has(key): car_models[key]=Autos.new().make(kind,detail,wheels)
@@ -2668,28 +2706,121 @@ func coat(c):
 		var m=ShaderMaterial.new()
 		m.shader=preload("res://auto.gdshader")
 		m.set_shader_parameter("paint",Color(c))
+		m.set_shader_parameter("glyphs",preload("res://glyphs.png"))
 		coats[c]=m
 	return coats[c]
+func cut_coat(c,mesh):
+	# Paint for one particular body: it knows where the lamps and grille are let in.
+	var key=str(c)+str(mesh.get_instance_id())
+	if not coats.has(key):
+		var m=coat(c).duplicate()
+		var a=PackedVector4Array()
+		var b=PackedVector4Array()
+		var z=PackedVector2Array()
+		var list=mesh.get_meta("cuts")
+		for i in 8:
+			var q=list[mini(i,list.size()-1)]
+			a.append(q[0])
+			b.append(q[1])
+			z.append(q[2])
+		m.set_shader_parameter("cut_count",mini(8,list.size()))
+		m.set_shader_parameter("cut_a",a)
+		m.set_shader_parameter("cut_b",b)
+		m.set_shader_parameter("cut_z",z)
+		coats[key]=m
+	return coats[key]
 func dress(part,c):
-	part.set_surface_override_material(0,coat(c))
+	if part.mesh.has_meta("cuts"): part.set_surface_override_material(0,cut_coat(c,part.mesh))
+	else: part.set_surface_override_material(0,coat(c))
 	if part.mesh.get_surface_count()>1:
-		if car_glass==null:
-			car_glass=StandardMaterial3D.new()
-			car_glass.vertex_color_use_as_albedo=true
-			car_glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-			car_glass.metallic=0.
-			car_glass.metallic_specular=.9
-			car_glass.roughness=.05
-		part.set_surface_override_material(1,car_glass)
-		part.set_surface_override_material(0,coat(c))
+		part.set_surface_override_material(1,pane())
 	return part
+func pane():
+	if car_glass==null:
+		car_glass=ShaderMaterial.new()
+		car_glass.shader=preload("res://pane.gdshader")
+	return car_glass
+const Real=preload("res://real.gd")
+var letter_mat=StandardMaterial3D.new()
+var sides={}
+func side_letters(n,name1,mesh):
+	# Maker's name on the tank or shrouds of a motorcycle, laid on whatever surface is there.
+	if not Rigs.MOTO.has(name1): return
+	if not sides.has(name1):
+		var spots=[]
+		var q=Real.SIDE[Rigs.MOTO[name1].style]
+		var y=q[0]-(.12 if name1=="Pit bike" else 0.)
+		var tri=mesh.generate_triangle_mesh()
+		for f in [-1.,1.]:
+			var hit=tri.intersect_ray(Vector3(f*2.,y,q[1]),Vector3(-f,0,0)) if tri else {}
+			if hit.is_empty(): continue
+			var a=tri.intersect_ray(Vector3(f*2.,y,q[1]-.05),Vector3(-f,0,0))
+			var b=tri.intersect_ray(Vector3(f*2.,y+.03,q[1]),Vector3(-f,0,0))
+			var X=((a.position-hit.position) if not a.is_empty() else Vector3(0,0,-1)).normalized()*f
+			var U=((b.position-hit.position) if not b.is_empty() else Vector3.UP).normalized()
+			var Z=X.cross(U).normalized()
+			spots.append(Transform3D(Basis(X,Z.cross(X),Z),hit.position+Z*.004))
+		sides[name1]=spots
+	var word=Real.row(name1)[0].to_upper()
+	for t in sides[name1]:
+		if not letter_meshes.has("side:"+word):
+			var m1=TextMesh.new()
+			m1.text=word
+			m1.font=ThemeDB.fallback_font
+			m1.font_size=32
+			m1.pixel_size=.0026
+			m1.depth=.003
+			m1.curve_step=3.
+			var ink1=StandardMaterial3D.new()
+			ink1.albedo_color=Color(.93,.93,.91) if word!="SUZUKI" else Color(.02,.03,.12)
+			ink1.roughness=.35
+			m1.material=ink1
+			letter_meshes["side:"+word]=m1
+		var m=MeshInstance3D.new()
+		m.mesh=letter_meshes["side:"+word]
+		n.add_child(m)
+		m.transform=t
+		var wide=m.mesh.get_aabb().size.x
+		m.scale=Vector3.ONE*minf(1.,Real.SIDE[Rigs.MOTO[name1].style][2]/wide)
+		m.visibility_range_end=30.
+		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+var letter_meshes={}
+func lettering(near):
+	# The maker's and model's names in chrome on the back.
+	if not near.mesh.has_meta("words"): return
+	letter_mat.albedo_color=Color(.72,.73,.75)
+	letter_mat.metallic=.9
+	letter_mat.roughness=.22
+	for w in near.mesh.get_meta("words"):
+		if not letter_meshes.has(w[0]):
+			var t=TextMesh.new()
+			t.text=w[0]
+			t.font=ThemeDB.fallback_font
+			t.font_size=32
+			t.pixel_size=.0017
+			t.depth=.005
+			t.curve_step=3.
+			t.material=letter_mat
+			letter_meshes[w[0]]=t
+		var m=MeshInstance3D.new()
+		m.mesh=letter_meshes[w[0]]
+		near.add_child(m)
+		m.transform=w[1]
+		var wide=m.mesh.get_aabb().size.x
+		if wide>w[2]: m.scale=Vector3.ONE*w[2]/wide
+		m.visibility_range_end=26.
+		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func sedan(n,c,npc,kind=""):
 	if kind=="":
 		kind=street_types[car_count%street_types.size()]
 		car_count+=1
 	n.set_meta("kind",kind)
-	gfx.ground(n)
+	if npc: kind=Real.street(kind,hash([n.get_instance_id(),c]))
+	n.set_meta("model",kind)
+	var plan=Autos.spec(kind).d
+	gfx.ground(n,plan.W*1.16,plan.L*1.06)
 	var near=dress(mount(n,car_model(kind,true,npc)),c)
+	lettering(near)
 	near.visibility_range_end=42 if npc else 80
 	near.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var far=dress(mount(n,car_model(kind,false)),c)
@@ -2700,7 +2831,8 @@ func sedan(n,c,npc,kind=""):
 	shade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	shade.visibility_range_end=42 if npc else 80
 	if npc: return
-	var info=Autos.specs[kind]
+	var info=Autos.spec(kind)
+	n.set_meta("base",info.d.base)
 	n.set_meta("eye",Vector3(info.eye[0],info.eye[1],info.eye[2]))
 	n.set_meta("top",info.top_speed)
 	var maker=Autos.new()
@@ -2718,11 +2850,11 @@ func sedan(n,c,npc,kind=""):
 var lamp_time=0
 func light_lamps(dusk):
 	# Real light from the street lamps nearest the player, plus the headlights.
-	beam.visible=dusk>.05 and ride>=0 and types[ride]==0 and room==null
+	beam.visible=beams_now()>.05 and ride>=0 and types[ride]==0 and room==null
 	if beam.visible:
 		var b=cars[ride].basis.orthonormalized()
 		beam.transform=Transform3D(b*Basis(Vector3.RIGHT,-.07),pos+b.y*.75-b.z*2.3)
-		beam.light_energy=dusk*22.
+		beam.light_energy=beams_now()*lerpf(5.,22.,dusk)
 	for l in lamps: l.visible=l.visible and dusk>.05 and room==null
 	if dusk<=.05 or room!=null or Time.get_ticks_msec()<lamp_time: return
 	lamp_time=Time.get_ticks_msec()+400
@@ -2737,13 +2869,95 @@ func light_lamps(dusk):
 		if j<spots.size(): lamps[j].position=spots[j][1]
 		lamps[j].light_energy=dusk*30.
 var beam=SpotLight3D.new()
+# 0 automatic after dark or in rain, 1 on, 2 off
+var beams_mode=0
+func lamp_set(n,shine,brake1,back1):
+	# The lamps on one vehicle: headlights, brake lights and reversing lights.
+	if not n.has_meta("lit"):
+		var list=[]
+		for m in n.find_children("*","MeshInstance3D",true,false): list.append(m)
+		n.set_meta("lit",list)
+		n.set_meta("lit_now",Vector3(-9,0,0))
+	var want=Vector3(shine,brake1,back1)
+	if n.get_meta("lit_now").is_equal_approx(want): return
+	n.set_meta("lit_now",want)
+	for m in n.get_meta("lit"):
+		if not is_instance_valid(m): continue
+		m.set_instance_shader_parameter("beams",shine)
+		m.set_instance_shader_parameter("brake",brake1)
+		m.set_instance_shader_parameter("reverse",back1)
+var lamp_speed=0.
+var lamp_last=-1
+var lamp_brake=0.
+func drive_lamps(dt):
+	if lamp_last>=0 and lamp_last!=ride and lamp_last<cars.size() and types[lamp_last]==0: lamp_set(cars[lamp_last],0.,0.,0.)
+	lamp_last=ride
+	if ride<0 or types[ride]!=0 or cars[ride].has_meta("vic"): return
+	var slow=absf(speed)<absf(lamp_speed)-dt*4. or Keys.held("car","jump") or (speed>.5 and Keys.held("car","back"))
+	lamp_speed=speed
+	lamp_brake=move_toward(lamp_brake,1. if slow and page=="" else 0.,dt*9.)
+	lamp_set(cars[ride],beams_now(),snappedf(lamp_brake,.1),1. if speed<-.2 else 0.)
+func beams_now():
+	if beams_mode==1: return 1.
+	return 0. if beams_mode==2 else maxf(.8 if life.rain_now>.3 else 0.,clampf(dusk_now*1.4,0.,1.))
 var lean=Vector2.ZERO
 func roll_wheels(n,dt,turn):
 	if not n.has_meta("wheels"): return
 	for w in n.get_meta("wheels"):
 		w[1].rotation.x=fposmod(w[1].rotation.x-speed*dt/w[2],TAU)
 		if w[3]==0: w[0].rotation.y=lerp_angle(w[0].rotation.y,turn*.46/(1.+absf(speed)*.03),1.-exp(-dt*9.))
+func rig(n,name1,c):
+	# Motorcycles, quads, buggies, lorries and the tank.
+	var key="rig:"+name1
+	if not car_models.has(key):
+		car_models[key]=Rigs.new().build(name1)
+		car_models[key+":far"]=Rigs.new().build(name1,false)
+	var o=car_models[key]
+	var o2=car_models[key+":far"]
+	n.set_meta("kind",name1)
+	n.set_meta("base","rig")
+	n.set_meta("rig",o)
+	var foot=o.body.get_aabb()
+	if o.has("load"): foot=foot.merge(o.load.get_aabb())
+	var under=gfx.ground(n,maxf(.8,foot.size.x*1.12),foot.size.z*1.05+.2)
+	under.position.z=foot.get_center().z
+	for part in ["body","load","turret","barrel"]:
+		if not o.has(part): continue
+		var on=n
+		if part=="turret":
+			on=node(Vector3.ZERO,n)
+			n.set_meta("turret",on)
+		elif part=="barrel":
+			var pivot=node(Vector3(0,1.78,-1.5),n.get_meta("turret"))
+			pivot.set_meta("z",-1.5)
+			n.set_meta("barrel",pivot)
+			on=node(Vector3(0,-1.78,1.5),pivot)
+		var near=dress(mount(on,o[part]),c)
+		near.visibility_range_end=80
+		near.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var far=dress(mount(on,o2[part]),c)
+		far.visibility_range_begin=80
+		far.visibility_range_end=600
+		var shade=dress(mount(on,o2[part]),c)
+		shade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		shade.visibility_range_end=80
+	var wheels=[]
+	for w in o.wheels:
+		var hub=node(Vector3(w[1],w[2],w[0]),n)
+		if w[4] and o.has("front") and not hub.get_parent().has_meta("steer"):
+			n.set_meta("steer",hub)
+			dress(mount(hub,o.front),c).visibility_range_end=300
+		var m=dress(mount(hub,w[3]),c)
+		m.visibility_range_end=300
+		wheels.append([hub,m,w[2],0 if w[4] else 1])
+	n.set_meta("wheels",wheels)
+	if o.has("eye"): n.set_meta("eye",o.eye)
+	side_letters(n,name1,o.body)
+	if o.has("hip"): n.set_meta("hip",o.hip)
+	if o.has("top"): n.set_meta("top",o.top)
 func car_kind(f,i):
+	# Every named car has a body of its own.
+	if Rigs.has(fleet[i][0]) or Autos.spec(fleet[i][0])!=null: return fleet[i][0]
 	match f:
 		"sport","open": return "sport"
 		"sedan": return ["family","electric"][i%2]
@@ -2874,10 +3088,25 @@ func aim_build():
 	if not ghost:
 		ghost=MeshInstance3D.new()
 		add_child(ghost)
-		ghost.mesh=BoxMesh.new()
+		# A thin outline where the next block will go.
+		ghost.mesh=ImmediateMesh.new()
+		ghost.mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+		for axis in 3:
+			for a in [-.5,.5]:
+				for b in [-.5,.5]:
+					var p0=Vector3.ZERO
+					p0[(axis+1)%3]=a
+					p0[(axis+2)%3]=b
+					var p1=p0
+					p0[axis]=-.5
+					p1[axis]=.5
+					ghost.mesh.surface_add_vertex(p0)
+					ghost.mesh.surface_add_vertex(p1)
+		ghost.mesh.surface_end()
 		var mat=StandardMaterial3D.new()
+		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color=Color(.66,.95,.55,.31)
+		mat.albedo_color=Color(.03,.04,.05,.55)
 		ghost.material_override=mat
 		ghost.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ghost.visible=false
@@ -2901,6 +3130,7 @@ func aim_build():
 		var q=origin+ray*clampf(-1.56/minf(-.01,ray.y),.4,4.6)
 		cursor=Vector3(round(q.x),0,round(q.z))
 		cursor.y=ground(cursor)
+		if room==null: cursor.y=mine.base(Vector3(cursor.x,pos.y,cursor.z),cursor.y)
 		for j in 64:
 			var above=false
 			for b in builds:
@@ -2909,10 +3139,14 @@ func aim_build():
 					cursor.y+=1.
 					break
 			if not above: break
+		if room==null:
+			# Against a wall, a cliff or the side of a hole.
+			var face1=mine.find(origin,ray,4.8,.09)
+			if face1!=null and face1.normal.y<.5 and face1.kind!=20: cursor=mine.middle(face1.c)+face1.normal-Vector3(0,.5,0)
 	if not building: return
 	var d=pos-cursor
-	can_add=not blocked(cursor+Vector3.UP*.04) and cursor.y>=ground(cursor)-.22 and not (absf(d.x)<.81 and absf(d.z)<.81 and d.y<1 and d.y> -1.8)
-	ghost.visible=can_add and not hidden_ui
+	can_add=not blocked(cursor+Vector3.UP*.04) and cursor.y>=(mine.base(cursor,ground(cursor)) if room==null else ground(cursor))-.22 and not (absf(d.x)<.81 and absf(d.z)<.81 and d.y<1 and d.y> -1.8)
+	ghost.visible=can_add and not hidden_ui and mine.aim==null
 	ghost.position=cursor+Vector3.UP*.5
 func edit_block(button):
 	if button==2 and not building and action()!="":
@@ -2922,8 +3156,12 @@ func edit_block(button):
 	aim_build()
 	if button==2 and can_add:
 		build(cursor,selection)
+		action1.play("place")
+		mine.placed(builds.back())
 	elif button==1 and target>=0:
 		builds.pop_at(target)[0].queue_free()
+		action1.play("break",null,-4.)
+		input_delay=.25
 	elif button==3 and target>=0:
 		recent(builds[target][1])
 		bar_icons()
@@ -3180,6 +3418,7 @@ func drop_step():
 			else: zones[cell]=group
 		chunks[id][1].queue_free()
 		chunks.erase(id)
+		mine.forget_tile(id)
 		drop_time=Time.get_ticks_msec()+200
 		return
 func register(chunk):
@@ -3312,6 +3551,7 @@ func attach_part(chunk):
 	mat.set_shader_parameter("grass_relief",reliefs[3])
 	mat.set_shader_parameter("paving_relief",reliefs[1])
 	mat.set_shader_parameter("asphalt_relief",reliefs[0])
+	mat.set_shader_parameter("litter",preload("res://surf_litter.webp"))
 	mat.set_shader_parameter("streets",chunk.get_meta("streets"))
 	var terrain=mount(root,terrain_mesh(chunk))
 	terrain.material_override=mat
@@ -3414,6 +3654,7 @@ func rebase(id):
 	for c in cars: records.append([c,record_spot(c)])
 	for b in builds: records.append([b[0],record_spot(b[0])])
 	anchor=id
+	if mine!=null: mine.switch_region()
 	side=tile_size(id) if id!=origin_id else 1871.3152137
 	for obj in records:
 		var v=local_point(obj[1])
@@ -3426,6 +3667,7 @@ func rebase(id):
 	for entry in chunks.values(): entry[1].queue_free()
 	for key in details.keys(): drop_detail(key)
 	gore.reset()
+	action1.reset()
 	traffic1.reset()
 	if worlds_ready:
 		if aboard!=null:
@@ -3505,6 +3747,27 @@ func find_open(street=false):
 				pos=p
 				return
 	pos.y=support(pos+Vector3.UP*1500)
+func minable(n,made):
+	# Building parts with an ordinary surface get one that can be dug away.
+	for c in n.get_children(): minable(c,made)
+	if not (n is MeshInstance3D or n is MultiMeshInstance3D) or n in cars: return
+	var m=n.mesh if n is MeshInstance3D else (n.multimesh.mesh if n.multimesh else null)
+	if m==null or m.get_surface_count()!=1: return
+	var old=n.material_override if n.material_override else m.surface_get_material(0)
+	if not old is StandardMaterial3D or old.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED: return
+	if not made.has(old):
+		var s=ShaderMaterial.new()
+		s.shader=preload("res://solid.gdshader")
+		s.set_shader_parameter("tint",old.albedo_color)
+		s.set_shader_parameter("gloss",old.roughness)
+		s.set_shader_parameter("metal",old.metallic)
+		if old.emission_enabled: s.set_shader_parameter("glow",Color(old.emission,old.emission_energy_multiplier))
+		if old.albedo_texture and old.uv1_triplanar:
+			s.set_shader_parameter("skin",old.albedo_texture)
+			s.set_shader_parameter("skinned",1.)
+			s.set_shader_parameter("grain",old.uv1_scale.x)
+		made[old]=s
+	n.material_override=made[old]
 func planet_start():
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://earth"))
 	world_mat.shader=preload("res://walls.gdshader")
@@ -3530,6 +3793,7 @@ func planet_start():
 	for j in range(get_child_count()-2,start-1,-1):
 		var child=get_child(j)
 		if child not in cars and child not in locals and child not in york_cars: child.reparent(york_block,false)
+	minable(york_block,{})
 	for i in 44: active_pop.append(person(Vector3.ZERO,i))
 	for i in 40: driving_pop.append(vehicle(Vector3.ZERO,0,"d9a514" if i in [3,17,29] else ("23627a" if i%13==5 else street_paints[i*5%12]),0,true,"bus" if i%13==5 else ""))
 	traffic1.setup(self,driving_pop,active_pop)
@@ -3624,10 +3888,22 @@ func detail_step():
 			detail_work=preload("res://detail.gd").new()
 			detail_worker.start(detail_work.make.bind(details[key][2],key[1]),Thread.PRIORITY_LOW)
 			return
+func redraw_trees(id,cell):
+	# One tree fewer: its patch is drawn again.
+	foliage_origin=Vector3.INF
+	var row=details.get([id,cell])
+	if row==null: return
+	for n in row[0].get_children():
+		if n.has_meta("trees"): n.queue_free()
+	fill_trees([id,cell],row[0])
 func near_trees(key):
 	var c=chunks[key[0]][0]
 	var root=Node3D.new()
 	chunks[key[0]][1].add_child(root)
+	fill_trees(key,root)
+	return root
+func fill_trees(key,root):
+	var c=chunks[key[0]][0]
 	var data={}
 	for i in c.tree_cells.get(key[1],[]):
 		var p=c.tree_p[i]
@@ -3636,8 +3912,7 @@ func near_trees(key):
 		var k=c.tree_k[i]
 		if not data.has(k): data[k]=PackedFloat32Array()
 		data[k].append_array(PackedFloat32Array([b.x.x,b.y.x,b.z.x,p.x,b.x.y,b.y.y,b.z.y,p.y,b.x.z,b.y.z,b.z.z,p.z]))
-	for k in data: many(root,meshes["tree"+str(k)],data[k],false)
-	return root
+	for k in data: many(root,meshes["tree"+str(k)],data[k],false).set_meta("trees",1)
 const reach={"mast":430,"arm":430,"head":430,"pole":400,"polelamp":330,"lamp":380,"wires":260,"transformer":260,"stop":260,"shelter":300,"panel":240,"picket":240,"iron":220,"hedge":240}
 func attach_detail(key,made):
 	var row=details[key]
@@ -3700,10 +3975,11 @@ func borrow(spot):
 	# Turns a parked car into one that can be driven.
 	var car=kerbside[spot]
 	kerbside.erase(spot)
+	var model=car[2].get_meta("model",car[3])
 	car[2].queue_free()
-	var n=vehicle(car[0],0,car[4],car[1],false,car[3])
+	var n=vehicle(car[0],0,car[4],car[1],false,model)
 	for i in fleet.size():
-		if mode(i)==0 and car_kind(fleet[i][1],i)==car[3] and fleet[i][1] not in ["bike","scooter","touring","quad","tank"]:
+		if mode(i)==0 and (fleet[i][0]==model or car_kind(fleet[i][1],i)==model) and fleet[i][1] not in ["bike","scooter","touring","quad","tank"]:
 			n.set_meta("catalog",i)
 			break
 	return cars.size()-1
@@ -3811,6 +4087,8 @@ func create_trees():
 	random.seed=900721
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://leaf.gdshader")
+	mat.set_shader_parameter("bark",preload("res://surf_bark.webp"))
+	mat.set_shader_parameter("bark_relief",preload("res://surf_bark_r.webp"))
 	mat.set_shader_parameter("leaves",preload("res://leaves.png"))
 	mat.set_shader_parameter("span",Vector2(0,115))
 	var far_mat=mat.duplicate()
@@ -3941,23 +4219,19 @@ func add_trip(query,lat,lon):
 func map_ui():
 	var point=pos if room==null else outside_pos
 	var loc=coordinates(point)
-	box(0,0,1280,720,"111b20f9",0)
-	label(37,62,"EARTH",33,lime,true)
-	label(37,108,"%.6f°,   %.6f°"%loc,19)
-	label(37,151,"T    Find a place",19)
-	label(37,192,"Right click in Travel to pin",15)
-	label(37,230,"WGS 84    •    North up",15)
-	label(37,268,str(chunks.size())+" active tiles",16)
-	label(37,311,"P    Northeast Philadelphia",16)
-	label(37,347,"Backspace    Recover",16)
-	label(37,403,"U    Check sound",16)
-	label(37,444,AudioServer.output_device.left(27),14)
-	label(37,501,"C    Terrain credits",16)
-	label(37,545,"Any other key to close",15)
-	var ctr=Vector2(777,331)
+	menus.veil(.90)
+	menus.head("Map")
+	menus.text(42,152,play.street,22,"eef2f3",menus.heavy)
+	menus.text(42,176,play.area,15,menus.MUTED)
+	for r1 in [["Latitude","%.5f°"%loc[0],222],["Longitude","%.5f°"%loc[1],252],["North","Up",282]]:
+		menus.text(42,r1[2],r1[0],14,menus.MUTED)
+		menus.text(290,r1[2],r1[1],15,"eef2f3",null,true)
+	menus.text(42,330,"Right click a place in Travel",14,menus.MUTED)
+	menus.text(42,350,"to pin it on this map.",14,menus.MUTED)
+	var ctr=Vector2(777,396)
 	var scale1=.39
-	var frame=Rect2(321,19,918,627)
-	box(317,15,926,635,"30493f",4)
+	var frame=Rect2(325,134,898,528)
+	box(321,130,906,536,"2a3d37",5)
 	for id in chunks:
 		var chunk=chunks[id][0]
 		var at=relative(id)-point
@@ -3982,8 +4256,9 @@ func map_ui():
 	if places.has(pin):
 		var pt=local_point(places[pin])-point
 		ui.draw_circle(ctr+(Vector2(pt.x,pt.z)*scale1).limit_length(281),8,Color(red))
-		label(37,605,pin.left(22),15,red)
-	label(36,687,"OpenFreeMap   •   © OpenMapTiles    •    © OpenStreetMap contributors   /   openstreetmap.org/copyright    •    Mapzen terrain   /   USGS 3DEP",14)
+		menus.text(42,400,"Pinned: "+pin.left(26),15,red)
+	menus.foot([["Esc","Back"],["T","Travel"]])
+	label(330,680,"OpenFreeMap   •   © OpenMapTiles    •    © OpenStreetMap contributors   /   openstreetmap.org/copyright    •    Mapzen terrain   /   USGS 3DEP",10,"93a0a7")
 func flight_check():
 	await get_tree().process_frame
 	if "--audio-check" in OS.get_cmdline_user_args():
@@ -4076,9 +4351,12 @@ func verify_world():
 	finish()
 
 func credits():
-	box(0,0,1280,720,"111b20fa",0)
+	menus.veil(.92)
+	menus.head("Credits")
 	var lines=FileAccess.get_file_as_string("res://Map credits.txt").split("\n")
-	for i in lines.size(): label(41,45+i*25,lines[i],16,lime if i==0 else white)
+	var tall=minf(25.,540./maxf(1.,lines.size()))
+	for i in lines.size(): menus.text(42,146+i*tall,lines[i],int(minf(16.,tall*.72)),lime if i==0 else "dfe5e7")
+	menus.foot([["Esc","Back"]])
 
 func clear_space(p):
 	if blocked(p): return false

@@ -432,7 +432,7 @@ func make_balloon(i):
 	add_child(n)
 	n.mesh=k.mesh(town.props.mat)
 	n.visible=false
-	return {"n":n,"on":false,"p":Vector3.ZERO,"i":i}
+	return {"n":n,"on":false,"p":Vector3.ZERO,"i":i,"drift":Vector3.ZERO,"cool":0.}
 func make_liner():
 	var k=Kit.new()
 	var white=Color(.86,.87,.88)
@@ -454,7 +454,7 @@ func make_liner():
 	trail.mesh.size=Vector3(1,1,1)
 	var m=ShaderMaterial.new()
 	m.shader=Shader.new()
-	m.shader.code="shader_type spatial;render_mode unshaded,cull_disabled,fog_disabled,depth_draw_never;global uniform float night;varying float t;void vertex(){t=VERTEX.z+.5;VERTEX.xy*=.25+t*2.2;}void fragment(){ALBEDO=vec3(1.)*mix(1.,.12,night);ALPHA=.30*pow(1.-t,1.4)*smoothstep(0.,.02,t);}"
+	m.shader.code="shader_type spatial;render_mode unshaded,cull_disabled,fog_disabled,depth_draw_never;global uniform float night;varying float t;void vertex(){t=VERTEX.z+.5;VERTEX.xy*=.25+t*2.2;}void fragment(){ALBEDO=vec3(1.)*mix(1.,.12,night);ALPHA=.30*pow(clamp(1.-t,0.,1.),1.4)*smoothstep(0.,.02,t);}"
 	trail.mesh.material=m
 	trail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(trail)
@@ -496,9 +496,36 @@ func skies(dt,t):
 			b.on=true
 			b.n.visible=true
 		if b.on:
-			b.p+=Vector3(1.7,0,.8)*dt
+			b.p+=(Vector3(1.7,0,.8)+b.drift)*dt
+			b.drift=b.drift.move_toward(Vector3.ZERO,dt*3.)
+			b.cool=maxf(0.,b.cool-dt)
 			b.n.position=b.p+Vector3.UP*sin(t*.16+b.i*2.)*7.
 			b.n.rotation.y=t*.03+b.i
+			bump_balloon(b)
+func bump_balloon(b):
+	if b.cool>0.: return
+	var kind=town.types[town.ride] if town.ride>=0 else -1
+	if kind<=0 and not town.flying.on: return
+	var relative=town.pos+Vector3.UP-b.n.position
+	var pad=3. if kind>0 else .45
+	var offset=relative-Vector3.UP*13.5
+	if offset.length()>8.4+pad:
+		if relative.length()>2.+pad: return
+		offset=relative
+	var vel=town.air_velocity if kind==1 else (town.rotor_velocity if kind==2 else town.flying.v)
+	var normal=offset.normalized() if offset.length()>.001 else Vector3.UP
+	var speed=maxf(0.,-vel.dot(normal))
+	b.drift=-normal*clampf(speed*.5,6.,24.)
+	b.cool=1.2
+	var bounce=vel+normal*(speed*1.35+3.)
+	if kind==1:
+		town.air_velocity=bounce
+		if speed>32.: town.crash_wait=2
+	elif kind==2: town.rotor_velocity=bounce
+	else: town.flying.v=bounce
+	town.action1.play("crash",null,-8.)
+	town.action1.shake=.45
+	town.note("Balloon collision")
 
 # ---- Weather ----
 func drops(count,white):

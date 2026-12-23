@@ -24,3 +24,9 @@ Tile providers receive tile coordinates. Search sends the submitted place name t
 No Google imagery or Street View photography is distributed.
 Live weather (only when turned on) by Open-Meteo https://open-meteo.com/ under CC BY 4.0. It receives the approximate map location.
 Ford, Crown Victoria and Police Interceptor are trademarks of Ford Motor Company. This fan-made game has no connection to Ford.
+Surface scans by Poly Haven https://polyhaven.com/ under CC0 1.0 (public domain): Asphalt 02, Asphalt 04, Red Brick, Leafy Grass,
+Tree Bark 03, and the leaves of Tree Small 02 and Fir Sapling Medium.
+Letters on plates, blinds and aircraft are drawn from Open Sans, SIL Open Font License 1.1.
+Real vehicles: names, emblems and measurements identify the real makes and models. All vehicle names, logos and brands are trademarks
+of their owners. This fan-made game is not made, approved or sponsored by any of them. The models were built by hand in code from
+published measurements. No photographs from Google or from the makers are used in the game.

@@ -22,14 +22,16 @@ void vertex(){
 	VERTEX.z+=gust*.03*COLOR.r*COLOR.r;
 	up_normal=MODELVIEW_NORMAL_MATRIX*NORMAL;
 }
+#include "res://cuts.gdshaderinc"
 void fragment(){
-	NORMAL=normalize(up_normal);
+ if(excavated(place-vec3(0.,.5,0.))) discard;
+	NORMAL=normalize(up_normal+vec3(0.,0.,.00001));
 	float patches=.5+.25*sin(place.x*.015+sin(.02*place.z))+.25*cos(place.z*.018+place.x*.015);
 	float dry=soft(place.xz*.13+2.)*.55+soft(place.xz*.7)*.45;
 	vec3 low=mix(vec3(.030,.046,.014),vec3(.042,.058,.018),patches);
 	vec3 high=mix(vec3(.082,.128,.034),vec3(.150,.176,.058),COLOR.g*.75);
 	high=mix(high,vec3(.215,.180,.088),smoothstep(.42,.80,dry)*.45+step(.93,COLOR.g)*.5);
-	ALBEDO=mix(mix(low,high,COLOR.r)*mix(1.,.8,rain_wet),vec3(.78,.82,.88),snow_cover*COLOR.r);
+	ALBEDO=mix(mix(vec3(dot(mix(low,high,COLOR.r),vec3(.3,.59,.11))),mix(low,high,COLOR.r),.78)*mix(1.,.8,rain_wet),vec3(.78,.82,.88),snow_cover*COLOR.r);
 	// Blades low in the sward stand in each other's shade.
 	AO=.35+.65*COLOR.r;
 	AO_LIGHT_AFFECT=.5;

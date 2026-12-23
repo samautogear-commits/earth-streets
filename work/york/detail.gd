@@ -38,7 +38,9 @@ func make(chunk,where):
 	rng.seed=where.x*7919+where.y*104729+id.x*31+id.y
 	for row in c.stuff.get(cell,[]): place(row)
 	for i in c.home_cells.get(cell,[]): home(c.homes[i])
-	for i in c.block_cells.get(cell,[]): shopfront(c.blocks[i])
+	for i in c.block_cells.get(cell,[]):
+		relief(c.blocks[i])
+		shopfront(c.blocks[i])
 	return self
 func place(row):
 	var p=c.on3(row[1])
@@ -295,6 +297,65 @@ func shop_name(p,r):
 	return KINDS[kind[0]][r.randi()%KINDS[kind[0]].size()]
 var used={}
 var shops=[]
+func relief(info):
+	# Everything that stands proud of a big building's walls: foot, floor bands, columns, sills and the roof edge.
+	if info.h<3. or info.shed: return
+	var r=RandomNumberGenerator.new()
+	r.seed=info.seed+5
+	var stone=[Color(.60,.57,.51),Color(.66,.64,.60),Color(.50,.47,.43),Color(.42,.42,.43)][r.randi()%4]*lerpf(.62,.90,info.tone)
+	var row=info.h/float(info.rows)
+	var made=0
+	var tall=info.h>34.
+	for i in info.poly.size():
+		var a=info.poly[i-1]
+		var b=info.poly[i]
+		var width=a.distance_to(b)
+		if width<1.6: continue
+		var n=Vector2(b.y-a.y,a.x-b.x).normalized()
+		if info.reverse: n=-n
+		var d=a.direction_to(b)
+		var turn=Basis(v3(d,0),Vector3.UP,v3(n,0))
+		var mid=(a+b)*.5
+		# A wall shared with the house next door shows nothing.
+		if c.built(mid+n*.9): continue
+		var bar=func(y,high,deep,wide_more=0.,tone=stone): kit.box(Transform3D(turn,v3(mid+n*deep*.5,y)),Vector3(width+deep*2.*.0+wide_more,high,deep),tone,.86)
+		# The foot of the wall and the roof edge, in two steps each.
+		bar.call(info.high-.35,1.9,.14,.28)
+		bar.call(info.high+.64,.12,.20,.40,stone*1.08)
+		bar.call(info.roof+info.lip-.02,.16,.52,1.04,stone*1.10)
+		bar.call(info.roof+info.lip-.24,.30,.34,.68)
+		bar.call(info.roof+info.lip-.52,.14,.18,.36,stone*.92)
+		if not tall and width>5. and info.brick:
+			# Brackets holding up the cornice
+			for k in mini(40,int(width/1.1)): kit.box(Transform3D(turn,v3(a+d*(k+.5)*width/int(width/1.1)+n*.17,info.roof+info.lip-.62)),Vector3(.16,.34,.34),stone*.96,.86)
+		var cells=maxi(1,roundi(width/info.cellw))
+		var step=width/cells
+		var every=(5 if info.h>90. else 3) if tall else (2 if info.rows>3 else 1)
+		for k in range(1,info.rows):
+			if k%every==0 or k==info.rows-1:
+				bar.call(info.roof-k*row,.20,.11,.22)
+				made+=1
+		# Columns from the ground to the roof
+		var gap=1 if cells<=4 and not info.brick else (2 if cells<=16 else 4)
+		if info.brick: gap=maxi(3,gap)
+		var h1=info.roof-info.high
+		for k in cells+1:
+			if k%gap!=0 and k!=cells: continue
+			var edge1=k==0 or k==cells
+			var at=a+d*clampf(k*step,.2,width-.2)
+			kit.box(Transform3D(turn,v3(at+n*.09,info.high+h1*.5-.2)),Vector3(.62 if edge1 else .44,h1,.24 if edge1 else .18),stone*(1. if edge1 else .95),.86)
+			made+=1
+		if not info.brick: continue
+		# Stone sills and lintels at every window that can be seen from the street.
+		for f in info.rows:
+			var y=info.roof-(f+.5)*row
+			if y-info.high>24. or y-info.high<1.2: continue
+			for k in cells:
+				if made>420: return
+				made+=1
+				var q=a+d*(k+.5)*step
+				kit.box(Transform3D(turn,v3(q+n*.09,y-row*.315)),Vector3(step*.66,.11,.22),stone*1.06,.86)
+				kit.box(Transform3D(turn,v3(q+n*.045,y+row*.325)),Vector3(step*.66,.20,.10),stone*.98,.86)
 func shopfront(info):
 	if info.h<3.2: return
 	var best=-1

@@ -13,6 +13,9 @@ func setup(owner,cars,people):
 	for n in cars: drivers.append({"n":n,"on":false,"v":0.,"yaw":0.,"aside":0.,"land":"us","number":drivers.size(),"half":5.7 if n.get_meta("kind","")=="bus" else 2.3})
 	for n in people: walkers.append({"n":n,"on":false,"step":rng.randf()*TAU,"cross":null,"moving":false,"down":null,"fear":0.,"limp":false,"dirty":false,"shock":0.,"moving_at":Vector3.ZERO})
 func reset():
+	for d in drivers:
+		d.wreck=false
+		d.scared=0.
 	for d in drivers+walkers:
 		d.on=false
 		d.n.visible=false
@@ -198,6 +201,11 @@ func drive(d,dt):
 			if f<.5 or absf(q.x*dir.z-q.z*dir.x)>1.75: continue
 			want=minf(want,maxf(0.,(f-2.-d.half-row[1])*.9))
 		want=minf(want,around(d,me,dir,dt))
+		for l in town.action1.loose:
+			var q=l.n.position-me
+			if absf(q.x)+absf(q.z)>45 or absf(q.y)>4: continue
+			var f=q.dot(dir)
+			if f>.5 and absf(q.x*dir.z-q.z*dir.x)<2.1: want=minf(want,maxf(0.,(f-3.4-d.half)*.9))
 	# Everyone pulls over for police lights and sirens.
 	if gives_way(d,me):
 		d.stuck=0.
@@ -216,6 +224,10 @@ func drive(d,dt):
 		d.hold=0.
 		d.aside=move_toward(d.aside,0.,dt*.55)
 		if d.aside>.8: want=minf(want,1.5)
+	if d.get("scared",0.)>0.:
+		# Shot at: foot down.
+		d.scared-=dt
+		want=maxf(want*1.5,9.) if want>2. else want
 	d.stuck=d.stuck+dt if d.v<.3 else (d.stuck-dt*4 if d.stuck>14 else 0.)
 	if d.stuck>14 and d.stuck<14.2: d.stuck=26.
 	d.v=move_toward(d.v,want,dt*(2.6 if want>d.v else 6.5))
@@ -504,6 +516,8 @@ func update(dt):
 	var show=town.room==null and town.pos.y<town.land_y(town.pos)+320
 	var starts=2
 	for d in drivers:
+		# Knocked out of its lane: action.gd has it until it is cleared away.
+		if d.get("wreck",false): continue
 		if d.on and (not show or not town.chunks.has(d.id) or d.n.position.distance_to(town.pos)>430):
 			d.on=false
 		if d.on: drive(d,dt)

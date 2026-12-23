@@ -23,7 +23,10 @@ func planes(third):
 		if town.mode(row[1])==1 and not seen.has(f): seen[f]=row
 	var names=seen.keys()
 	for k in names.size():
+		if OS.get_environment("ONLY")!="" and not names[k] in OS.get_environment("ONLY").split(","): continue
 		if (names[k]!="plane jumbo" if third<0 else k%3!=third): continue
+		for c in town.cars:
+			if c.has_meta("plane"): c.position=Vector3(2600+60*town.cars.find(c),34,2600)
 		town.trip("100 York")
 		town.open_grid(1)
 		town.choose(seen[names[k]])
@@ -56,7 +59,10 @@ func planes(third):
 		await wait(12.,func(): return town.speed<.5)
 		town.test_key(KEY_SPACE,false)
 		var stopped=town.speed<2. and not crashed()
+		print("INFO before ",names[k]," up ",up," flown ",flown," down ",down," stopped ",stopped," msg ",town.message," y ",town.pos.y," support ",town.support(town.pos)," speed ",town.speed," action ",town.action()," ground ",town.ground(town.pos)," ride ",town.ride)
 		town.interact()
+		print("INFO after ",town.ride," pos ",town.pos," blocked ",town.blocked(town.pos)," touching ",town.action1.touching(town.pos,.26)," land ",town.land_y(town.pos)," chunk ",town.chunks.has(town.tile_coord(town.pos))," note ",town.notice if "notice" in town else "")
+
 		await frames(3)
 		ok(names[k],up and flown and high>25. and turn>15. and down and stopped and town.ride<0 and not town.blocked(town.pos),"up in %.1f s, %d m high, turned %d deg in 3 s, touched down at %.1f m/s, stopped %s, got out %s"%[off,high,turn,sink,stopped,town.ride<0])
 func planes0(): await planes(0)

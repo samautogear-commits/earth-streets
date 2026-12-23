@@ -6,13 +6,19 @@ global uniform float night;
 varying vec3 q;
 varying flat vec2 who;
 varying float front;
+varying vec3 spot;
+varying vec3 wn;
+#include "res://cuts.gdshaderinc"
 void vertex(){
 	q=VERTEX;
 	front=NORMAL.z;
+	spot=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	wn=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 	vec3 at=MODEL_MATRIX[3].xyz;
 	who=floor(vec2(at.x*1.7+at.z*2.3,at.y*1.3));
 }
 void fragment(){
+	if(torn(spot,wn,1.))discard;
 	vec3 c=vec3(.03);
 	if(front>.5){
 		vec3 t=normalize((VIEW_MATRIX*MODEL_MATRIX*vec4(1.,0.,0.,0.)).xyz);
@@ -32,6 +38,7 @@ void fragment(){
 		NORMAL=normalize(NORMAL+t*lean.x+b*lean.y);
 	}
 	ALBEDO=c;
-	ROUGHNESS=.045;
-	SPECULAR=.85;
+	// Only the pane is polished; its thin edges must not flash.
+	ROUGHNESS=front>.5?.045:.7;
+	SPECULAR=front>.5?.85:.3;
 }

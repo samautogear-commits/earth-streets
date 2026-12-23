@@ -210,6 +210,8 @@ func leaf_quad(st,p,facing,size,tint,normal):
 		st.add_vertex(p+x*a+y*b)
 func shrubs():
 	leaf.shader=preload("res://leaf.gdshader")
+	leaf.set_shader_parameter("bark",preload("res://surf_bark.webp"))
+	leaf.set_shader_parameter("bark_relief",preload("res://surf_bark_r.webp"))
 	leaf.set_shader_parameter("leaves",preload("res://leaves.png"))
 	leaf.set_shader_parameter("still",.25)
 	for kind in 3:

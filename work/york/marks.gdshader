@@ -15,8 +15,10 @@ void vertex(){
 	v.xyz-=normalize(v.xyz)*(.012+min(.0025*length(v.xyz),.30));
 	POSITION=PROJECTION_MATRIX*v;
 }
+#include "res://cuts.gdshaderinc"
 void fragment(){
-	NORMAL=normalize(facing);
+ if(excavated(spot-vec3(0.,.5,0.))) discard;
+	NORMAL=normalize(facing+vec3(0.,0.,.00001));
 	// A little wear, so paint, turf and gravel are not one flat colour.
 	float close=1.-smoothstep(25.,90.,length(VERTEX));
 	vec3 c=COLOR.rgb*.82*(1.+(soft(spot.xz*19.)-.5)*.16*close+(soft(spot.xz*.5)-.5)*.16);
@@ -24,6 +26,19 @@ void fragment(){
 	// Traffic scuffs paint off in small flakes.
 	float flake=smoothstep(.60,.76,soft(spot.xz*31.)*.5+soft(spot.xz*67.)*.3+soft(spot.xz*3.)*.2);
 	c=mix(c,vec3(.085),flake*.38*close*step(.5,flat_up)*step(.45,COLOR.r));
+	if(flat_up>.5&&COLOR.r>.30&&COLOR.r<.40){
+		// Cast concrete on top: sand and pebbles, stains, and worn edges.
+		float grit=soft(spot.xz*46.)*.5+soft(spot.xz*97.)*.5;
+		c*=.80+.42*grit*close+.20*(1.-close);
+		c*=mix(.74,1.10,soft(spot.xz*.8+3.));
+		c=mix(c,c*vec3(.62,.60,.56),smoothstep(.58,.82,soft(spot.xz*2.7+11.))*.6);
+	}
+	if(flat_up<.5&&COLOR.r>.3){
+		// The face of a kerb: warmer stone, tyre-blackened and split into blocks.
+		float along=abs(fract((spot.x+spot.z)*.42)-.5);
+		c*=vec3(.80,.75,.66)*(.62+.38*soft(spot.xz*vec2(2.1,1.7)+spot.y*9.));
+		c*=mix(1.,.45,smoothstep(.485,.496,along)*close);
+	}
 	ROUGHNESS=mix(.80,.35,rain_wet);
 	SPECULAR=.35;
 	if(COLOR.a<.9){

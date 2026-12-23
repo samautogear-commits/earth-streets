@@ -376,7 +376,7 @@ func house(poly,props,known):
 	for i in range(0,idx.size()-2,3):
 		var p=[poly[idx[i]],poly[idx[i+1]],poly[idx[i+2]]]
 		tri(Vector3(p[0].x,roof,p[0].y),Vector3(p[1].x,roof,p[1].y),Vector3(p[2].x,roof,p[2].y),Vector3.UP,roof_color,p[0],p[1],p[2])
-	var info={"poly":poly,"mid":mid,"area":area,"roof":roof,"h":h,"floors":floors,"axis":axis,"across":across,"centre":centre,"half":half,"rise":rise,"r":tint.r,"front":-1,"reverse":reverse,"high":high,"shed":shed,"ridged":ridged,"seed":random.randi()}
+	var info={"poly":poly,"mid":mid,"area":area,"roof":roof,"h":h,"floors":floors,"axis":axis,"across":across,"centre":centre,"half":half,"rise":rise,"r":tint.r,"front":-1,"reverse":reverse,"high":high,"shed":shed,"ridged":ridged,"cellw":cellw,"rows":maxi(1,roundi((h-lower)*ys/cellh)),"brick":tint.r<.25 and tint.b<.2,"lip":lip,"tone":tint.g,"seed":random.randi()}
 	if not Rect2(0,0,side,side).has_point(mid) or lower>.1: return
 	var list=homes if home or shed else blocks
 	var index1=home_cells if home or shed else block_cells

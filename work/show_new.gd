@@ -130,13 +130,19 @@ func menu():
 	town.avatar.look=town.avatar.LOOKS[2].duplicate()
 	town.resume_game()
 	ok("avatar saved",town.avatar.look==kept)
-	for j in 8:
+	var m=town.menus
+	for j in m.PAUSE.size():
+		# Saving stays on the page, and quitting would end the check.
+		if m.PAUSE[j][0].begins_with("Save"): continue
 		town.open_grid(5)
-		tap.call(Vector2(42+j*150+60,100))
-		ok("tab "+town.labels[town.tab_order[j]],town.tab==town.tab_order[j])
-	town.open_grid(0)
+		await frames(3)
+		tap.call(m.pause_row(j).get_center())
+		await frames(2)
+		ok("pause menu "+m.PAUSE[j][0],town.page!="pause","opened '%s' tab %s"%[town.page,town.tab])
+	town.open_grid(5)
+	await frames(3)
 	var was=town.updater.state
-	tap.call(Vector2(640,40))
+	tap.call(m.update_row().get_center())
 	ok("update button",town.updater.state!=was,town.updater.status())
 	await until(12,func(): return town.updater.state!="checking")
 	print("update says: ",town.updater.status())
@@ -154,7 +160,8 @@ func spawn():
 		await ready_near(10000)
 		await until(2.,func(): return false)
 		town.open_grid(6)
-		town.vic_click(Vector2(900,280))
+		town.menus.picked=-7
+		town.menus.press("go")
 		await frames(12)
 		var n=town.vic_car()
 		var flat=true

@@ -87,7 +87,7 @@ void sky(){
 	}else{
 		vec3 c=QUARTER_RES_COLOR.rgb+night_air;
 		c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(.92,.98,1.05)*.92,grey*.88);
-		if(EYEDIR.y<0.)c*=mix(1.,.42,smoothstep(0.,-.22,EYEDIR.y));
+		if(EYEDIR.y<0.)c*=mix(vec3(1.),vec3(.46,.41,.35),smoothstep(0.,-.22,EYEDIR.y));
 		float dark=1.-smoothstep(0.,.5,day);
 		if(dark>0.&&EYEDIR.y>.01&&!cube){
 			vec2 g=EYEDIR.xz/(1.+EYEDIR.y)*420.;
@@ -113,6 +113,6 @@ void sky(){
 		vec4 cloud=HALF_RES_COLOR;
 		c=mix(c,cloud.rgb,clamp(cloud.a,0.,1.));
 		c+=vec3(.55,.62,.85)*flash*(.35+cloud.a);
-		COLOR=clamp(c,vec3(0.),vec3(60.));
+		COLOR=clamp(c,vec3(.0001),vec3(60.));
 	}
 }

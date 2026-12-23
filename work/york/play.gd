@@ -200,7 +200,7 @@ func honk():
 func toot():
 	if town.muted: return
 	horn.volume_db=-6.
-	horn.pitch_scale=.7 if town.ride>=0 and town.cars[town.ride].get_meta("kind","") in ["bus","van"] else 1.
+	horn.pitch_scale=.7 if town.ride>=0 and town.cars[town.ride].get_meta("base","") in ["bus","van","rig"] else 1.
 	horn.play()
 
 # ---- Jobs ----
@@ -314,7 +314,7 @@ func update_job(dt):
 					if town.ride<0 or town.types[town.ride]!=0:
 						if clock>1.5:
 							clock=0.
-							town.note("Your passenger needs a car   •   F  Drive a parked one")
+							town.note("Your passenger needs a car")
 						return
 					var p=spot(420,1150)
 					if p==null: return
@@ -525,16 +525,16 @@ func jump():
 	town.pos-=Vector3.UP*2.5
 	fall_v=from*.6
 	chute=1
-	town.note("Skydiving   •   WASD  Steer     Space  Open parachute")
+	town.note("Skydiving")
 func fall(dt):
 	var steer=Vector3.ZERO
 	if town.page=="":
-		steer=town.forward()*town.controls(KEY_W,KEY_S)+town.forward().cross(Vector3.UP)*town.controls(KEY_D,KEY_A)
+		steer=town.forward()*town.Keys.axis("foot","ahead","back")+town.forward().cross(Vector3.UP)*town.Keys.axis("foot","right","left")
 	var ground=town.support(town.pos)
 	var high=town.pos.y-ground
-	if chute==1 and ((town.page=="" and Input.is_key_pressed(KEY_SPACE) and high<town.pos.y+1.) or high<70.):
+	if chute==1 and ((town.page=="" and town.Keys.held("foot","jump") and high<town.pos.y+1.) or high<70.):
 		chute=2
-		town.note("Parachute open   •   W  Faster     S  Slower")
+		town.note("Parachute open")
 	var goal_v=steer.limit_length()*(24. if chute==1 else 5.)-Vector3.UP*(54. if chute==1 else 4.6)
 	if chute==2: goal_v+=town.forward()*7.5
 	fall_v=fall_v.lerp(goal_v,1.-exp(-dt*(.55 if chute==1 else 2.6)))
@@ -579,15 +579,15 @@ func toggle_drone():
 		saved_look=Vector2(town.yaw,town.pitch)
 		drone_p=town.cam.global_position+Vector3.UP*2.
 		drone_look=Vector2(town.yaw+town.look,town.pitch)
-		town.note("Drone camera   •   WASD  Fly     E/Q  Up / down     Ctrl  Fast     F3  Back")
+		town.note("Drone camera   •   F3  Back")
 	else:
 		town.yaw=saved_look.x
 		town.pitch=saved_look.y
 func fly_drone(dt):
 	var b=Basis.from_euler(Vector3(drone_look.y,drone_look.x,0))
 	var v=Vector3.ZERO
-	if town.page=="": v=-b.z*town.controls(KEY_W,KEY_S)+b.x*town.controls(KEY_D,KEY_A)+Vector3.UP*town.controls(KEY_E,KEY_Q)
-	drone_p+=v*dt*(75. if Input.is_key_pressed(KEY_CTRL) else 16.)
+	if town.page=="": v=-b.z*town.Keys.axis("drone","ahead","back")+b.x*town.Keys.axis("drone","right","left")+Vector3.UP*town.Keys.axis("drone","up","down")
+	drone_p+=v*dt*(75. if town.Keys.held("drone","run") else 16.)
 	var d=drone_p-town.pos
 	if d.length()>900.: drone_p=town.pos+d.limit_length(900.)
 	drone_p.y=maxf(drone_p.y,town.land_y(drone_p)+.6)

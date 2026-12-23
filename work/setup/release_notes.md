@@ -1,6 +1,26 @@
 **Developed by Sam Segal**
 
-Already have Earth Streets 2028.4 or 2028.5? Press **Esc** and click the **Update** button at the top of the menu. On an older 2028 version, press **F5** instead. New here? Download **Earth-Streets-Setup.exe** and run it.
+New here? Download **Earth-Streets-Setup.exe** and run it. Already have the game? Press **Esc** and click the **Update** button at the top of the menu.
+
+### New in 2028.8
+- **Mine and build everything.** Dig up lawns, roads and the walls of buildings, explore caves, and find coal, copper, iron, gold and diamonds. Press **C** on foot to craft.
+- **Fly like a superhero.** Press **Space twice** to fly, let go to hover, and press Space twice again to stop.
+- **Real vehicles.** Cars, dirt bikes, trucks, helicopters and planes are real makes and models, built from their published sizes.
+- **Better driving.** Tires turn, bodies lean, and heavy vehicles feel heavy. The tank is slower, and it shoots.
+- **Crashes count.** Vehicles hit each other, dent, catch fire and explode. Hot air balloons move, and you can bump them.
+- **Better guns** with a crosshair, hit markers, a see-through sight and an ammo counter.
+- **More depth** in buildings, windows, sidewalks and curbs.
+- **New Character page** with more faces, hair and clothes, plus capes, masks and ready-made looks.
+- **More sound,** switched on the first time you start this version.
+- **The pause menu** no longer has the map.
+- This version contains graphic violence. Press **Esc** and click **Blood** to turn it down or off.
+
+### New in 2028.7
+- **Every vehicle is rebuilt:** cars, bikes, trucks, helicopters and planes, with detailed bodies, wheels, lights and plane cockpits.
+- **New menus:** a new pause menu, a Controls page and a Vehicles page.
+- **Better light and nature:** new leaves on the trees, new night light and sharper surfaces.
+- **Keys:** **Esc** pauses and **I** opens the inventory.
+- This version contains graphic violence. Press **Esc** and click **Blood** to turn it down or off.
 
 ### New in 2028.6
 - **People look real now.** New faces, eyes, hair, hands and skin, and clothes with folds, stitching, zips and worn denim: hoodies, shirts, coats, jeans, skirts, caps and more. Your own avatar uses the same new body.
@@ -35,4 +55,6 @@ Already have Earth Streets 2028.4 or 2028.5? Press **Esc** and click the **Updat
 ### Good to know
 - Windows may warn about an unknown publisher, because the installer has no paid certificate.
 
-Ford, Crown Victoria and Police Interceptor are trademarks of Ford Motor Company. This is a fan-made game with no connection to Ford.
+Vehicle names are trademarks of their makers. This is a fan-made game with no connection to them.
+
+

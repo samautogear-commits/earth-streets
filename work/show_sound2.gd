@@ -72,9 +72,9 @@ func page():
 	m.levels=m.BASE.duplicate()
 	town.resume_game()
 	ok("settings saved",m.levels[1]==25 and m.levels[3]==0,str(m.levels))
-	click(Vector2(850,533))
+	for row in m.buttons(): if row[4]=="reset": click(Vector2(row[0]+9,row[1]+9))
 	ok("reset",m.levels==m.BASE)
-	click(Vector2(850,587))
+	for row in m.buttons(): if row[4]=="done": click(Vector2(row[0]+9,row[1]+9))
 	ok("done closes",town.page=="")
 	var buses=[town.audio.bus,town.breeze.bus,town.chime.bus,town.play.radio.bus,town.play.horn.bus,town.life.voices.birds.bus,town.life.voices.rain.bus,town.vic_car().get_meta("vic").siren.bus]
 	ok("every sound has a slider",not "Master" in buses.map(func(x): return str(x)),str(buses))

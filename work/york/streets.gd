@@ -3,7 +3,7 @@ extends RefCounted
 # driveways, street furniture positions and trees. Runs on the background thread.
 const YELLOW=Color(.93,.66,.12)
 const WHITE=Color(.88,.88,.84)
-const STONE=Color(.56,.55,.52)
+const STONE=Color(.335,.322,.298)
 var c
 var rng
 var index={}
@@ -256,8 +256,8 @@ func ribbon(a,b,offset,sgn,t0,t1,w):
 			continue
 		var p=a+d*(t0+size*i/n)+o*offset
 		var y=c.height(p)
-		var h=.14 if (i==0 or free[i-1]) and (i==n or free[i+1]) else -.02
-		var now=[Vector3(p.x,y-.06,p.y),Vector3(p.x+o.x*.02,y+h-.005,p.y+o.y*.02),Vector3(p.x+o.x*.2,y+h,p.y+o.y*.2),Vector3(p.x+o.x*.22,y-.05,p.y+o.y*.22)]
+		var h=.165 if (i==0 or free[i-1]) and (i==n or free[i+1]) else -.02
+		var now=[Vector3(p.x,y-.06,p.y),Vector3(p.x+o.x*.02,y+h-.005,p.y+o.y*.02),Vector3(p.x+o.x*1.42,y+h,p.y+o.y*1.42),Vector3(p.x+o.x*1.44,y-.05,p.y+o.y*1.44)]
 		if last!=null:
 			var out=-Vector3(o.x,0,o.y)
 			face(last[0],now[0],now[1],last[1],out,STONE)

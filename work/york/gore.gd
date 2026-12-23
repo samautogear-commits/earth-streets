@@ -126,6 +126,7 @@ var jolt_v=0.
 var warn_t=0.
 var spent=0.
 var forms={}
+var last_dead=false
 func setup(owner):
 	town=owner
 	People=town.People
@@ -350,17 +351,45 @@ static func along(keys,z):
 	var i=0
 	while i<keys.size()-2 and z>keys[i+1][0]: i+=1
 	return lerpf(keys[i][1],keys[i+1][1],clampf((z-keys[i][0])/(keys[i+1][0]-keys[i][0]),0.,1.))
+var profiles={}
+func profile(skins,tank=false):
+	# [front, back, half width, heights from nose to tail] of a shape, worked out once.
+	var key=skins[0]
+	if profiles.has(key): return profiles[key]
+	var pts=PackedVector3Array()
+	for m in skins:
+		for k in m.get_surface_count(): pts.append_array(m.surface_get_arrays(k)[Mesh.ARRAY_VERTEX])
+	var lo=INF
+	var hi=-INF
+	for p in pts:
+		# A gun barrel or a tail boom above head height does not count as the front or back.
+		if p.y>1.6 or (tank and p.y>1.35): continue
+		lo=minf(lo,p.z)
+		hi=maxf(hi,p.z)
+	var wide=[]
+	var top=[]
+	for k in ROW: top.append(0.)
+	for p in pts:
+		if p.z<lo or p.z>hi: continue
+		var j=int((p.z-lo)/maxf(.01,hi-lo)*(ROW-1)+.5)
+		top[j]=maxf(top[j],p.y)
+		if p.y<1.5: wide.append(absf(p.x))
+	for k in range(1,ROW): if top[k]<=0.: top[k]=top[k-1]
+	for k in range(ROW-2,-1,-1): if top[k]<=.0: top[k]=top[k+1]
+	wide.sort()
+	profiles[key]=[lo,hi,wide[int(wide.size()*.97)] if wide.size() else .5,top]
+	return profiles[key]
 func hull(n):
 	# The outline of a vehicle from the side, as a row of heights from nose to tail, and its half width.
 	if n.has_meta("hull"): return n.get_meta("hull")
-	var kind=n.get_meta("kind","")
+	var kind=n.get_meta("model",n.get_meta("kind",""))
 	var i=n.get_meta("catalog",-1)
 	var fam=town.fleet[i][1] if i is int and i>=0 else ""
 	var s=n.scale
 	var h={"z0":-2.4,"z1":2.4,"low":.2,"wide":.9,"track":.78,"axle":[-1.45,1.4],"r":.34,"heavy":1.,"bike":false,"rotor":false}
 	var top=[]
 	var last=ROW-1.
-	var spec=Autos.specs.get("family" if kind=="interceptor" else kind)
+	var spec=Autos.spec("family" if kind=="interceptor" or kind=="" else kind)
 	if n.has_meta("plane"):
 		var box=n.get_meta("plane").skin.get_aabb()
 		h.z0=maxf(box.position.z,-9.)
@@ -369,12 +398,28 @@ func hull(n):
 		h.low=.7
 		h.heavy=2.
 		for k in ROW: top.append(2.3)
-	elif fam in ["bike","scooter","touring","quad"]:
-		h.merge({"z0":-1.3,"z1":1.3,"wide":.62 if fam=="quad" else .36,"low":.12,"track":.51 if fam=="quad" else 0.,"axle":[-.89,.89],"r":.39,"heavy":.3,"bike":true},true)
-		for k in ROW: top.append(lerpf(.78,1.28,smoothstep(0.,.25,k/last)))
-	elif fam=="tank":
-		h.merge({"z0":-2.45,"z1":2.45,"wide":1.55,"low":.35,"track":1.19,"axle":[-2.,-1.,0.,1.,2.],"r":.5,"heavy":4.},true)
-		for k in ROW: top.append(1.15 if k<9 or k>25 else 1.85)
+	elif n.has_meta("rig") or n.has_meta("shell"):
+		# Measured from the real shape: motorcycles, buggies, lorries, the tank and helicopters.
+		var o=n.get_meta("rig") if n.has_meta("rig") else {}
+		var skins=[o.body] if o.has("body") else [n.get_meta("shell")]
+		if o.has("load"): skins.append(o.load)
+		if o.has("turret"): skins.append(o.turret)
+		var got=profile(skins,fam=="tank")
+		var two=fam in ["bike","scooter","touring","quad"]
+		h.merge({"z0":got[0],"z1":got[1],"wide":got[2],"low":.12 if two else .35,"r":.4,"bike":two,"rotor":n.has_meta("shell"),
+			"heavy":.3 if two else (4. if fam=="tank" else (3. if o.has("spec") else 1.))},true)
+		top=got[3]
+		if o.get("wheels",[]).size():
+			h.axle=[]
+			h.track=0.
+			for w in o.wheels:
+				if not h.axle.any(func(a): return absf(a-w[0])<.1): h.axle.append(w[0])
+				h.track=maxf(h.track,absf(w[1]))
+				h.r=w[2]
+				h.z0=minf(h.z0,w[0]-w[2])
+				h.z1=maxf(h.z1,w[0]+w[2])
+		elif fam=="tank": h.merge({"track":1.19,"axle":[-2.,-1.,0.,1.,2.],"r":.5},true)
+		if two: h.wide=minf(h.wide,.62 if fam=="quad" else .38)
 	elif spec!=null:
 		var k0=1. if kind!="interceptor" else 1.09
 		h.z0=spec.z[0]*k0
@@ -385,26 +430,14 @@ func hull(n):
 		h.track=h.wide-.13
 		h.axle=[spec.wheel[0]*k0,spec.wheel[1]*k0]
 		h.r=spec.r[0]
-		h.heavy=3. if kind=="bus" else (1.5 if kind in ["van","pickup"] else 1.)
+		var base=n.get_meta("base",kind)
+		h.heavy=3. if base=="bus" else (1.5 if base in ["van","pickup"] else 1.)
 		var roof=spec.roof
 		for k in ROW:
 			var z=lerpf(spec.z[0],spec.z[1],k/last)
 			var y=along(spec.top,z)
 			if z>=roof[0][0] and z<=roof[-1][0]: y=maxf(y,along(roof,z))
 			top.append(y)
-		if n.get_meta("long",false) and kind!="bus" and kind!="van":
-			# The load behind the cab.
-			var tail=1.2+(8. if fam in ["tanker","articulated"] else 3.7)
-			var flat=fam in ["flatbed","recovery","tractor"]
-			var old=top.duplicate()
-			for k in ROW:
-				var z=lerpf(h.z0,tail,k/last)
-				var j=clampf((z-h.z0)/(h.z1-h.z0)*last,0.,last)
-				top[k]=maxf(old[int(j)] if z<h.z1 else 0.,(.9 if flat else 2.93) if z>1.2 else 0.)
-			h.z1=tail
-			h.wide=1.15
-			h.heavy=3.
-			h.axle.append(tail-1.2)
 	else:
 		# Helicopters and anything unknown.
 		var j=town.cars.find(n)
@@ -552,7 +585,7 @@ func fall(n,w,push:Callable):
 	limit_bodies()
 	if not told and blood<2 and not town.checking:
 		told=true
-		town.note("Blood and gore   •   TAB, Controls, Blood changes or removes it")
+		town.note("Blood and gore   •   Esc, Graphics changes or removes it")
 	return b
 func most(): return 4 if town.gfx.level==0 else 10
 func limit_bodies():
@@ -859,6 +892,7 @@ func wounded(hit,dir,far,gun):
 	n.set_meta("last_bone",bone)
 	b.hp-=harm
 	var was=b.fate
+	last_dead=b.hp<=0. and was!="dead"
 	b.fate="dead" if b.hp<=0. or was=="dead" else ("hurt" if b.hp<.62 else "rise")
 	People.expression(n,2 if b.fate=="dead" else 1)
 	if b.fate!="dead": voice(n,"pain",-2.)

@@ -2,8 +2,8 @@ extends Node
 # Sound settings: one slider per kind of sound, the speaker choice, and what happens when the player switches away.
 const ROWS=[["Everything","Master"],["Engines","Engines"],["Nature","Nature"],["Weather","Weather"],["Siren and horns","Horns"],["Effects","Effects"],["Radio","Radio"]]
 const BASE=[80,80,60,70,80,80,80]
-const LEFT=452.
-const WIDE=390.
+const LEFT=330.
+const WIDE=560.
 const TOP=186.
 const STEP=45.
 var town
@@ -71,18 +71,16 @@ func input(e):
 			if Rect2(b[0],b[1],b[2],42).has_point(e.position):
 				press(b[4])
 				return
-		if not Rect2(243,82,794,556).has_point(e.position): town.close()
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
-			KEY_ESCAPE,KEY_TAB,KEY_U: town.close()
 			KEY_M: press("mute")
 func buttons():
 	return [
-		[285,512,226,"Sound is off" if town.muted else "Sound is on","mute"],
-		[525,512,226,"Quiet when away   "+("on" if hush else "off"),"hush"],
-		[765,512,230,"Reset sliders","reset"],
-		[285,566,466,"Speakers   "+AudioServer.output_device.left(38),"device"],
-		[765,566,230,"Done","done"]]
+		[42,512,280,"Sound is off" if town.muted else "Sound is on","mute"],
+		[336,512,294,"Quiet when away   "+("on" if hush else "off"),"hush"],
+		[644,512,246,"Reset sliders","reset"],
+		[42,566,588,"Speakers   "+AudioServer.output_device.left(38),"device"],
+		[644,566,246,"Done","done"]]
 func press(what):
 	match what:
 		"mute":
@@ -94,20 +92,20 @@ func press(what):
 			town.muted=false
 			town.ping()
 		"device": town.cycle_sound()
-		"done": town.close()
+		"done": town.back()
 	apply()
 	town.save_game()
 func draw():
 	var mouse=town.ui.get_local_mouse_position()
-	town.box(243,82,794,556,"13191df8",15)
-	town.label(285,140,"SOUND",30,town.lime,true)
-	town.label(420,138,"Drag a slider, or use the wheel over it",15,"98a7af")
+	town.menus.veil(.80)
+	town.menus.head("Audio","Drag a slider, or use the wheel over it")
+	town.menus.foot([["Esc","Back"],["M","Sound off or on"]])
 	for i in ROWS.size():
 		var y=TOP+i*STEP
 		var full=WIDE*levels[i]/100.
 		var on=held==i or (held<0 and row_at(mouse)==i)
 		var dim=town.muted or levels[i]==0
-		town.label(285,y+6,ROWS[i][0],18,"ffffff" if on else "dfe5e7",i==0)
+		town.menus.text(42,y+6,ROWS[i][0],18,"ffffff" if on else "dfe5e7",town.menus.heavy if i==0 else null)
 		town.box(LEFT,y-3,WIDE,6,"3a454c",3)
 		if full>5: town.box(LEFT,y-3,full,6,"7f8d94" if dim else town.lime,3)
 		town.ui.draw_circle(Vector2(LEFT+full,y),11 if on else 9,Color("aab4b9") if dim else Color("ffffff"))
@@ -115,5 +113,4 @@ func draw():
 	for b in buttons():
 		var over=Rect2(b[0],b[1],b[2],42).has_point(mouse)
 		var main=b[4]=="done"
-		town.box(b[0],b[1],b[2],42,town.lime if main else ("47565b" if over else "283038"),7)
-		town.label(b[0]+16,b[1]+27,b[3],15,town.dark if main else "f0f4f5",main)
+		town.menus.button(Rect2(b[0],b[1],b[2],42),b[3],main)

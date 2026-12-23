@@ -66,7 +66,7 @@ func airshot(label):
 func run():
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS,true)
 	DisplayServer.window_set_size(Vector2i(1920,1080))
-	DisplayServer.window_set_position(Vector2i.ZERO)
+	DisplayServer.window_set_position(Vector2i.ZERO if OS.get_environment("ONSCREEN")!="" else Vector2i(-4200,0))
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
 	town=load("res://town.tscn").instantiate()
 	town.savefile="user://claude-qa-real.bin"

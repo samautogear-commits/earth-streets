@@ -20,8 +20,10 @@ float inside(vec2 d,vec2 size,vec2 aa){
 	vec2 s=smoothstep(size+aa,size-aa,d);
 	return s.x*s.y;
 }
+#include "res://cuts.gdshaderinc"
 void fragment(){
-	vec3 N=normalize(facing);
+ if(excavated(at-normalize((INV_VIEW_MATRIX*vec4(facing,0.)).xyz)*.5)) discard;
+	vec3 N=normalize(facing+vec3(0.,0.,.00001));
 	NORMAL=N;
 	vec3 pane;
 	vec3 lit=vec3(0.);
@@ -56,10 +58,10 @@ void fragment(){
 		vec2 d=abs(cu-.5);
 		vec2 half_trim=home?vec2(.21,.25):vec2(.28,.29);
 		vec2 half_glass=home?vec2(.18,.22):vec2(.25,.266);
-		vec3 wall=texture(brick,UV*.5).rgb*.96;
+		vec3 wall=texture(brick,UV*.6).rgb*.96;
 		wall=mix(vec3(dot(wall,vec3(.3,.59,.11))),wall,.80);
-		vec4 r=texture(brick_relief,UV*.5);
-		vec2 s=slope(r)*.9;
+		vec4 r=texture(brick_relief,UV*.6);
+		vec2 s=slope(r)*1.2;
 		shine=r.b;
 		occ=.62+.38*smoothstep(.15,.6,r.a);
 		if(home&&COLOR.r>.3){
@@ -71,6 +73,27 @@ void fragment(){
 			s=vec2(0.,mix(0.,.22-.95*smoothstep(.12,.0,board),show));
 			shine=.62;
 			occ=1.;
+		}
+		// Windows are let into the wall: look past its edge at the sides, the sill or the glass further in.
+		vec3 v0=-VIEW;
+		vec2 slide=vec2(dot(v0,t),dot(v0,b))/max(-dot(v0,N),.12);
+		float set_in=(home?.13:.27)*(1.-smoothstep(60.,130.,away));
+		vec2 flat_cu=cu;
+		float side_hit=0.;
+		float side_deep=0.;
+		vec2 side_n=vec2(0.);
+		if(set_in>.01&&d.x<half_trim.x&&d.y<half_trim.y){
+			vec2 p0=cu-.5;
+			vec2 go=slide*set_in/cell;
+			vec2 p1=p0+go;
+			if(abs(p1.x)<half_trim.x&&abs(p1.y)<half_trim.y)cu=p1+.5;
+			else{
+				vec2 k=(sign(go)*half_trim-p0)/(sign(go)*max(abs(go),vec2(.00001)));
+				side_hit=1.;
+				side_deep=min(k.x,k.y);
+				side_n=k.x<k.y?vec2(-sign(go.x),0.):vec2(0.,-sign(go.y));
+			}
+			d=abs(cu-.5);
 		}
 		float trim=inside(d,half_trim,aa);
 		float glass=inside(d,half_glass,aa);
@@ -103,6 +126,13 @@ void fragment(){
 		}
 		vec3 sharp=mix(wall,vec3(.74,.73,.69),trim)*reveal;
 		sharp=mix(sharp,mix(deep,vec3(.74,.73,.69),bars),glass);
+		// The corner where frame meets wall is always a little dark.
+		vec2 gap=(half_trim-d)*cell;
+		if(set_in>.01&&trim>.5)sharp*=mix(1.,.45+.55*smoothstep(0.,.20,min(gap.x,gap.y)),min(1.,set_in*5.));
+		if(side_hit>.5){
+			sharp=mix(wall,vec3(.60,.58,.54),.55)*mix(.95,.42,side_deep)*(side_n.y>.5?.55:1.);
+			clear=0.;
+		}
 		lit=mix(shown*clear,warm*.20,far)*on*bulb;
 		gloss=clear*(1.-far*.6);
 		pane=mix(sharp,mix(wall,vec3(.17,.20,.22),home?.18:.34),far);
@@ -111,11 +141,20 @@ void fragment(){
 		vec2 lean=(vec2(dice(id+31.),dice(id+37.))-.5)*.030;
 		s=mix(s,lean,clear);
 		NORMAL=normalize(N+(t*s.x+b*s.y)*mix(.35,1.,close));
+		if(side_hit>.5)NORMAL=normalize(t*side_n.x+b*side_n.y+N*.25);
 	}else{
 		vec2 id=vec2(step(.5,COLOR.r),step(.5,fract(COLOR.r*2.)));
 		vec2 coord=fract(UV/16.);
 		vec2 at_uv=(id+coord*.983+.008)*.5;
 		vec2 gx=dFdx(UV)/32.;vec2 gy=dFdy(UV)/32.;
+		if(away<140.){
+			// Glass sits deeper than the wall round it.
+			float deep1=textureGrad(facade_relief,at_uv,gx,gy).a;
+			vec3 v0=-VIEW;
+			vec2 off=vec2(dot(v0,t),dot(v0,b))/max(-dot(v0,N),.2)*.22*deep1*(1.-smoothstep(80.,140.,away));
+			coord=fract((UV+off)/16.);
+			at_uv=(id+coord*.983+.008)*.5;
+		}
 		pane=textureGrad(facade,at_uv,gx,gy).rgb;
 		vec4 r=textureGrad(facade_relief,at_uv,gx,gy);
 		vec2 pick=floor(coord*vec2(5.,4.))+floor(UV/16.)*vec2(5.,4.)+floor(COLOR.g*97.);

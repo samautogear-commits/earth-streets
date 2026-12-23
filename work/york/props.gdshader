@@ -11,6 +11,7 @@ varying vec3 at;
 #include "res://relief.gdshaderinc"
 varying vec3 facing;
 varying flat vec4 tag;
+#include "res://cuts.gdshaderinc"
 void vertex(){
 	facing=MODELVIEW_NORMAL_MATRIX*NORMAL;
 	tag=INSTANCE_CUSTOM;
@@ -18,7 +19,8 @@ void vertex(){
 	at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 }
 void fragment(){
-	NORMAL=normalize(facing);
+	if(torn(at,normalize((INV_VIEW_MATRIX*vec4(facing+vec3(0.,0.,.00001),0.)).xyz),1.))discard;
+	NORMAL=normalize(facing+vec3(0.,0.,.00001));
 	ALBEDO=mix(COLOR.rgb*mix(1.,.8,rain_wet),vec3(.80,.84,.90),smoothstep(.5,.9,flat_up)*snow_cover*.9);
 	METALLIC=UV.x;
 	ROUGHNESS=mix(UV.y,UV.y*.6,rain_wet);

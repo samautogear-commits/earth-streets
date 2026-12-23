@@ -192,13 +192,13 @@ func update(dt):
 	var near=car.global_position.distance_to(town.cam.global_position)
 	var inside=mine and not town.third and not town.play.drone and town.page!="photo"
 	var v=town.speed if mine else 0.
-	var slowing=mine and (v<last_speed-dt*3. or (Input.is_key_pressed(KEY_SPACE) and town.page==""))
+	var slowing=mine and (v<last_speed-dt*3. or (town.Keys.held("car","jump") and town.page==""))
 	last_speed=v
 	brake=move_toward(brake,1. if slowing else 0.,dt*9.)
 	parts.set_shader_parameter("brake",brake)
 	lens.set_shader_parameter("brake",brake)
 	parts.set_shader_parameter("reverse",1. if mine and v<-.2 else 0.)
-	parts.set_shader_parameter("beams",.8 if mine and town.life.rain_now>.3 else 0.)
+	parts.set_shader_parameter("beams",town.beams_now() if mine else 0.)
 	# Gauges
 	var mph=absf(v)*2.237
 	var gear=fmod(absf(v),14.)/14.

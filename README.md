@@ -18,7 +18,7 @@ An open world you can walk, drive, fly and ride through, built on real map data.
 
 Windows may say "Windows protected your PC", because the installer is not signed with a paid certificate. If you downloaded it from the page above, choose *More info*, then *Run anyway*.
 
-Prefer no installer? **Earth.Streets.2028.6.exe** on the same page is the whole game in one file.
+Prefer no installer? **Earth.Streets.2028.8.exe** on the same page is the whole game in one file.
 
 ## Controls
 
@@ -31,12 +31,24 @@ Prefer no installer? **Earth.Streets.2028.6.exe** on the same page is the whole 
 | T | Travel anywhere |
 | N / O | Radio / weather |
 | U | Sound settings |
-| H / Esc | Help / menu |
+| Hold left mouse | Mine: ground, grass, walls, trees, ore. With a gun or in the tank: fire |
+| Right mouse | Place a block. With a gun: aim |
+| C on foot | Crafting: pickaxes, torches, dynamite and more from what you mined |
+| **Space twice** | Fly. W goes where you look, Ctrl is faster, let go to hover, Space twice again to stop |
+| Esc | Pause; press again to go back, then resume |
+| I | Inventory |
+| Tab | Vehicles |
+| H | Every control, by group |
+| C | In a car: headlights automatic, on or off |
 | **L / Z / Q** | In the undercover car: police lights / siren / air horn |
 | W, mouse wheel | Plane: power, climb and descend |
 | E / Q | Helicopter: up and down. F high in the air jumps out, Space opens the parachute |
 
-The undercover 2011 Ford Crown Victoria Police Interceptor waits at the kerb by 100 York. Traffic pulls over for its police lights and siren. It has its own page in the menu (Tab), with buttons to drive it, call it over and switch its lights and siren. The menu also has an Avatar page for your own character.
+The undercover 2011 Ford Crown Victoria Police Interceptor waits at the kerb by 100 York. Traffic pulls over for its police lights and siren. It has its own page in the Vehicles menu (Tab), with buttons to drive it, call it over and switch its lights and siren. The menu also has an Avatar page for your own character.
+
+## Mining, vehicles and your character
+
+Everything can be dug away, from lawns and roads to the walls of buildings, with caves, coal, copper, iron, gold and diamonds below ground. The vehicles are real makes and models built from their published sizes. Crashes dent, wreck and blow them up. The Character page has builds, faces, hair, clothes, capes, masks, glasses and more.
 
 ## People, and the Blood setting
 
@@ -62,4 +74,4 @@ The game has a real-looking sky with sunlight that changes through the day, clou
 
 Map, terrain and weather credits: `work/york/Map credits.txt`.
 
-Ford, Crown Victoria and Police Interceptor are trademarks of Ford Motor Company. This is a fan-made game with no connection to Ford or to any police department.
+Ford, Crown Victoria and Police Interceptor are trademarks of Ford Motor Company. All other vehicle names and emblems belong to their owners too. This is a fan-made game with no connection to any car maker or police department.

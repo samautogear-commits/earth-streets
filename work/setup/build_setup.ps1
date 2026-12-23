@@ -3,7 +3,7 @@
 param([string]$Game,[string]$Out,[string]$Version)
 $ErrorActionPreference='Stop'
 $work=Split-Path $PSScriptRoot; $outputs=Join-Path (Split-Path $work) 'outputs'
-if(-not $Game){ $Game=Join-Path $outputs 'Earth Streets 2028.6.exe' }
+if(-not $Game){ $Game=Join-Path $outputs 'Earth Streets 2028.8.exe' }
 if(-not $Out){ $Out=Join-Path $outputs 'Earth-Streets-Setup.exe' }
 if(-not $Version){ $Version=[regex]::Match([IO.File]::ReadAllText((Join-Path $work 'york\updater.gd')),'const VERSION="([\d.]+)"').Groups[1].Value }
 $tmp=Join-Path ([IO.Path]::GetTempPath()) ('es-setup-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $tmp | Out-Null

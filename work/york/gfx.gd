@@ -23,6 +23,11 @@ var patch
 var ease=1.
 var ease_wait=6.
 var cost=12.
+# Choices on the Graphics page
+var blur=true
+var grain=true
+var counter=false
+var focus=0.
 func setup(owner):
 	town=owner
 	# Behind the interface, in front of the world.
@@ -66,6 +71,22 @@ func apply():
 	RenderingServer.directional_shadow_atlas_set_size(row[2],true)
 	town.sun.directional_shadow_max_distance=row[3]
 	town.env.ssil_enabled=row[5]
+	# Ultra only: light that bounces between buildings, and air you can see the sun in.
+	var all=level==3
+	town.env.sdfgi_enabled=all and town.room==null
+	town.env.sdfgi_use_occlusion=true
+	town.env.sdfgi_cascades=5
+	town.env.sdfgi_min_cell_size=.35
+	town.env.sdfgi_energy=1.
+	town.env.sdfgi_bounce_feedback=.45
+	town.env.volumetric_fog_enabled=all and town.room==null
+	town.env.volumetric_fog_density=.0016
+	town.env.volumetric_fog_albedo=Color(.92,.95,1.)
+	town.env.volumetric_fog_anisotropy=.62
+	town.env.volumetric_fog_length=180.
+	town.env.volumetric_fog_ambient_inject=.15
+	town.env.volumetric_fog_sky_affect=0.
+	pane.material.set_shader_parameter("grain",.012 if grain else 0.)
 	pane.material.set_shader_parameter("sharp",.32 if row[0]>=1. else .1)
 	shade()
 	probe_at=Vector3.INF
@@ -76,12 +97,15 @@ func cycle():
 	level=(level+1)%LEVELS.size()
 	apply()
 	return LEVELS[level]
-func pack(): return {"level":level,"blood":town.gore.blood,"told":town.gore.told}
+func pack(): return {"level":level,"blood":town.gore.blood,"told":town.gore.told,"blur":blur,"grain":grain,"counter":counter}
 func unpack(d):
 	if d is Dictionary:
 		level=clampi(int(d.get("level",2)),0,LEVELS.size()-1)
 		town.gore.set_blood(clampi(int(d.get("blood",0)),0,2))
 		town.gore.told=bool(d.get("told",false))
+		blur=bool(d.get("blur",true))
+		grain=bool(d.get("grain",true))
+		counter=bool(d.get("counter",false))
 	apply()
 func steady(dt):
 	var id=get_viewport().get_viewport_rid()
@@ -101,7 +125,39 @@ func scale():
 	v.scaling_3d_mode=Viewport.SCALING_3D_MODE_FSR if s<.995 else Viewport.SCALING_3D_MODE_BILINEAR
 	v.fsr_sharpness=1.1
 	v.scaling_3d_scale=minf(s,1.)
+var last_basis=Basis.IDENTITY
+var last_at=Vector3.ZERO
+var swing=Vector3.ZERO
+func film(dt):
+	# Light shafts from the low sun, and a trace of blur when the view swings or speeds.
+	var cam=town.cam
+	var b=cam.global_basis.orthonormalized()
+	var m=pane.material
+	var to=town.sun.global_basis.z
+	var low=1.-smoothstep(.35,.95,to.y)
+	var facing=(-b.z).dot(to)
+	var power=smoothstep(.30,.85,facing)*lerpf(.30,.85,low)*clampf(town.sun.light_energy/2.,0.,1.) if row[0]>.7 and town.room==null and town.sun.visible else 0.
+	if power>.004:
+		var size=Vector2(get_viewport().get_visible_rect().size)
+		m.set_shader_parameter("sun_at",cam.unproject_position(cam.global_position+to*900.)/size)
+	var tone=town.sun.light_color
+	m.set_shader_parameter("shaft",Vector3(tone.r,tone.g*.93,tone.b*.82)*power)
+	# Turning left moves the picture right.
+	var turn=last_basis.inverse()*b
+	var move=(cam.global_position-last_at).dot(-b.z)/maxf(dt,.004)
+	last_basis=b
+	last_at=cam.global_position
+	var shutter=clampf(.45*.0167/maxf(dt,.004),.15,.6)
+	var want=Vector3(turn.z.x*.42,turn.z.y*.75,clampf(absf(move)-9.,0.,70.)*.00085)*shutter
+	# A jump to another place is not movement.
+	if absf(move)>400. or turn.z.z<.93 or town.page!="" or row[0]<.7 or not blur: want=Vector3.ZERO
+	swing=swing.lerp(want.clamp(Vector3(-.035,-.035,0.),Vector3(.035,.035,.03)),.5)
+	m.set_shader_parameter("swing",swing)
 func update(dt):
+	film(dt)
+	var out=1. if town.page in ["pause","help","world","sound","map","credits"] or town.page=="grid" else 0.
+	focus=move_toward(focus,out,dt*7.)
+	pane.material.set_shader_parameter("soft",focus)
 	# No open sky to mirror indoors.
 	town.env.reflected_light_source=Environment.REFLECTION_SOURCE_SKY if town.room==null else Environment.REFLECTION_SOURCE_DISABLED
 	steady(dt)

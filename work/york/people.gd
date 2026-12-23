@@ -30,24 +30,27 @@ static func build(i,o={}):
 	var s="_1" if slim else "_0"
 	var a=posmod(i*7+3,6)+(6 if slim else 0)
 	var skin=tone(SKIN[o.get("skin",i*5%6)])
-	if own: a={0:3,1:1,2:0,3:2,4:4,5:5}[o.skin]+(6 if slim else 0)
+	if own:
+		skin=tone(o.skin_hex)
+		a=o.face+(6 if slim else 0)
 	if i%6 in [0,3] and not own: a=(8 if slim else 2) if i%4<2 else (7 if slim else 4)
 	var age=[.15,.45,.1,.95,.05,.55,.0,.1,.0,.75,.05,.35][a]
 	var hair=tone(HAIR[o.get("tint",5 if age>.7 else i*3%7)])
 	if not own and i%6 in [0,2,3]: hair=tone(HAIR[(i/6)%3 if (i/6)%3!=1 else 0])
+	if own: hair=tone(o.hair_hex)
 	var pants=tone(o.get("pants",PANTS[(i*7+i/4)%6]))
 	var top=tone(o.get("top",TOPS[(i*5+i/3)%12]))
-	var other=tone(TOPS[(i*7+4)%12]).lightened(.18)
+	var other=tone(o.other) if own else tone(TOPS[(i*7+4)%12]).lightened(.18)
 	var shoes=tone(o.get("shoes",SHOES[(i/2)%4]))
 	# Hair: 0 shaved, 1 cropped, 2 short, 3 curls, 4 bob, 5 long, 6 bun, 7 pony tail
 	var style
-	if own: style=[0,2,5,6][o.hair_style] if slim or o.hair_style!=1 else ([2,1,2,3][o.skin%4])
+	if own: style=o.style
 	elif slim: style=[5,4,7,3,6,5,7,2][(i/2)%8]
 	else: style=[2,1,2,0,3,2,1][(i/2)%7]
 	var hat=o.get("hat",TOPS[(i+3)%12] if i%9==3 else "")
 	if hat!="": style={0:0,1:1,2:1,3:1,4:4,5:5,6:4,7:7}[style]
-	var beard=float(o.get("beard",false)) if own else (0. if slim else [.08,.9,.14,.35,.06,.75,.2][(i/2)%7])
-	var seed_=fposmod(i*.377+(o.get("skin",0)*.13+o.get("tint",0)*.21 if own else 0.),1.)
+	var beard=o.beard if own else (0. if slim else [.08,.9,.14,.35,.06,.75,.2][(i/2)%7])
+	var seed_=fposmod(i*.377+(o.face*.13 if own else 0.),1.)
 	var lips=0. if not slim else [.55,.0,.85,.65,.0,.95][(i/2)%6]
 	var row=[]
 	var c=skin
@@ -55,10 +58,10 @@ static func build(i,o={}):
 	row.append(["head%d"%a,c,hair,[beard,0. if style==0 and slim else (.45 if style==0 else .95),seed_,.75 if slim else .25]])
 	# What the upper half wears
 	var top_kind
-	if own: top_kind=[3,5 if o.top.hash()%2==1 else 4,7][o.cut]
+	if own: top_kind=o.kind
 	else: top_kind=[3,5,6,7,3,9,4,6,3,7,5,3][(i*5+i/12)%12]
 	var plain=[0.,0.,0.,0.]
-	var pattern=0 if own else [0,1,3,0,0,4,3,0][(i*3+i/8)%8]
+	var pattern=o.pattern if own else [0,1,3,0,0,4,3,0][(i*3+i/8)%8]
 	var gear=func(l,pat=0): return [(l+1)/16.,pat/8.,seed_,0.]
 	var under_arm=2
 	match top_kind:
@@ -79,19 +82,21 @@ static func build(i,o={}):
 			row.append(["9"+s,top.darkened(.45),other,gear.call(4,3)])
 			row.append(["8"+s,other,top,plain])
 	row.append([str(under_arm)+s,skin,hair,[0.,0.,seed_,0.]])
+	if own and o.gloves!="": row[-1].append(tone(o.gloves))
 	# Lower half
-	var skirt=not own and slim and i%8 in [2,4]
-	var jeans=posmod(i*7+i/4,6) in [0,1,5] if not own else (o.pants in PANTS and PANTS.find(o.pants) in [0,1])
+	var skirt=slim and (o.legs>1 if own else i%8 in [2,4])
+	var jeans=posmod(i*7+i/4,6) in [0,1,5] if not own else o.legs==0
 	if skirt:
-		row.append(["12_1" if i%8==2 else "12b_1",pants if i%16<8 else top,other,[0.,(2 if i%3==0 else 0)/8.,seed_,0.]])
+		row.append(["12_1" if (o.legs==2 if own else i%8==2) else "12b_1",pants if i%16<8 else top,other,[0.,(2 if i%3==0 else 0)/8.,seed_,0.]])
 		row.append(["13_1",Color(.012,.012,.014),other,plain])
 	elif jeans: row.append(["10"+s,pants,other,gear.call(5)])
 	else: row.append(["11"+s,pants,other,gear.call(6)])
 	if not skirt and top_kind in [7,9]: row.append(["22"+s,tone("2a1a10"),other,plain])
 	# Shoes
 	var foot=[14,15]
-	if skirt or (not own and i%5==2) or (own and o.shoes=="4b3324"): foot=[18,17]
-	elif own and o.shoes=="1b1a1b" or (not own and i%4 in [0,1] and not jeans): foot=[16,17]
+	if own: foot=[[14,15],[16,17],[18,17]][o.foot]
+	elif skirt or i%5==2: foot=[18,17]
+	elif (not own and i%4 in [0,1] and not jeans): foot=[16,17]
 	var pale=shoes.get_luminance()>.2
 	row.append([str(foot[0])+s,shoes,other,plain])
 	row.append([str(foot[1])+s,Color(.62,.61,.58) if foot[1]==15 else Color(.02,.018,.016),other,plain])
@@ -143,6 +148,12 @@ static func meshes(rows):
 			var fill=PackedColorArray()
 			fill.resize(size)
 			fill.fill(r[1])
+			if r.size()>4:
+				# Gloves: whatever moves with the hands
+				for e in size:
+					var held=0.
+					for k in 4: if p[5][e*4+k] in [7,13]: held+=p[6][e*4+k]
+					if held>.35: fill[e]=r[4]
 			c.append_array(fill)
 			uv.append_array(p[2])
 			uv2.append_array(p[3])

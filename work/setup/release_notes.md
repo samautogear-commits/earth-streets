@@ -1,6 +1,6 @@
 **Developed by Sam Segal**
 
-New here? Download **Earth-Streets-Setup.exe** and run it. Already have the game? Press **Esc** and click the **Update** button at the top of the menu.
+New here? Download **Earth-Streets-Setup.exe** and run it. Already have the game? Press **Esc** and click the **Update** button (bottom right, or at the top in versions before 2028.7).
 
 ### New in 2028.9
 - **Multiplayer.** Start the game and you are in the shared world with everyone else who is playing. There is no code, no lobby and nothing to press. You arrive next to the others.

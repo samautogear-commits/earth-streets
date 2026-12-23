@@ -2,6 +2,11 @@
 
 New here? Download **Earth-Streets-Setup.exe** and run it. Already have the game? Press **Esc** and click the **Update** button (bottom right, or at the top in versions before 2028.7).
 
+### New in 2028.11
+- **Traffic stays on the bridges.** Cars and people crossing a bridge used to end up underneath it. Now they drive and walk over it, also on curved ramps and on twin bridges side by side.
+- **Cars look better up close:** open wheels with a dark inside, clearer gaps around the doors and hood, shaded wheel arches, a dark lower bumper lip and bright window trim on family cars.
+- **Fixed:** the game could crash at the moment it closed, after saving.
+
 ### New in 2028.10
 - **Walk straight into buildings.** No more "press F". Homes, shops, restaurants, banks, schools, clinics, churches and offices have furnished rooms, stairs, lamps and doors that swing open.
 - **People have lives.** Houses have people living in them. They walk to a shop, school or job, stay ten minutes, walk home and stay ten minutes there.

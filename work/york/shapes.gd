@@ -193,7 +193,7 @@ static func spec(d,name1=""):
 		"w":[[a,w*.965],[f,w],[(f+g)*.5,w*.982],[g,w*1.004],[b,w*.955]],
 		"top":[[a,d.hood]]+([] if sport else [[a+(d.cz-a)*.10,d.hood+up*(fall-.20)]])+[[a+(d.cz-a)*.30,d.hood+up*(fall+(0. if sport else .10))],[a+(d.cz-a)*.68,d.hood+up*lerpf(.88,.96,sq)],[d.cz,d.cowl],[0. if d.cz<-.1 else d.cz+.3,d.cowl+.012],[maxf(back-.1,d.cz+.6),d.deck+.015],[b,d.deck-.01]],
 		"roof":[[d.cz,d.cowl-.008],[lerpf(d.cz,d.g0,.5),d.cowl+glass*.56],[d.g0,d.H-crown*glass/.5],[d.g0+(d.g1-d.g0)*.38,d.H],[d.g1-(d.g1-d.g0)*.12,d.H-.012*glass/.5],[lerpf(d.g1,back,.42),lerpf(d.H,d.deck,.30)],[back,d.deck+.012]],
-		"glass":[d.g0,d.g1],"tumble":d.get("tum",.30),"spokes":d.get("spokes",5),"rim":"1d1f22" if d.has("dark") else "b2b5ba","top_speed":d.get("top",50.),"d":d,"name":name1}
+		"glass":[d.g0,d.g1],"tumble":d.get("tum",.30),"spokes":d.get("spokes",5),"rim":"1d1f22" if d.has("dark") else "8f9297","top_speed":d.get("top",50.),"d":d,"name":name1}
 	# How the two ends bow, lean and curl, and how far in from the tips that reaches.
 	var boxy=d.base in ["van","bus"] or sq>0
 	s.reach=[minf(.85,d.fo-d.r-.075),maxf(.04,minf(.85,b-g-d.r-.075))]

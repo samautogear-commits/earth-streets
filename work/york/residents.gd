@@ -327,10 +327,20 @@ func beside(v,d,now1):
 	return Vector3.ZERO
 func walk(w,r,p,d,dt,pace):
 	var v=ground(r,p,w.n.position.y)
+	var on=town.chunks[r.id][0].along_deck(p,d) if town.chunks.has(r.id) else null
+	if on!=null and on[0]>v.y+.3 and town.indoors.at(v)==null:
+		p=on[1]
+		v=town.relative(r.id)+Vector3(p.x,0,p.y)
+		v.y=on[0]
+		w.aside=Vector3.ZERO
+		set_down(w,p,v,d,dt,pace)
+		return
 	w.aside=w.get("aside",Vector3.ZERO).move_toward(beside(v,d,w.get("aside",Vector3.ZERO)),dt*2.4)
 	if w.aside.length_squared()>.0004:
 		p+=Vector2(w.aside.x,w.aside.z)
 		v=ground(r,p,w.n.position.y)
+	set_down(w,p,v,d,dt,pace)
+func set_down(w,p,v,d,dt,pace):
 	w.moving_at=(v-w.n.position)/maxf(dt,.001)
 	if w.moving_at.length_squared()>64.: w.moving_at=Vector3.ZERO
 	w.p=p

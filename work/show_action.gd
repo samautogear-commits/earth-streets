@@ -160,7 +160,11 @@ func drift():
 	var x=town.pos
 	key(KEY_W,false)
 	key(KEY_S,true)
-	while town.speed>.5: await process_frame
+	var was=town.speed
+	while town.speed>.5:
+		await process_frame
+		if was-town.speed>2.: print("INFO knock %.1f to %.1f after %.0f m  "%[was,town.speed,x.distance_to(town.pos)],near_by())
+		was=town.speed
 	ok("stops from 60 in 30 to 60 m",x.distance_to(town.pos)>28. and x.distance_to(town.pos)<62.,"%.0f m"%x.distance_to(town.pos))
 	key(KEY_S,false)
 	town.pos=l[0]
@@ -240,12 +244,23 @@ func crash():
 	await settle(.3)
 	await grab()
 	sheet("crash")
+func near_by()->String:
+	# What stands closest, for when a drive goes wrong: distance ahead and the kind of thing.
+	var out=[]
+	for d in town.traffic1.drivers:
+		if is_instance_valid(d.n) and d.n.position.distance_to(town.pos)<9.: out.append("traffic %.1f"%d.n.position.distance_to(town.pos))
+	for n in town.cars:
+		if is_instance_valid(n) and n.position.distance_to(town.pos)<9. and n.position.distance_to(town.pos)>.5: out.append("parked %.1f"%n.position.distance_to(town.pos))
+	return ", ".join(out)
 func tank():
 	var l=lane()
 	var n=ride(find("Tank"),l[0],l[1])
 	town.pitch=-.05
 	key(KEY_W,true)
-	await settle(15.)
+	var from=town.pos
+	for k in 15:
+		await settle(1.)
+		print("INFO tank ",k+1," s  %.0f mph  %.0f m  "%[town.speed*2.237,from.distance_to(town.pos)],near_by())
 	ok("tank top speed about 35 mph",town.speed>10. and town.speed<17.,"%.0f mph"%(town.speed*2.237))
 	key(KEY_W,false)
 	await grab()

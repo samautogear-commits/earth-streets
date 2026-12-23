@@ -138,6 +138,27 @@ func deck(p:Vector2,below:float,rail=false)->float:
 		var y=lerpf(d[3],d[4],clampf(t,0.,1.))
 		if y<=below and y>best: best=y
 	return best
+func along_deck(p:Vector2,dir:Vector2,mid=null)->Variant:
+	# The bridge that carries somebody going this way: [height, place between its railings], or nothing.
+	# mid: the middle of the road, which tells twin bridges side by side apart.
+	var best=null
+	var least=INF
+	if mid==null: mid=p
+	for k in deck_cells.get(Vector2i(floori(p.x/40.),floori(p.y/40.)),[]):
+		var d=decks[k]
+		var ab=(d[1]-d[0]).normalized()
+		if absf(ab.dot(dir))<.8: continue
+		var t=(p-d[0]).dot(ab)/maxf(.0001,d[0].distance_to(d[1]))
+		if t<-.12 or t>1.12: continue
+		var off=ab.cross(p-d[0])
+		if absf(off)>d[2]+1.6: continue
+		var y=lerpf(d[3],d[4],clampf(t,0.,1.))
+		var far=absf(ab.cross(mid-d[0]))+absf(clampf(t,0.,1.)-t)*d[0].distance_to(d[1])
+		if far>=least: continue
+		least=far
+		var room=maxf(.1,d[2]-.65)
+		best=[y,p+Vector2(-ab.y,ab.x)*(clampf(off,-room,room)-off)]
+	return best
 func carve():
 	# Lays rivers and lakes into the ground: the bed goes down with the distance from the bank,
 	# and the old surface is kept as the water level. Only the wet cells are visited.

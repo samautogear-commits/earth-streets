@@ -4007,6 +4007,8 @@ func _exit_tree():
 	indoors.finish()
 	if play.thinker.is_started(): play.thinker.wait_to_finish()
 	if grass_worker.is_started(): grass_worker.wait_to_finish()
+	# The muzzle flash hangs on a gun only while one is held. Left over, it crashed the game as it closed.
+	if arms.glow.get_parent()==null: arms.glow.free()
 
 var traffic1=preload("res://traffic.gd").new()
 var props

@@ -115,7 +115,9 @@ func start(d):
 			d.on=false
 			return
 	d.dir=p[1]
-	seat(d.n,at,atan2(-p[1].x,-p[1].y))
+	d.n.position.y=town.land_y(at)
+	at=carried(c,d,at)
+	seat(d.n,at,atan2(-p[1].x,-p[1].y),at.y!=0.)
 	d.n.visible=true
 func lane_point(c,d):
 	var a=c.verts[d.path[0]]
@@ -243,7 +245,8 @@ func drive(d,dt):
 	if move.length()>.004: d.dir=d.dir.lerp(move.normalized(),1.-exp(-dt*7.)).normalized()
 	# Sliding to the edge must not leave the nose pointing at the kerb.
 	if d.aside>.01 and d.dir.dot(here[1])>.6: d.dir=d.dir.lerp(here[1],1.-exp(-dt*(6.+16.*d.aside))).normalized()
-	seat(d.n,town.relative(d.id)+Vector3(d.p.x,0,d.p.y),atan2(-d.dir.x,-d.dir.y))
+	var at=carried(c,d,town.relative(d.id)+Vector3(d.p.x,0,d.p.y))
+	seat(d.n,at,atan2(-d.dir.x,-d.dir.y),at.y!=0.)
 func around(d,me,dir,dt):
 	# Somebody lies on the road: stop, wait a moment, then steer slowly past.
 	var want=99.
@@ -269,7 +272,17 @@ func around(d,me,dir,dt):
 	if not near: d.pause=0.
 	d.dodge=move_toward(d.get("dodge",0.),goal,dt*(1.3 if near else .8)*clampf(d.v*.6,.25,1.))
 	return want
-func seat(n,at,yaw):
+func carried(c,d,at):
+	# On a stretch of road that is a bridge, the deck of that very bridge.
+	var l=link_to(c,d.path[0],d.path[1])
+	if l==null or not l[3]: return at
+	var q=at-town.relative(d.id)
+	var a=c.verts[d.path[0]]
+	var b=c.verts[d.path[1]]
+	var on=c.along_deck(Vector2(q.x,q.z),a.direction_to(b),Geometry2D.get_closest_point_to_segment(Vector2(q.x,q.z),a,b))
+	if on!=null: at.y=maxf(on[0],town.land_y(at))
+	return at
+func seat(n,at,yaw,deck=false):
 	# Rest all four wheels on the slope.
 	var f=Vector3(-sin(yaw),0,-cos(yaw))*1.4
 	var r=Vector3(f.z,0,-f.x)*.55
@@ -277,8 +290,19 @@ func seat(n,at,yaw):
 	var h=(at.y if at.y!=0. else n.position.y)+1.3
 	var a=town.road_y(at+f,h)
 	var b=town.road_y(at-f,h)
+	var left=town.road_y(at-r,h)
+	var right=town.road_y(at+r,h)
+	if deck:
+		# A wheel just past the edge of a curved ramp still rests on the ramp.
+		if absf(a-at.y)>.9: a=at.y
+		if absf(b-at.y)>.9: b=at.y
+		if absf(left-at.y)>.5: left=at.y
+		if absf(right-at.y)>.5: right=at.y
 	n.position=Vector3(at.x,(a+b)*.5,at.z)
-	n.rotation=Vector3(atan2(a-b,2.8),yaw,atan2(town.road_y(at-r,h)-town.road_y(at+r,h),1.54)*1.)
+	n.rotation=Vector3(atan2(a-b,2.8),yaw,atan2(left-right,1.54))
+func over(c,w):
+	var l=link_to(c,w.a,w.b)
+	return l!=null and l[3]
 func stroll(w,dt):
 	var c=town.chunks[w.id][0]
 	if w.cross!=null:
@@ -295,13 +319,15 @@ func stroll(w,dt):
 		a=c.verts[w.a]
 		b=c.verts[w.b]
 	var d=a.direction_to(b)
-	place(w,a+d*w.s+Vector2(-d.y,d.x)*w.side,d*w.way,dt)
+	place(w,a+d*w.s+Vector2(-d.y,d.x)*w.side,d*w.way,dt,over(c,w))
 	w.step+=dt*w.pace*4.1
 	stride(w,.42)
-func place(w,p,d,dt):
+func place(w,p,d,dt,bridge=false):
+	var on=town.chunks[w.id][0].along_deck(p,d,Geometry2D.get_closest_point_to_segment(p,town.chunks[w.id][0].verts[w.a],town.chunks[w.id][0].verts[w.b])) if bridge else null
+	if on!=null: p=on[1]
 	w.p=p
 	var at=town.relative(w.id)+Vector3(p.x,0,p.y)
-	at.y=town.road_y(at,w.n.position.y+1.)
+	at.y=maxf(on[0],town.land_y(at)) if on!=null else town.road_y(at,w.n.position.y+1.)
 	w.moving_at=(at-w.n.position)/maxf(dt,.001)
 	if w.moving_at.length_squared()>64.: w.moving_at=Vector3.ZERO
 	w.n.position=at
@@ -370,6 +396,8 @@ func open(c,w,q):
 	if c.built(q) or q.x<1. or q.y<1. or q.x>c.side-1. or q.y>c.side-1.: return false
 	var at=town.relative(w.id)+Vector3(q.x,0,q.y)
 	at.y=w.n.position.y
+	# On a bridge: never over the railing.
+	if at.y>town.land_y(at)+1.5 and c.deck(q,at.y+1.)<at.y-1.: return false
 	return not town.thin_hit(at,.25) and town.parked_at(at,.25)==null
 func flee(w,dt):
 	var c=town.chunks[w.id][0]

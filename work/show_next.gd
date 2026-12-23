@@ -1066,3 +1066,120 @@ func leak():
 	await settle(.4)
 	await grab(960,540)
 	sheet("leak", 2)
+func crossing():
+	# Cars sent over every road bridge in reach, and cars that first appear on one.
+	pose_at(24,14,2.4)
+	await until(28,func(): return town.chunks.size()>=9)
+	var tr=town.traffic1
+	town.set_process(false)
+	var bad=[]
+	var n=0
+	var late=[]
+	for id in town.chunks:
+		var c=town.chunks[id][0]
+		for v in c.verts.size():
+			for l in c.links[v]:
+				if not l[3] or l[2]<0 or n>=60: continue
+				n+=1
+				for appear in [false,true]:
+					var d=tr.drivers[0]
+					d.id=id
+					d.path=[v,l[0]]
+					var size=c.verts[v].distance_to(c.verts[l[0]])
+					d.on=true
+					d.v=9.
+					d.aside=0.
+					d.stuck=0.
+					# Before: standing on the ground far below, like a car taken from elsewhere.
+					d.n.position=Vector3(0,town.land_y(town.relative(id)+Vector3(c.verts[v].x,0,c.verts[v].y))-(20. if appear else 0.),0)
+					var worst=0.
+					var jump=0.
+					var last=null
+					for k in 24:
+						d.s=size*(k/24.) if not appear else size*(.4+k/80.)
+						var p=tr.lane_point(c,d)
+						var at2=tr.carried(c,d,town.relative(id)+Vector3(p[0].x,0,p[0].y))
+						tr.seat(d.n,at2,atan2(-p[1].x,-p[1].y),at2.y!=0.)
+						var best1=c.along_deck(p[0],p[1],c.verts[v]+p[1]*d.s)
+						var top=best1[0] if best1!=null else -9999.
+						var ground=town.land_y(d.n.position)
+						if top>ground+.5: worst=maxf(worst,absf(d.n.position.y-top))
+						if last!=null: jump=maxf(jump,absf(last-d.n.position.y))
+						last=d.n.position.y
+					if worst>.7 or (not appear and jump>1.5): bad.append([id,v,l[0],"appears" if appear else "drives","off deck",snappedf(worst,.01),"jump",snappedf(jump,.01),"long",snappedf(size,.1)])
+	for b in bad.slice(0,14): print("SAY ",b)
+	ok("traffic stays on the bridges",bad.is_empty() and n>0,[n,"bridge pieces",bad.size(),"wrong"])
+	# People on foot, on both sides of the same bridges.
+	var off=0
+	var steps=0
+	var w=tr.walkers[0]
+	for id in town.chunks:
+		var c=town.chunks[id][0]
+		for v in c.verts.size():
+			for l in c.links[v]:
+				if not l[3] or steps>1500: continue
+				w.id=id
+				w.a=v
+				w.b=l[0]
+				w.way=1.
+				w.cross=null
+				w.trim0=0.
+				w.trim1=0.
+				w.pace=1.4
+				w.fear=0.
+				var size=c.verts[v].distance_to(c.verts[l[0]])
+				for side1 in [-1.,1.]:
+					w.side=side1*(l[1]*.5+1.4)
+					w.n.position.y=0.
+					for k in range(1,10):
+						w.s=size*k*.1
+						tr.stroll(w,.001)
+						if w.cross!=null: break
+						var on=c.along_deck(w.p,c.verts[v].direction_to(c.verts[l[0]]),c.verts[v].lerp(c.verts[l[0]],k*.1))
+						if on==null: continue
+						steps+=1
+						if absf(w.n.position.y-on[0])>.4 and on[0]>town.land_y(w.n.position)+.3:
+							off+=1
+							if off<6: print("SAY walker ",[id,v,l[0],"y",w.n.position.y,"deck",on[0],"any",c.deck(w.p,9999.),"land",town.land_y(w.n.position)])
+	ok("people stay on the bridges",off==0 and steps>50,[steps,"steps",off,"wrong"])
+func portrait():
+	# The Crown Vic and three ordinary cars from a few steps away, large.
+	pose_at(24,14,2.4)
+	town.hour=9.6
+	await settle(1.5)
+	var cam=Camera3D.new()
+	town.add_child(cam)
+	cam.environment=town.env
+	cam.fov=34
+	cam.near=.05
+	town.ui.visible=false
+	var vic=town.my_vic()
+	var shots=[]
+	if vic!=null: shots.append(vic)
+	var names=MOST_TEXT.split(";") if MOST_TEXT!="" else ["","",""]
+	var seen={}
+	for i in town.fleet.size():
+		if town.mode(i)!=0 or seen.has(town.fleet[i][1]) or not town.fleet[i][1] in ["sedan","sport","wagon","pickup","hatch"]: continue
+		seen[town.fleet[i][1]]=true
+		shots.append(i)
+	for s in shots.slice(0,4):
+		var n
+		if s is int:
+			var at=Vector3(town.pos.x+1.5,0,town.pos.z-9.)
+			at.y=town.land_y(at)+.02
+			n=town.customize(s,at,.65+PI)
+			print("SAY ",town.fleet[s])
+		else: n=s.n if "n" in s else s
+		await settle(.3)
+		for back in 2:
+			if back: n.rotate_y(PI)
+			cam.look_at_from_position(n.global_transform*Vector3(2.9 if back==0 else -2.9,1.35,-4.6 if back==0 else 4.6),n.global_transform*Vector3(0,.62,0))
+			cam.current=true
+			await settle(.2)
+			await grab(1100,620)
+		if s is int:
+			town.cars.pop_back()
+			town.types.pop_back()
+			town.rotors.pop_back()
+			n.queue_free()
+	sheet("portrait",2)

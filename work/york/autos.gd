@@ -387,7 +387,12 @@ func cabin():
 	if d.get("kit",[]).has("windows") or (tall=="van" and d.seats==2): 
 		stripe("house",Vector2(1.0,.012),Vector2(1.0,.44),.12,SKIN,5 if fine else 1,.0105)
 	if fine and d.base!="bus":
-		stripe("house",Vector2(z0+.22,.02),Vector2(minf(a,z1-.05),.02),.016 if not d.has("chrome") else .022,CHROME if d.has("chrome") else BLACK,18,.013)
+		var bright=d.has("chrome") or (d.base in ["sedan","wagon","suv"] and not d.has("dark") and not d.get("clad",0))
+		var sash=[Color(.60,.61,.63,0),.92,.22] if bright else BLACK
+		stripe("house",Vector2(z0+.22,.02),Vector2(minf(a,z1-.05),.02),.016 if not bright else .021,sash,18,.013)
+		if bright: stripe("house",Vector2(g0+.05,.418),Vector2(minf(g1,s.side[1]+.02),.418),.011,sash,steps,.0165)
+		# Rubber between the front and rear door glass
+		if d.has("doors")==false and s.doors.size()>2: stripe("house",Vector2(s.doors[1],.012),Vector2(s.doors[1],.41),.014,BLACK,6,.0125)
 	mirrors()
 func mirrors():
 	if not fine: return
@@ -455,11 +460,11 @@ func shut_lines():
 	var d=s.d
 	var arch=s.wheel[1]-s.r[1]-.075
 	for z in s.doors:
-		if z>arch and z<s.wheel[1]+s.r[1]+.07: stripe("body",Vector2(arch,.32),Vector2(z,.6),.0055,BLACK,10,.0022)
-		if z<=arch or z>=s.wheel[1]+s.r[1]+.07: stripe("body",Vector2(z,.09),Vector2(z,.6),.0055,BLACK,14,.0022)
-		if z>arch and z<s.wheel[1]+s.r[1]+.07: stripe("body",Vector2(arch,.1),Vector2(arch,.32),.0055,BLACK,8,.0022)
+		if z>arch and z<s.wheel[1]+s.r[1]+.07: stripe("body",Vector2(arch,.32),Vector2(z,.6),.0085,BLACK,10,.0022)
+		if z<=arch or z>=s.wheel[1]+s.r[1]+.07: stripe("body",Vector2(z,.09),Vector2(z,.6),.0085,BLACK,14,.0022)
+		if z>arch and z<s.wheel[1]+s.r[1]+.07: stripe("body",Vector2(arch,.1),Vector2(arch,.32),.0085,BLACK,8,.0022)
 	var last=minf(s.doors.back(),arch)
-	stripe("body",Vector2(s.doors[0],.1),Vector2(last,.1),.0055,BLACK,10,.0022)
+	stripe("body",Vector2(s.doors[0],.1),Vector2(last,.1),.0085,BLACK,10,.0022)
 	stripe("body",Vector2(s.wheel[0]+s.r[0]+.09,.03),Vector2(arch-.01,.03),.050,TRIM if d.get("clad",0) or not d.has("dark") else BLACK,12,.006)
 	# Fuel flap
 	if d.get("grille","")!="none" and d.base not in ["bus","van"] and not d.has("bed"):
@@ -483,11 +488,11 @@ func trimmings():
 	var f0=s.wheel[0]-s.r[0]-.075
 	var r1=s.wheel[1]+s.r[1]+.075
 	if f0-a>.16: 
-		stripe("body",Vector2(f0,.40),Vector2(lerpf(f0,a,.80),.50),.0060,BLACK,10,.0020)
+		stripe("body",Vector2(f0,.40),Vector2(lerpf(f0,a,.80),.50),.0080,BLACK,10,.0020)
 		var p=body(lerpf(f0,a,.52),.33)
 		for f in [-1.,1.]: ball(Vector3(f*(p.x+.001),p.y,p.z),Vector3(.014,.026,.115),[Color(.80,.26,.02,0),0.,.12],10,6,.6)
 	if b-r1>.16:
-		stripe("body",Vector2(r1,.40),Vector2(lerpf(r1,b,.80),.50),.0060,BLACK,10,.0020)
+		stripe("body",Vector2(r1,.40),Vector2(lerpf(r1,b,.80),.50),.0080,BLACK,10,.0020)
 		var p=body(lerpf(r1,b,.52),.33)
 		for f in [-1.,1.]: ball(Vector3(f*(p.x+.001),p.y,p.z),Vector3(.014,.026,.115),[TAIL[0],0.,.12],10,6,.6)
 func cladding():
@@ -510,7 +515,11 @@ func cladding():
 				var out={0.:-.03,.15:.022 if on else .006,.8:.016 if on else .004,1.:-.002}[k]
 				q.append(Vector3(side_at(z,maxf(y,s.low+.03))+out,y,z))
 			rows.append(q)
-		both(rows,TRIM if on else SKIN,Vector3(0,.4,s.wheel[i]))
+		if on or not fine: both(rows,TRIM if on else SKIN,Vector3(0,.4,s.wheel[i]))
+		else:
+			# The turned-in edge lies in the shade of the arch; only the lip is painted.
+			both(rows.map(func(q): return q.slice(0,2)),BLACK,Vector3(0,.4,s.wheel[i]))
+			both(rows.map(func(q): return q.slice(1)),SKIN,Vector3(0,.4,s.wheel[i]))
 func chair(p,w=.50,high=.66):
 	# Cushion, bolsters, back and head restraint.
 	ball(p+Vector3(0,-.02,0),Vector3(w*.80,.19,.50),CLOTH,14,8,.55)
@@ -960,6 +969,7 @@ func nose():
 	else:
 		var sporty=d.base in ["mid","coupe","muscle"] or d.has("dark")
 		var top1=minf(y0+F*(.40 if sporty else .30),(g[0].y-.045) if g!=null else 9.)
+		if fine and not sporty: face([Vector2(-w*.66,low+.055),Vector2(w*.66,low+.055),Vector2(w*.72,y0-.022),Vector2(-w*.72,y0-.022)],TRIM,false,.005,18,3,false)
 		if top1-y0>.03:
 			hole([P.call(0.,y0-.012),P.call(.56,y0-.012),P.call(.50,top1),P.call(0.,top1)],false,.05,mesh,0.,true)
 			if sporty: hole([P.call(.63,y0+.005),P.call(.92,y0+.02),P.call(.93,minf(y1-.16,y0+F*.55)),P.call(.69,minf(y1-.18,y0+F*.42))],false,.05,mesh,0.)
@@ -981,7 +991,7 @@ func nose():
 	if chrome!=0 or d.base in ["pickup","van","truck","suv","sedan","hatch","wagon","city"]:
 		plate(y0+F*.12 if d.base!="bus" else y0+F*.2,false,.030 if chrome!=2 else .085)
 	if fine:
-		stripe("body",Vector2(a+.30,.68),Vector2(d.cz,.68),.0055,BLACK,14,.0018)
+		stripe("body",Vector2(a+.30,.68),Vector2(d.cz,.68),.0085,BLACK,14,.0018)
 		if d.cz-a>.9: wipers()
 func plate(y,back,lift=.016):
 	if not fine: return
@@ -1480,7 +1490,8 @@ func wheel(p,r,out,width=.0):
 	var dark1=[Color(.045,.046,.05,0),.6,.42]
 	if d.get("chrome",0)==2: rim=CHROME
 	# Rolled lip and deep barrel
-	grid(lathe(c,[Vector2(f*.90,rr*1.03),Vector2(f*1.00,rr*1.02),Vector2(f*1.01,rr*.985),Vector2(f*.92,rr*.955),Vector2(f*.55,rr*.93),Vector2(-f*.4,rr*.90)],rim,n),rim,c-Vector3(f*4,0,0))
+	grid(lathe(c,[Vector2(f*.90,rr*1.03),Vector2(f*1.00,rr*1.02),Vector2(f*1.01,rr*.985),Vector2(f*.92,rr*.955),Vector2(f*.84,rr*.94)],rim,n),rim,c-Vector3(f*4,0,0))
+	if fine: grid(lathe(c,[Vector2(f*.84,rr*.94),Vector2(f*.55,rr*.93),Vector2(-f*.4,rr*.90)],dark1,n),dark1,c-Vector3(f*4,0,0))
 	if not fine:
 		grid(lathe(c,[Vector2(f*.7,rr*.94),Vector2(f*.86,.001)],rim,n),[Color(s.rim,0.).darkened(.5),.6,.4],c-Vector3(f*4,0,0))
 		return

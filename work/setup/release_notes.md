@@ -2,6 +2,15 @@
 
 New here? Download **Earth-Streets-Setup.exe** and run it. Already have the game? Press **Esc** and click the **Update** button at the top of the menu.
 
+### New in 2028.9
+- **Multiplayer.** Start the game and you are in the shared world with everyone else who is playing. There is no code, no lobby and nothing to press. You arrive next to the others.
+- **You see each other** walk, drive, fly and shoot, with your own character and name above your head.
+- **One world.** What anyone digs or builds is there for everybody, and it is still there next time. Time of day and weather are shared too.
+- **You can hurt each other,** with guns, blasts and cars. Turn that off on the Multiplayer page.
+- **Multiplayer page:** press **Esc**, then **Multiplayer**, to change your name, see who is playing and jump to them, or switch it off and play alone.
+- The server is run by the maker of the game. When it is not on, you play alone and the game joins by itself once it is back. Traffic and people on foot differ for each player.
+- **Fixed:** getting out of a wide plane could leave you stuck inside it.
+
 ### New in 2028.8
 - **Mine and build everything.** Dig up lawns, roads and the walls of buildings, explore caves, and find coal, copper, iron, gold and diamonds. Press **C** on foot to craft.
 - **Fly like a superhero.** Press **Space twice** to fly, let go to hover, and press Space twice again to stop.

@@ -602,10 +602,17 @@ func bullet(dir,k,harm):
 	var hit=first_hit(from,dir,420.)
 	var struck=town.gore.shot_at(from,dir,hit.far+.01,town.gun) if town.room==null else -1.
 	var tip=town.hand.global_transform*muzzle
+	var him=town.net.target(from,dir,struck if struck>=0. else hit.far)
+	if him!=null: struck=him[1]
 	var far=struck if struck>=0. else hit.far
 	var end=from+dir*far
 	if k!=2 or randf()<.4:
 		if far>6. and (k!=9 or true): act.puff(3,tip+(end-tip).normalized()*2.,(end-tip).normalized()*320.,.010,0.,minf(.16,maxf(.02,(far-3.)/320.)))
+	town.net.shot(tip,end)
+	if him!=null:
+		town.net.shot_player(him[0],harm*.8,dir)
+		marker(false)
+		return
 	if struck>=0.:
 		marker(town.gore.last_dead)
 		return

@@ -18,7 +18,7 @@ An open world you can walk, drive, fly and ride through, built on real map data.
 
 Windows may say "Windows protected your PC", because the installer is not signed with a paid certificate. If you downloaded it from the page above, choose *More info*, then *Run anyway*.
 
-Prefer no installer? **Earth.Streets.2028.8.exe** on the same page is the whole game in one file.
+Prefer no installer? **Earth.Streets.2028.9.exe** on the same page is the whole game in one file.
 
 ## Controls
 
@@ -45,6 +45,10 @@ Prefer no installer? **Earth.Streets.2028.8.exe** on the same page is the whole 
 | E / Q | Helicopter: up and down. F high in the air jumps out, Space opens the parachute |
 
 The undercover 2011 Ford Crown Victoria Police Interceptor waits at the kerb by 100 York. Traffic pulls over for its police lights and siren. It has its own page in the Vehicles menu (Tab), with buttons to drive it, call it over and switch its lights and siren. The menu also has an Avatar page for your own character.
+
+## Playing together
+
+The game joins the shared world by itself when the server is on. **Esc**, then **Multiplayer**, shows who is playing, lets you change your name or jump to somebody, and switches multiplayer off. The server and the other players receive what they need to show you: where you are in the game, your character, vehicle, shots, digging and building, and the name you pick.
 
 ## Mining, vehicles and your character
 

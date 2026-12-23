@@ -227,6 +227,32 @@ func remember(c):
 	var t=town.tile_coord(p)
 	if not regions.has(t): regions[t]=PackedVector3Array()
 	regions[t].append(p-town.relative(t))
+	town.net.dug(t,p-town.relative(t))
+func dug_by_others(t,list):
+	# Blocks another player has taken out. The same block is never counted twice.
+	var here=town.chunks.has(t) and not waiting.has(t)
+	if not regions.has(t): regions[t]=PackedVector3Array()
+	var all=regions[t]
+	if here:
+		for p in list:
+			var c=cell(p+town.relative(t))
+			if air.has(c): continue
+			all.append(p)
+			air[c]=true
+			cols[Vector2i(c.x,c.z)]=true
+			expose(c)
+			paint_mask(c)
+			stale=true
+	else:
+		var seen={}
+		for p in all: seen[Vector3i((p*2.).round())]=true
+		for p in list:
+			var k=Vector3i((p*2.).round())
+			if seen.has(k): continue
+			seen[k]=true
+			all.append(p)
+		if absi(t.x-town.anchor.x)<=4 and absi(t.y-town.anchor.y)<=4: waiting[t]=true
+	regions[t]=all
 func expose(c):
 	if open.has(c): return
 	open[c]=true
@@ -578,6 +604,7 @@ func placed(b):
 	t.tween_callback(func():
 		if not is_instance_valid(n): return
 		var at=n.position+Vector3.UP*.5
+		for q in town.builds: if q[0]==n: town.net.unbuilt(q)
 		town.builds=town.builds.filter(func(q): return q[0]!=n)
 		n.queue_free()
 		town.action1.explode(at,1.25)

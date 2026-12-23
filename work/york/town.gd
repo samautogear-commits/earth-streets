@@ -204,6 +204,8 @@ func vehicle(p,k,c,a=0.0,npc=false,kind=""):
 	elif k==1: Planes.fit(self,n,rotor,c,kind if kind!="" else "plane trainer")
 	else: Copters.fit(self,n,rotor,c,kind)
 	if not npc:
+		# What it takes to build the same one in another player's game.
+		n.set_meta("made",[k,str(c),str(n.get_meta("model",kind))])
 		cars.append(n)
 		types.append(k)
 		rotors.append(rotor)
@@ -236,6 +238,7 @@ var drv=preload("res://drv.gd").new()
 var arms=preload("res://arms.gd").new()
 var flying=preload("res://flying.gd").new()
 var mine=null
+var net=preload("res://net.gd").new()
 var reliefs=[preload("res://surf_road_r.webp"),preload("res://surf_walk_r.webp"),preload("res://surf_brick_r.webp"),preload("res://relief3.png")]
 var cloud_shift=0.
 func _ready():
@@ -350,6 +353,8 @@ func _ready():
 	mine=preload("res://mine.gd").new()
 	add_child(mine)
 	mine.setup(self)
+	add_child(net)
+	net.setup(self)
 	if checking: flight_check()
 	else: resume_game()
 	park_vic()
@@ -789,7 +794,7 @@ func drive(dt):
 		drv.step(dt)
 		return
 	drv.ride=-1
-	var key=not edit.visible and page==""
+	var key=not edit.visible and page=="" and net.down<=0.
 	var mode1=mode_now()
 	var w=Keys.axis(mode1,"ahead","back") if key else 0.0
 	var turn=Keys.axis(mode1,"left","right") if key else 0.0
@@ -967,6 +972,7 @@ func _process(delta):
 		cooldown-=dt
 		arms.update(dt)
 		action1.rattle(cam)
+		net.sway(cam)
 		hurt_flash=maxf(0.,hurt_flash-dt*.8)
 		ttl-=dt
 		last_save+=dt
@@ -1566,7 +1572,9 @@ func open_sound(): show_page("sound")
 func fullscreen():
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 func undo():
-	if builds.size(): builds.pop_back()[0].queue_free()
+	if builds.size():
+		net.unbuilt(builds.back())
+		builds.pop_back()[0].queue_free()
 func flip(d):
 	var count=36 if tab==3 else 20
 	offset=clampi(offset+count*d,0,count*maxi(0,int((filtered.size()-1)/count)))
@@ -1682,7 +1690,9 @@ func _input(e):
 		"job": play.menu_job()
 		"weather": note("Weather   •   "+life.cycle())
 		"radio": play.tune(play.station+1)
-		"horn": play.honk()
+		"horn":
+			play.honk()
+			net.horn()
 		"beams":
 			beams_mode=(beams_mode+1)%3
 			note("Headlights   •   "+["Automatic","On","Off"][beams_mode])
@@ -1767,6 +1777,7 @@ func draw_ui():
 	arms.draw(ui)
 	mine.draw(ui)
 	play.draw_hud()
+	net.hud()
 	var ask=hint_now()
 	if ride<0 and gun<0 and not skateboard and play.chute==0 and aboard==null: draw_bar()
 	if ask.size(): menus.prompt(ask[0],ask[1])
@@ -3157,8 +3168,10 @@ func edit_block(button):
 	if button==2 and can_add:
 		build(cursor,selection)
 		action1.play("place")
+		net.built(builds.back())
 		mine.placed(builds.back())
 	elif button==1 and target>=0:
+		net.unbuilt(builds[target])
 		builds.pop_at(target)[0].queue_free()
 		action1.play("break",null,-4.)
 		input_delay=.25
@@ -3978,6 +3991,7 @@ func borrow(spot):
 	var model=car[2].get_meta("model",car[3])
 	car[2].queue_free()
 	var n=vehicle(car[0],0,car[4],car[1],false,model)
+	n.set_meta("bare",true)
 	for i in fleet.size():
 		if mode(i)==0 and (fleet[i][0]==model or car_kind(fleet[i][1],i)==model) and fleet[i][1] not in ["bike","scooter","touring","quad","tank"]:
 			n.set_meta("catalog",i)

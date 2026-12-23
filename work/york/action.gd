@@ -268,6 +268,9 @@ func impact(at,normal,what,power=1.):
 func explode(at,power=1.,skip=null,cause=""):
 	# power 1 is a car. Everything close is thrown, broken or set alight.
 	var reach=7.*sqrt(power)
+	town.net.boom(at,power,cause)
+	var before=town.net.booming
+	town.net.booming=true
 	play("blast",at,9.,rng.randf_range(.88,1.08)/pow(power,.12))
 	var far=town.cam.global_position.distance_to(at)
 	shake=minf(1.6,shake+power*1.5*clampf(1.-far/(60.*sqrt(power)),0.,1.))
@@ -310,6 +313,7 @@ func explode(at,power=1.,skip=null,cause=""):
 			if l!=null: push(l,(q.normalized()+Vector3.UP*.7)*k*9.*power/maxf(.4,l.m),e.n.position+Vector3(rng.randf_range(-1,1),.2,rng.randf_range(-1,1)))
 		hurt(e,minf(k*110.*power,38. if mine and cause=="crash" else 900.),at)
 	if town.mine!=null and power>=.9 and cause!="crash": town.mine.blast(at,1.6+power*.9)
+	town.net.booming=before
 # ---- Which vehicles are here ----
 func around(at,reach):
 	# Every vehicle whose middle lies within reach: traffic, parked cars, yours, aircraft and wrecks.
@@ -329,6 +333,7 @@ func around(at,reach):
 				if town.kerbside.has(spot) and town.kerbside[spot][0].distance_squared_to(at)<far: out.append({"n":town.kerbside[spot][2],"kind":"parked","spot":spot})
 	for l in loose:
 		if l.kind=="parked" and l.n.position.distance_squared_to(at)<far: out.append({"n":l.n,"kind":"loose"})
+	out.append_array(town.net.vehicles(at,far))
 	return out
 func place_of(e):
 	if e.kind=="parked":
@@ -336,6 +341,7 @@ func place_of(e):
 		return q[0]
 	return e.n.position
 func speed_of(e):
+	if e.kind=="remote": return town.net.speed_of(e.n)
 	if e.n.has_meta("L"): return e.n.get_meta("L").v
 	if e.kind=="driver": return Vector3(e.d.dir.x,0,e.d.dir.y)*e.d.v
 	if e.kind=="mine": return town.drv.v
@@ -353,7 +359,7 @@ func loosen(e):
 		l.asleep=false
 		l.still=0.
 		return l
-	if e.kind=="mine": return null
+	if e.kind in ["mine","remote"]: return null
 	var l=Loose.new()
 	var v=speed_of(e)
 	if e.kind=="parked":
@@ -510,6 +516,10 @@ func strength_of(n):
 func hurt(e,amount,at,cause=""):
 	var n=e.n
 	if amount<=0. or n.get_meta("burnt",false): return
+	if e.kind=="remote":
+		town.net.hurt_car(n,amount,at,cause)
+		if amount>6.: dent(n,at,clampf(amount*.0042,.05,.36))
+		return
 	var hp=n.get_meta("hp",strength_of(n))-amount
 	n.set_meta("hp",hp)
 	if amount>6.: dent(n,at,clampf(amount*.0042,.05,.36))

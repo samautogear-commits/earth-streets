@@ -656,6 +656,12 @@ func draw_mini():
 		if n.position.distance_to(town.pos)<190.: mini.draw_circle(spin*Vector2(n.position.x,n.position.z),3.5,GOLD)
 	for t in town.life.trains:
 		if t.path.size(): mini.draw_circle(spin*Vector2(t.cars[0].position.x,t.cars[0].position.z),4.,Color(.95,.55,.35))
+	for o in town.net.others.values():
+		if o.s.size()!=14: continue
+		var p=spin*Vector2(o.pos.x,o.pos.z)
+		p=p.clamp(Vector2(8,8),s-Vector2(8,8))
+		mini.draw_circle(p,6.,Color(.05,.08,.09))
+		mini.draw_circle(p,4.5,Color(town.net.COLOURS[o.id%8]))
 	if goal!=Vector3.INF:
 		var q=spin*Vector2(goal.x,goal.z)
 		q=q.clamp(Vector2(9,9),s-Vector2(9,9))

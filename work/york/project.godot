@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="Earth Streets 2028"
-run/main_scene="res://town.tscn"
+run/main_scene="res://boot.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Earth Streets Planet"
 config/icon="res://mark.svg"

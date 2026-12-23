@@ -6,7 +6,7 @@ const TEXT="eef2f3"
 const MUTED="93a0a7"
 const DARK="11161a"
 const VIC=-7
-const PAUSE=[["Resume","resume","Back to the street"],["Vehicles","vehicles","Every car, bike, truck, plane and helicopter on one stage"],["Travel","travel","Any address or city on Earth"],["Weapons","weapons","Choose what you carry"],["Character","character","Face, hair and clothes"],["World and jobs","world","Time of day, weather, radio, work and tools"],["Controls","controls","Every key, grouped by what you are doing"],["Graphics","graphics","Picture quality and display"],["Audio","audio","Volume for each kind of sound, and speakers"],["Save game","save","Your place, money and things are also saved as you play"],["Save and quit","quit","Close Earth Streets"]]
+const PAUSE=[["Resume","resume","Back to the street"],["Multiplayer","online","Who is playing with you, and your name"],["Vehicles","vehicles","Every car, bike, truck, plane and helicopter on one stage"],["Travel","travel","Any address or city on Earth"],["Weapons","weapons","Choose what you carry"],["Character","character","Face, hair and clothes"],["World and jobs","world","Time of day, weather, radio, work and tools"],["Controls","controls","Every key, grouped by what you are doing"],["Graphics","graphics","Picture quality and display"],["Audio","audio","Volume for each kind of sound, and speakers"],["Save game","save","Your place, money and things are also saved as you play"],["Save and quit","quit","Close Earth Streets"]]
 const KINDS=["All","Cars","Bikes","Trucks","Planes","Jets","Helicopters","Other"]
 const ROW=29.
 const SHOWN=15
@@ -124,6 +124,7 @@ func input(e):
 	var here=where()
 	var code=Keys.of(e)
 	var typing=town.edit.has_focus() and e is InputEventKey
+	if here=="online" and town.net.typing: return town.net.input(e,code,"")
 	if code==KEY_ESCAPE:
 		town.back()
 		return true
@@ -151,6 +152,7 @@ func input(e):
 		"controls":
 			if what=="tap" and over(Rect2(1104,30,134,36)): open("credits")
 		"craft": craft_input(what)
+		"online": town.net.input(e,code,what)
 		"credits","photo","items": pass
 		_: return false
 	return true
@@ -163,6 +165,7 @@ func draw():
 		"world": world_draw()
 		"controls": controls_draw()
 		"craft": craft_draw()
+		"online": town.net.draw()
 		_: return false
 	if said_time>0.:
 		var w=wide(said,16)+36.
@@ -173,7 +176,7 @@ func _process(dt):
 	said_time-=dt
 	garage_update(dt)
 # --- pause
-func pause_row(i): return Rect2(42,132+i*42+(10 if i>0 else 0)+(10 if i>8 else 0),360,38)
+func pause_row(i): return Rect2(42,132+i*42+(10 if i>0 else 0)+(10 if i>9 else 0),360,38)
 func update_row(): return Rect2(918,640,320,38)
 func pause_input(what):
 	if what=="before": at=posmod(at-1,PAUSE.size())

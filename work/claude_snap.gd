@@ -16,7 +16,7 @@ func settle(limit=30000):
 	var end=Time.get_ticks_msec()+limit
 	while Time.get_ticks_msec()<end:
 		await process_frame
-		var done=not town.tile_worker.is_started()
+		var done=town.makers.is_empty()
 		for id in town.demands:
 			if not town.chunks.has(id): done=false
 		if done: break
@@ -71,7 +71,7 @@ func run():
 	# stutter while the surrounding tiles arrive
 	var worst=[]
 	var end=Time.get_ticks_msec()+30000
-	while Time.get_ticks_msec()<end and (town.chunks.size()<9 or town.tile_worker.is_started()):
+	while Time.get_ticks_msec()<end and (town.chunks.size()<9 or not town.makers.is_empty()):
 		var t=Time.get_ticks_usec()
 		await process_frame
 		worst.append((Time.get_ticks_usec()-t)/1000.)

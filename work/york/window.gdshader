@@ -18,7 +18,7 @@ void vertex(){
 	who=floor(vec2(at.x*1.7+at.z*2.3,at.y*1.3));
 }
 void fragment(){
-	if(torn(spot,wn,1.))discard;
+	if(torn(spot,wn,1.)||open_house(spot))discard;
 	vec3 c=vec3(.03);
 	if(front>.5){
 		vec3 t=normalize((VIEW_MATRIX*MODEL_MATRIX*vec4(1.,0.,0.,0.)).xyz);

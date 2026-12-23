@@ -215,7 +215,7 @@ func motion(dt):
 	know_land(dt)
 	traffic1.update(dt)
 
-var savefile="user://earth-streets-2028-8.save"
+var savefile="user://earth-streets-2028-10.save"
 var life=preload("res://life.gd").new()
 var play=preload("res://play.gd").new()
 var updater=preload("res://updater.gd").new()
@@ -237,6 +237,13 @@ var action1=preload("res://action.gd").new()
 var drv=preload("res://drv.gd").new()
 var arms=preload("res://arms.gd").new()
 var flying=preload("res://flying.gd").new()
+var breaks=preload("res://breaks.gd").new()
+var swim=preload("res://swim.gd").new()
+var indoors=preload("res://indoors.gd").new()
+var residents=preload("res://residents.gd").new()
+var dark_level=0.
+func gap2(w): return w[0].get_center().distance_to(Vector2(pos.x,pos.z))
+func dark_now(): return dark_level
 var mine=null
 var net=preload("res://net.gd").new()
 var reliefs=[preload("res://surf_road_r.webp"),preload("res://surf_walk_r.webp"),preload("res://surf_brick_r.webp"),preload("res://relief3.png")]
@@ -330,6 +337,10 @@ func _ready():
 	drv.setup(self)
 	arms.setup(self)
 	flying.setup(self)
+	breaks.setup(self)
+	swim.setup(self)
+	indoors.setup(self)
+	residents.setup(self)
 	planet_start()
 	add_child(life)
 	life.setup(self)
@@ -601,6 +612,53 @@ func ground(p):
 		if absf(d.x)<3.16 and d.z>=0 and d.z<12.35:
 			return maxf(land_y(p),york_ground(8.34,4.55).y+.273-.061*d.z)
 	return land_y(p)
+func roof_edge(w,q):
+	# How low the feet can be here and still step onto this building's roof.
+	if w.size()<6 or w[5]==null: return w[2]
+	return minf(w[2],roof_top(w,q)-.65)
+func roof_top(w,q):
+	# The height of the roof above this spot, along its real slope.
+	if w.size()<6 or w[5]==null: return w[2]
+	var s=w[5]
+	return s[4]+s[5]*clampf(1.-absf((q-s[0]).dot(s[2]))/s[3].y,0.,1.)
+func wall_gap(p):
+	# Distance to the nearest wall that is in the way; below zero inside one. Also the way out.
+	var best=[INF,Vector2.ZERO,null]
+	var q=Vector2(p.x,p.z)
+	var list=nearby_shapes(p)
+	if absf(p.x-york.x)<410 and absf(p.z-york.z)<410: list=list+york_lots
+	for w in list:
+		if p.y+.02>=roof_edge(w,q) or p.y+1.7<=w[1] or not w[0].grow(1.).has_point(q): continue
+		var gap=INF
+		var near=q
+		for k in w[3].size():
+			var at=Geometry2D.get_closest_point_to_segment(q,w[3][k-1],w[3][k])
+			if at.distance_to(q)<gap:
+				gap=at.distance_to(q)
+				near=at
+		var in1=Geometry2D.is_point_in_polygon(q,w[3])
+		if in1: gap=-gap
+		if gap<best[0]: best=[gap,(near-q).normalized() if in1 else (q-near).normalized(),w]
+	return best
+var caught=0.
+func shake_free(dt):
+	# Never stay stuck in a wall or on the edge of a roof.
+	if indoors.at(pos)!=null:
+		indoors.unstick(dt)
+		return
+	if mine.open_near(pos): return
+	var g=wall_gap(pos)
+	if g[2]==null or g[0]>=.32:
+		caught=0.
+		return
+	caught+=dt
+	var top=roof_top(g[2],Vector2(pos.x,pos.z))
+	if top-pos.y<1.3 and g[0]<.1:
+		pos.y=top
+		vy=0.
+		return
+	var push=g[1]*minf(.34-g[0],dt*(3.+caught*6.))
+	pos+=Vector3(push.x,0,push.y)
 func blocked(p):
 	return solid_at(p,.32 if ride<0 else 1.03)
 func solid_at(p,radius):
@@ -613,14 +671,17 @@ func solid_at(p,radius):
 	if room==null:
 		if ride<0 and action1.touching(p,radius*.8): return true
 		if not chunks.has(tile_coord(p)) and (ride<0 or types[ride]==0): return true
-		if mine!=null and mine.open_near(p):
+		var home1=indoors.hit(p,radius) if ride<0 else -1
+		if home1==1: return true
+		if home1==0: pass
+		elif mine!=null and mine.open_near(p):
 			if mine.solid(p,radius): return true
 		else:
 			if p.y+.65<land_y(p): return true
 			if absf(p.x-york.x)<410 and absf(p.z-york.z)<410 and york_hit(p,radius): return true
 			var q=Vector2(p.x,p.z)
 			for w in nearby_shapes(p):
-				if p.y<w[2] and p.y+1.7>w[1] and w[0].grow(radius).has_point(q) and york_distance(q,w)<radius: return true
+				if p.y<w[2] and p.y+1.7>w[1] and w[0].grow(radius).has_point(q) and york_distance(q,w)<radius and p.y+.02<roof_edge(w,q): return true
 	for b in builds:
 		var d=p-b[0].position
 		if d.y> -1.64 and d.y<.98 and abs(d.x)<.48+radius and abs(d.z)<.48+radius: return true
@@ -667,8 +728,6 @@ func action():
 		if pos.distance_to(inside+Vector3(3.9,0,-2.8))<2.05: return "browse shelf"
 		return "go outside"
 	if life.train_near(pos)!=null: return "board train"
-	var door=entrance() if not mine.open.has(mine.cell(pos+Vector3.UP*.6)) else null
-	if door!=null and (nearest()<0 or pos.distance_to(cars[nearest()].position)>2.55): return "enter building"
 	var j=nearest()
 	if j>=0: return ["drive","fly","hover"][types[j]]
 	if parked_at(pos,1.5)!=null: return "drive"
@@ -677,7 +736,6 @@ func action():
 	return ""
 func interact():
 	match action():
-		"enter building": enter_room(entrance())
 		"go outside": leave_room()
 		"browse shelf":
 			var item=stock[(stock_start+stock_idx)%stock.size()]
@@ -794,6 +852,7 @@ func drive(dt):
 		drv.step(dt)
 		return
 	drv.ride=-1
+	if ride<0 and room==null and not skateboard and swim.step(dt): return
 	var key=not edit.visible and page=="" and net.down<=0.
 	var mode1=mode_now()
 	var w=Keys.axis(mode1,"ahead","back") if key else 0.0
@@ -803,6 +862,7 @@ func drive(dt):
 	if ride<0:
 		var landed=pos.y<=floor_y+.01
 		step=(forward()*w+Vector3.UP.cross(forward())*turn).normalized()*(8 if key and Keys.held("foot","run") else 4.6)*dt
+		step*=swim.wade(dt,step.length()) if room==null else 1.
 		foot_sound(step.length(),landed)
 		step+=fling*dt
 		fling=fling.move_toward(Vector3.ZERO,dt*(5. if landed else 1.5)*3.)
@@ -811,11 +871,12 @@ func drive(dt):
 			start_jump=elapsed
 			action1.play("step_hard",null,-20.,.8)
 		vy-=14*dt
-		if vy>0. and mine.low_roof(pos): vy=0.
+		if vy>0. and (indoors.low(pos) or indoors.at(pos)==null and mine.low_roof(pos)): vy=0.
 		if skateboard:
 			speed=move_toward(speed,15*w,dt*(7 if w!=0 else 1.5))
 			step=forward()*speed*dt+Vector3.UP.cross(forward())*turn*dt*4
 	pos.y=clampf(pos.y+vy*dt,floor_y,15000)
+	if ride<0 and room==null: shake_free(dt)
 	if ride<0 and room==null and mine.open_near(pos) and mine.solid(pos,.26) and not mine.solid_at(pos+Vector3.UP):
 		# Caught on the edge just stepped off: slide clear of it.
 		pos.x=move_toward(pos.x,roundf(pos.x),dt*3.5)
@@ -940,7 +1001,9 @@ func aim_cam():
 			if blocked(q):
 				cam.position=focus+line*((j-1)/18.0)
 				break
-	hand.visible=gun>=0 and not skateboard and ride<0 and page=="" and not third and not flying.on
+	if swim.on and ride<0 and rider.visible and not flying.on: swim.pose(rider,get_process_delta_time())
+	swim.see(cam)
+	hand.visible=gun>=0 and not skateboard and ride<0 and page=="" and not third and not flying.on and not swim.on
 func _process(delta):
 	var dt=minf(delta,.05)
 	if not shutting_down: stream_step()
@@ -994,8 +1057,8 @@ func _process(delta):
 	sun.shadow_opacity=1.-.7*grey
 	sun.visible=light>.001
 	# Moonlight: the sky alone leaves the ground black at night.
-	env.ambient_light_color=Color(.44,.50,.66)
-	env.ambient_light_sky_contribution=lerpf(1.,.25,dusk)
+	env.ambient_light_color=Color(.60,.59,.57).lerp(Color(.44,.50,.66),dusk)
+	env.ambient_light_sky_contribution=lerpf(.48,.25,dusk)
 	env.ambient_light_energy=lerpf(.72,.58,dusk)*lerpf(1.,1.28,grey)+life.flash*.9*(.4+dusk)
 	env.background_energy_multiplier=1.
 	# Eyes adapt after dark.
@@ -1019,6 +1082,7 @@ func _process(delta):
 	RenderingServer.global_shader_parameter_set("cloud_shift",fmod(elapsed*.0022,400.))
 	gfx.update(dt)
 	RenderingServer.global_shader_parameter_set("night",dusk)
+	dark_level=dusk
 	sfx()
 	drv.traffic_sound(dt)
 	if page=="" and ride<0 and not skateboard and gun<0: aim_build()
@@ -1036,6 +1100,7 @@ func label(x,y,t,size=19,c="ffffff",bold=false):
 
 const catalog=preload("res://catalog.gd").data
 const fleet=catalog.fleet
+const Items=preload("res://items.gd")
 const bag=catalog.bag
 const lime="d2ff37"
 const dark="12171b"
@@ -1050,7 +1115,9 @@ func paint(i):
 	var own=Real.colour(fleet[i][0])
 	if own!="": return own
 	var tag=fleet[i][2].get_slice("-",fleet[i][2].get_slice_count("-")-1)
-	return {"arctic":"dce9ee","coast":"2aa9bb","dawn":"ee8456","sunset":"ec5628","forest":"457757","midnight":"28334e","rescue":"f6472b","graphite":"343c48","horizon":"ffbd32","island":"00c997","metro":"8660d4","sport":gold,"sky":"70b4df"}.get(tag,finishes[i%10])
+	return {"arctic":"dce9ee","coast":"2aa9bb","dawn":"ee8456","sunset":"ec5628","forest":"457757","midnight":"28334e","rescue":"f6472b","graphite":"343c48","horizon":"ffbd32","island":"00c997","metro":"8660d4","sport":gold,"sky":"70b4df"}.get(tag,finishes[i%10] if mode(i)!=0 or fleet[i][1] in ["bike","quad","buggy"] else SHOWROOM[i%SHOWROOM.size()])
+# Colours cars really leave the factory in.
+const SHOWROOM=["8c1a1f","b4b9bd","1c3557","e4e6e4","14161a","555b61","28453a","7d3a22","bfb39c","2f5478","6b7278","3a1a20"]
 func mode(i):
 	var fam=fleet[i][1]
 	return 2 if fam.begins_with("heli") else (1 if fam.begins_with("plane") or fam=="jet" else 0)
@@ -1186,58 +1253,7 @@ func combat_on():
 	return gun<0 or ride>=0 or skateboard or flying.on
 const material_colors={"red":"c65041","blue":"3872b4","green":"539659","gold":"e5b452","iron":"b8c3cb","diamond":"52d2cf","pink":"e287a3","orange":"ff9332","white":"ebe8db","black":"30313a","copper":"cb8053","stone":"878884","oak":"ad8056","wood":"b0794d","glass":"65afcb","grass":"6c9240","sand":"d1b77f","dirt":"966342","water":"376ca9","quartz":"e7e0ca","snow":"eeffff","brick":"ab5336","coal":"2a3238","lapis":"345ea4","emerald":"44ba71"}
 func prop(n,i):
-	var entry=bag[i-6]
-	var c=finishes[entry[0].hash()%10]
-	var name1=entry[0].to_lower()
-	for tag in material_colors:
-		if name1.contains(tag): c=material_colors[tag]
-	if name1=="armadillo": armadillo(n)
-	elif name1=="armadillo scute":
-		for j in 5: shape(Vector3(0,.18+j*.092,j*.035),Vector3(.93-j*.068,.19,.65),"b3865f" if j%2 else "815438",n,1)
-	elif "egg" in name1:
-		shape(Vector3(0,.54,0),Vector3(.76,1.07,.76),c,n,1)
-		for j in 10:
-			shape(Vector3(.35*sin(j*2),.54+.19*sin(j*3),.35*cos(j*2)),Vector3(.14,.13,.14),finishes[(i+2)%10],n,1)
-	elif entry[1]=="Mobs":
-		animal(n,i,c)
-	elif "sword" in name1 or "axe" in name1 or "shovel" in name1 or "hoe" in name1 or "stick" in name1:
-		shape(Vector3(0,.51,0),Vector3(.09,.99,.104),wood,n)
-		shape(Vector3(0,.92,0),Vector3(.75,.13,.14),c,n)
-		if "sword" in name1: shape(Vector3(0,1.32,0),Vector3(.17,.82,.1),c,n)
-		elif "axe" in name1: shape(Vector3(.3,.86,0),Vector3(.23,.37,.12),c,n)
-	elif "door" in name1 or "sign" in name1 or "banner" in name1:
-		shape(Vector3(0,.6,0),Vector3(.12,1.2,.12),wood,n)
-		shape(Vector3(0,1,0),Vector3(.95,1.05,.11),c,n)
-	elif "orchid" in name1 or "flower" in name1 or "sapling" in name1 or "tulip" in name1 or "seeds" in name1:
-		shape(Vector3(0,.44,0),Vector3(.09,.84,.09),"407842",n)
-		for j in 5: shape(Vector3(.23*cos(j*1.26),.88+.23*sin(j*1.26),0),Vector3(.32,.32,.32),c,n,1)
-	elif "boat" in name1:
-		shape(Vector3(0,.31,0),Vector3(1.5,.55,.92),wood,n,1)
-		shape(Vector3(0,.58,0),Vector3(1.24,.09,.72),c,n,1)
-	elif "pot" in name1 or "bottle" in name1 or "bucket" in name1:
-		shape(Vector3(0,.37,0),Vector3(.77,.74,.77),c,n,2)
-		shape(Vector3(0,.76,0),Vector3(.89,.12,.89),white,n,2)
-	elif "apple" in name1 or "fruit" in name1 or "melon" in name1:
-		shape(Vector3(0,.51,0),Vector3(.94,.94,.94),red if "apple" in name1 else c,n,1)
-		shape(Vector3(0,1.02,0),Vector3(.085,.24,.085),wood,n)
-		shape(Vector3(.13,1.08,0),Vector3(.32,.18,.16),mint,n,1)
-	elif entry[1]=="Blocks" or "planks" in name1 or "block" in name1 or "log" in name1 or "slab" in name1 or "stairs" in name1 or "ore" in name1:
-		var half="stairs" in name1 or "slab" in name1
-		shape(Vector3(0,.25 if half else .5,0),Vector3(1,.5 if half else 1,1),c,n)
-		if "stairs" in name1: shape(Vector3(0,.75,-.25),Vector3(1,.5,.5),c,n)
-		if "ore" in name1:
-			for j in 5: shape(Vector3(.32*sin(j*4),.55+.31*cos(j*4),.5),Vector3(.17,.19,.06),finishes[i%10],n)
-	else:
-		shape(Vector3(0,.17,0),Vector3(.79,.34,.79),ink,n,2)
-		shape(Vector3(0,.69,0),Vector3(.73,.78,.73),c,n,1+i%3)
-	wrap_texture(n,i)
-	var badge=Label3D.new()
-	n.add_child(badge)
-	badge.text=entry[0]
-	badge.position.y=1.87
-	badge.pixel_size=.0045
-	badge.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-	badge.visibility_range_end=14
+	Items.put(n,bag[i-6],i)
 var checking=OS.get_cmdline_user_args().has("--flight-check")
 func save_game():
 	if checking and not savefile.ends_with("city-qa.bin"): return
@@ -1252,6 +1268,7 @@ func save_game():
 func resume_game():
 	var path=savefile
 	# First start: carry on from the older game, whose own save is only read, never written.
+	if not FileAccess.file_exists(path) and path.ends_with("2028-10.save"): path="user://earth-streets-2028-8.save"
 	if not FileAccess.file_exists(path) and path.ends_with("2028-8.save"): path="user://earth-streets-2028.save"
 	if not FileAccess.file_exists(path) and path.ends_with("2028.save"): path="user://earth-streets-2027.save"
 	if not FileAccess.file_exists(path) and path.ends_with("2027.save"): path="user://planet.save"
@@ -1510,8 +1527,8 @@ func choose(row,right=false):
 		2:
 			if ride>=0: travel(pos+forward()*2.8,yaw)
 			skateboard=false
-			equip(i)
-			note(row[0])
+			carry(i)
+			note(row[0]+"   •   Slot "+str(active_slot+1)+"   •   Scroll the wheel to switch")
 		3:
 			selection=i
 			equip(-1)
@@ -1655,15 +1672,17 @@ func _input(e):
 	var act=Keys.hit(code,groups,shift)
 	if play.drone and act not in ["drone","photo","hud","weather","radio","pause"]: return
 	if play.chute>0 and act in ["use","skate","place","runway","job","travel","vehicles","inventory","weapons"]: return
-	var free=ride<0 and gun<0 and not skateboard and play.chute==0 and aboard==null
+	var hands=ride<0 and not skateboard and play.chute==0 and aboard==null
+	var free=hands and gun<0
 	if ride<0 and code==KEY_SPACE and aboard==null and play.chute==0 and not play.drone: flying.tap()
 	match act:
 		"craft": if free: mine.craft()
 		"place": if free: edit_block(2)
 		"remove": if free: edit_block(1)
 		"pick": if free: edit_block(3)
-		"slot": if ride<0: pack_select(code-KEY_1)
-		"slot_back","slot_next": if free: pack_select(posmod(active_slot+(-1 if act=="slot_back" else 1),9))
+		"slot": if hands: pack_select(code-KEY_1)
+		"slot_back","slot_next": if hands: pack_select(posmod(active_slot+(-1 if act=="slot_back" else 1),9))
+		"faster","slower": flying.gear(1 if act=="faster" else -1)
 		"up","down":
 			if code<0 and ride>=0 and types[ride]==2: rotor_lift=1.0 if act=="up" else -1.0
 		"climb","sink":
@@ -1779,7 +1798,8 @@ func draw_ui():
 	play.draw_hud()
 	net.hud()
 	var ask=hint_now()
-	if ride<0 and gun<0 and not skateboard and play.chute==0 and aboard==null: draw_bar()
+	if ride<0 and not skateboard and play.chute==0 and aboard==null: draw_bar()
+	if ride<0 and flying.on: flying.draw(ui)
 	if ask.size(): menus.prompt(ask[0],ask[1])
 	if ttl>0 and message!="" and message.length()<114:
 		var w1=ThemeDB.fallback_font.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
@@ -2081,16 +2101,22 @@ var bank_angle=0.0
 var spin=0.0
 func support(p):
 	var base=ground(p)
-	if mine!=null and room==null: base=mine.base(p,base)
+	if room==null: base=maxf(base,road_y(p,p.y+(.6 if ride<0 else 1.4)))
+	var home1=indoors.floor_at(p) if room==null and ride<0 else null
+	if home1!=null and home1>-9000.: base=home1
+	elif mine!=null and room==null and base<=land_y(p)+.6: base=mine.base(p,base)
+	if home1==null and room==null and ride<0: base=maxf(base,indoors.step_at(p))
 	for b in builds:
 		var d=p-b[0].position
 		if d.y>=.98 and absf(d.x)<.76 and absf(d.z)<.76: base=maxf(base,b[0].position.y+1)
 	if absf(p.x-york.x)<410 and absf(p.z-york.z)<410:
 		for w in york_lots:
 			if w[2]>base and w[2]<=p.y+.21 and w[0].has_point(Vector2(p.x,p.z)) and Geometry2D.is_point_in_polygon(Vector2(p.x,p.z),w[3]) and not (mine!=null and mine.gone(p,w[2])): base=w[2]
-	if room==null:
+	if room==null and home1==null:
 		for w in nearby_shapes(p):
-			if w[2]<=p.y+.18 and w[2]>base and w[0].grow(.28).has_point(Vector2(p.x,p.z)) and york_distance(Vector2(p.x,p.z),w)<.28 and not (mine!=null and mine.gone(p,w[2])): base=w[2]
+			var top=w[2]
+			if w.size()>5 and w[5]!=null: top=roof_top(w,Vector2(p.x,p.z))
+			if top<=p.y+(.18 if top==w[2] else .68) and top>base and w[0].grow(.1).has_point(Vector2(p.x,p.z)) and york_distance(Vector2(p.x,p.z),w)<.1 and not (mine!=null and mine.gone(p,top)): base=top
 	return base
 func body_hits(p):
 	if blocked(p) or life.hits_train(p+Vector3.UP): return true
@@ -2290,6 +2316,13 @@ func pack_models():
 		else: continue
 		var root=node(Vector3((j%9-4)*2,4-int(j/9)*2,0),display_models)
 		var item=node(Vector3.ZERO,root)
+		if i>=GUN:
+			var size1=gun_length(i-GUN)
+			gun_body(item,i-GUN)
+			item.position=Vector3(0,.045,(size1-(0 if int((i-GUN)/50) in [0,5,8] else .24))*.5)
+			root.rotation=Vector3(.15,-1.21,.07)
+			root.scale=Vector3.ONE*minf(3.4,1.75/(size1+.24))
+			continue
 		if i<6:
 			build(Vector3.ZERO,i)
 			var made=builds.pop_back()[0]
@@ -2300,7 +2333,7 @@ func pack_models():
 			if model is Label3D: model.visible=false
 			elif model is MeshInstance3D: bounds=bounds.merge(model.transform*model.get_aabb())
 		item.position=-bounds.get_center()
-		root.rotation=Vector3(.33,-.53,0) if i==7 or (i>=6 and bag[i-6][0] in ["Dolphin","Salmon","Turtle","Chicken","Bee","Axolotl"]) else Vector3(.33,2.6,0)
+		root.rotation=Vector3(.36,2.6,0) if i<6 else Vector3(-.36,2.6,0)
 		root.scale=Vector3.ONE*1.37/maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
 	studio.render_target_update_mode=SubViewport.UPDATE_ONCE
 func pack_cell(p):
@@ -2312,12 +2345,29 @@ func pack_id(j):
 	if j<0: return -1
 	if j>=36: return quick[j-36]
 	return filtered[offset+j][1] if offset+j<filtered.size() else -1
+# Guns share the nine quick slots with everything else. In a slot, a gun is GUN plus its number.
+const GUN=100000
 func pack_select(slot):
-	building=true
 	active_slot=slot
-	selection=quick[slot]
-	equip(-1)
+	var i=quick[slot]
+	building=i<GUN
+	if building: selection=i
+	equip(-1 if building else i-GUN)
 	close()
+func carry(i):
+	# Puts a gun in the bar. It never pushes out another gun while there is any other slot to use.
+	var slot=quick.find(GUN+i)
+	if slot<0:
+		slot=active_slot
+		for k in 9:
+			if quick[(active_slot+k)%9]<GUN:
+				slot=(active_slot+k)%9
+				break
+		quick[slot]=GUN+i
+	active_slot=slot
+	building=false
+	equip(i)
+	bar_icons()
 func pack_click(e):
 	var j=pack_cell(e.position)
 	var idx=pack_id(j)
@@ -2362,7 +2412,13 @@ func draw_pack():
 	if dragging>=0: j=dragging
 	var i=pack_id(j)
 	box(876,177,355,444,"212c32",10)
-	if i>=0:
+	if i>=GUN:
+		label(899,212,"WEAPON",15,lime,true)
+		ui.draw_texture_rect_region(studio.get_texture(),Rect2(935,211,224,224),Rect2(j%9*120,int(j/9)*120,120,120))
+		label(899,455,gun_name(i-GUN).left(28),18,white,true)
+		menus.text(899,515,"Click to hold it",15,"c3ccd0")
+		menus.text(899,543,"Drag it to another quick slot",15,"c3ccd0")
+	elif i>=0:
 		var row=entries[3][i]
 		label(899,212,row[2].to_upper()+"     /     "+str(i+1),15,lime,true)
 		ui.draw_texture_rect_region(studio.get_texture(),Rect2(935,211,224,224),Rect2(j%9*120,int(j/9)*120,120,120))
@@ -2418,6 +2474,43 @@ func york_hit(p,radius):
 		if p.y<w[2] and p.y+1.7>w[1] and w[0].grow(radius).has_point(q) and york_distance(q,w)<=radius: return true
 	return false
 const york_facing_guess=.915
+func lobby(poly,roof,high,h,way):
+	var axis=Vector2(1,0)
+	var best=0.
+	for i in poly.size():
+		var e=poly[i]-poly[i-1]
+		if e.length()>best:
+			best=e.length()
+			axis=e.normalized()
+	var across=axis.orthogonal()
+	var lo=Vector2.INF
+	var hi=-Vector2.INF
+	for p in poly:
+		var q=Vector2(p.dot(axis),p.dot(across))
+		lo=lo.min(q)
+		hi=hi.max(q)
+	var half=(hi-lo)*.5
+	var centre=axis*(lo.x+hi.x)*.5+across*(lo.y+hi.y)*.5
+	if half.y>half.x:
+		var t=axis
+		axis=across
+		across=-t
+		half=Vector2(half.y,half.x)
+	var turn=Basis(Vector3.UP,.915)
+	var o=way+turn*Vector3(.83,0,0)
+	var wall=0
+	var gap=INF
+	var at1=Vector2.ZERO
+	for i in poly.size():
+		var q=Geometry2D.get_closest_point_to_segment(Vector2(o.x,o.z),poly[i-1],poly[i])
+		if q.distance_to(Vector2(o.x,o.z))<gap:
+			gap=q.distance_to(Vector2(o.x,o.z))
+			wall=i
+			at1=q
+	var out=(poly[wall]-poly[wall-1]).normalized().orthogonal()
+	if out.dot(Vector2(turn.z.x,turn.z.z))<0: out=-out
+	return {"poly":poly,"mid":centre,"area":half.x*half.y*4.,"roof":roof,"h":h,"floors":12,"rows":12,"axis":axis,"across":across,"centre":centre,"half":half,"rise":0.,"r":.1,"front":wall,"reverse":Geometry2D.is_polygon_clockwise(poly),
+		"high":high,"shed":false,"ridged":false,"cellw":3.3,"brick":true,"lip":0.,"tone":.9,"seed":100,"storey":3.04,"drop":.35,"use":["flats","100 York"],"shop":false,"entry":[at1,out,high+.02,"plain",wall],"step_to":way.y+.273,"glass":[poly[wall-1].distance_to(Vector2(way.x,way.z))-3.05,poly[wall-1].distance_to(Vector2(way.x,way.z))+3.05]}
 func york_town():
 	var walls_st=SurfaceTool.new()
 	walls_st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2448,6 +2541,12 @@ func york_town():
 		var home=h==37
 		var peak=2.4 if not home and bounds.size.length()<31 else 0.0
 		york_lots.append([bounds,low,roof+peak,poly])
+		var way=york_ground(8.34,4.55)
+		var info={}
+		if home:
+			# The same record as every other building, so its rooms, walls and floors work alike.
+			info=lobby(poly,roof,high,h,way)
+			york_lots[-1].append_array([origin_id,null,info])
 		var tint=Color("cda9a4") if home else Color(["ffefdc","cfb8ab","ecdac7","bbafa4","e0c4ae"][n%5])
 		n+=1
 		for j in poly.size():
@@ -2459,12 +2558,38 @@ func york_town():
 			var out=Vector3(f.x,0,f.y)
 			var angle=atan2(f.x,f.y)
 			var width=a.distance_to(b)
-			for uv in [Vector2(0,0),Vector2(width,0),Vector2(width,roof-low),Vector2(width,roof-low),Vector2(0,roof-low),Vector2(0,0)]:
-				walls_st.set_color(tint)
-				walls_st.set_normal(out)
-				walls_st.set_uv(uv*.31)
-				walls_st.add_vertex(Vector3(a.x+d.x*uv.x,low+uv.y,a.y+d.y*uv.x))
 			var count=int(width/(3.3 if home else 4.45))
+			# The wall is left open where there are windows and the front door.
+			var cols=[0.]
+			for k in count: cols.append_array([(k+.5)*width/count-.84,(k+.5)*width/count+.84])
+			cols.append(width)
+			var piece=func(x0,x1,y0,y1):
+				if x1-x0<.01 or y1-y0<.01: return
+				for uv in [Vector2(x0,y0),Vector2(x1,y0),Vector2(x1,y1),Vector2(x1,y1),Vector2(x0,y1),Vector2(x0,y0)]:
+					walls_st.set_color(tint)
+					walls_st.set_normal(out)
+					walls_st.set_uv(uv*.31)
+					walls_st.add_vertex(Vector3(a.x+d.x*uv.x,low+uv.y,a.y+d.y*uv.x))
+			var door_at=a.distance_to(info.entry[0]) if home and info.entry[4]==j else -99.
+			for k in cols.size()-1:
+				var glazed=k%2==1
+				var y0=0.
+				for floor_id in range(int(h/3.06)-1,-1,-1):
+					var v=roof-1.87-floor_id*3.04-low
+					var lowest=floor_id==int(h/3.06)-1
+					if lowest and door_at>-9. and absf((cols[k]+cols[k+1])*.5-door_at)<6.:
+						# Entrance hall: open behind its glass front.
+						var g0=info.glass[0]
+						var g1=info.glass[1]
+						piece.call(cols[k],minf(cols[k+1],g0),0.,info.entry[2]-low+2.16)
+						piece.call(maxf(cols[k],g1),cols[k+1],0.,info.entry[2]-low+2.16)
+						piece.call(maxf(cols[k],g0),minf(cols[k+1],g1),0.,info.entry[2]-low)
+						y0=info.entry[2]-low+2.16
+						continue
+					if not glazed: continue
+					piece.call(cols[k],cols[k+1],y0,v-.80)
+					y0=v+.80
+				piece.call(cols[k],cols[k+1],y0,roof-low)
 			var rows=int(h/3.06)
 			var rot=Vector3(0,angle,0)
 			for k in count:
@@ -2472,7 +2597,13 @@ func york_town():
 				for floor_id in rows:
 					var v=Vector3(p.x,roof-1.87-floor_id*3.04,p.y)
 					if home and j==12 and floor_id==rows-1 and absf(v.x-8)<4: continue
-					shape(v+out*.034,Vector3(1.86,1.78,.09),"e4e0d6",null,0,rot)
+					if home and door_at>-9. and floor_id==rows-1 and absf(a.distance_to(Vector2(v.x,v.z))-door_at)<6.: continue
+					if home:
+						var side1=Vector3(d.x,0,d.y)
+						for f1 in [-1,1]:
+							shape(v+out*.034+side1*f1*.88,Vector3(.10,1.78,.13),"e4e0d6",null,0,rot)
+							shape(v+out*.034+Vector3.UP*f1*.845,Vector3(1.86,.09,.13),"e4e0d6",null,0,rot)
+					else: shape(v+out*.034,Vector3(1.86,1.78,.09),"e4e0d6",null,0,rot)
 					shape(v+out*.093,Vector3(1.68,1.59,.065),["304854","3d5358","536470","293e4c","5e717b"][(floor_id*7+k*k+n+j)%5],null,0,rot)
 					shape(v+out*.139,Vector3(.074,1.69,.075),white,null,0,rot)
 					if home and (floor_id*7+k*13+n*5+j*11+k*k)%17<7: glows.append(Transform3D(Basis(Vector3.UP,angle),v+out*.1275))
@@ -2554,12 +2685,18 @@ func york_town():
 	var rot=Vector3(0,a,0)
 	var b=Basis(Vector3.UP,a)
 	var door=york_ground(8.34,4.55)
-	shape(door+b*Vector3(0,1.64,.20),Vector3(6.4,3.36,.40),"293e4c",null,0,rot)
+	# The glass front, with the right-hand door left as an opening.
+	shape(door+b*Vector3(-1.47,1.64,.20),Vector3(3.46,3.36,.40),"293e4c",null,0,rot)
+	shape(door+b*Vector3(2.30,1.64,.20),Vector3(1.80,3.36,.40),"293e4c",null,0,rot)
+	shape(door+b*Vector3(.83,3.15,.20),Vector3(1.14,.34,.40),"293e4c",null,0,rot)
+	var hall=york_lots.filter(func(w): return w.size()>6)[0][6].entry[2]-door.y
+	for i in 3: shape(door+b*Vector3(.83,(.27+hall)*.5-i*.07,.35+.35*(i+1)),Vector3(2.2,hall-.27-i*.16+.1,.7),"b4afa6",null,0,rot)
 	# Frame, transom, kick plates and push bars of the glass doors, a mat, an intercom.
 	for y in [.05,2.46,3.22]: shape(door+b*Vector3(0,y,.47),Vector3(6.4,.10,.13),"a9acab",null,0,rot)
-	for f in [-1,1]:
+	for f in [-1]:
 		shape(door+b*Vector3(f*.82,.24,.46),Vector3(1.42,.28,.05),"8d9091",null,0,rot)
 		shape(door+b*Vector3(f*.82,1.05,.56),Vector3(1.20,.05,.05),"999c9a",null,0,rot)
+	for f in [-1,1]:
 		shape(door+b*Vector3(f*2.63,.09,3.62),Vector3(.44,.20,.44),"7d8180",null,2)
 		shape(door+b*Vector3(f*2.63,3.02,3.62),Vector3(.34,.14,.34),"7d8180",null,2)
 		# Stone planters either side of the path
@@ -2575,7 +2712,7 @@ func york_town():
 	for f in [-1,1]:
 		for i in [0,1,2]:
 			shape(door+b*Vector3(f*(.065+i*1.54),1.52,.51),Vector3(.095,3.18,.13),"ccbfb1",null,0,rot)
-		shape(door+b*Vector3(f*.24,1.19,.64),Vector3(.053,.62,.08),white,null,2)
+		if f<0: shape(door+b*Vector3(f*.24,1.19,.64),Vector3(.053,.62,.08),white,null,2)
 		shape(door+b*Vector3(f*2.63,1.56,3.62),Vector3(.24,3.45,.24),white,null,2)
 		shape(door+b*Vector3(f*4.05,1.82,.27),Vector3(1.12,3.72,.45),mint,null,0,rot)
 		sign3(door+b*Vector3(f*4.05,2,.53),"Y\nO\nR\nK",.009,a)
@@ -2956,8 +3093,10 @@ func rig(n,name1,c):
 	for w in o.wheels:
 		var hub=node(Vector3(w[1],w[2],w[0]),n)
 		if w[4] and o.has("front") and not hub.get_parent().has_meta("steer"):
-			n.set_meta("steer",hub)
-			dress(mount(hub,o.front),c).visibility_range_end=300
+			# On four wheels the handlebars stand in the middle, not over one wheel.
+			var post=hub if absf(w[1])<.05 else node(Vector3(0,w[2],w[0]),n)
+			n.set_meta("steer",post)
+			dress(mount(post,o.front),c).visibility_range_end=300
 		var m=dress(mount(hub,w[3]),c)
 		m.visibility_range_end=300
 		wheels.append([hub,m,w[2],0 if w[4] else 1])
@@ -3070,10 +3209,9 @@ var target=-1
 var cursor=Vector3.ZERO
 var can_add=false
 func recent(idx):
-	if quick.has(idx): quick.erase(idx)
-	quick.push_front(idx)
-	quick.resize(9)
-	active_slot=0
+	# Into the bar without disturbing the other slots.
+	if quick.has(idx): active_slot=quick.find(idx)
+	else: quick[active_slot]=idx
 	selection=idx
 func bar_icons():
 	var keep=tab
@@ -3160,9 +3298,6 @@ func aim_build():
 	ghost.visible=can_add and not hidden_ui and mine.aim==null
 	ghost.position=cursor+Vector3.UP*.5
 func edit_block(button):
-	if button==2 and not building and action()!="":
-		interact()
-		return
 	building=true
 	aim_build()
 	if button==2 and can_add:
@@ -3371,9 +3506,8 @@ var pending={}
 var errors={}
 var template="https://tiles.openfreemap.org/planet/20261220_080001_pt/{z}/{x}/{y}.pbf"
 var net_headers=PackedStringArray(["User-Agent: EarthStreetsPlanet/1.0 (Godot Windows)"])
-var tile_worker=Thread.new()
-var work
-var working_id=Vector2i.ZERO
+# Two pieces of the map are built side by side: tile -> [thread, builder].
+var makers={}
 var drawing=false
 var world_mat=ShaderMaterial.new()
 var york_block
@@ -3452,11 +3586,30 @@ func land_y(p):
 	var chunk=chunks[id][0]
 	var v=p-relative(id)
 	return chunk.height(Vector2(v.x,v.z))
+func road_y(p,below):
+	# Where wheels or feet stand: a bridge deck no higher than this, or the ground.
+	var y=land_y(p)
+	var c=chunks.get(tile_coord(p))
+	if c==null or c[0].decks.is_empty(): return y
+	var v=p-relative(tile_coord(p))
+	return maxf(y,c[0].deck(Vector2(v.x,v.z),below))
+func water_y(p):
+	# The surface of the water here, or -9999 where the ground is dry.
+	var c=chunks.get(tile_coord(p))
+	if c==null or c[0].sheet.is_empty(): return -9999.
+	var v=p-relative(tile_coord(p))
+	var q=Vector2(v.x,v.z)
+	var y=c[0].surface(q)
+	return y if y>c[0].height(q)+.03 else -9999.
 func key_name(id,dem=false):
 	return ("e%d_%d.bin" if dem else "v%d_%d.bin")%[posmod(id.x,16384),id.y]
 func coarse_name(id): return "h%d_%d.bin"%[posmod(id.x,16384)>>2,id.y>>2]
+func fine_name(id,k): return "f%d_%d.bin"%[posmod(id.x,16384)*2+k%2,id.y*2+int(k/2)]
+func has_fine(id): return range(4).all(func(k): return FileAccess.file_exists(file_at(fine_name(id,k))))
 func has_height(id):
-	# The coarser terrain is only used once the detailed tile is known to be missing.
+	# Best first: four fine laser-survey tiles, then one ordinary tile, then the coarse one.
+	if has_fine(id): return true
+	if not range(4).any(func(k): return errors.has(fine_name(id,k))): return false
 	return FileAccess.file_exists(file_at(key_name(id,true))) or (errors.has(key_name(id,true)) and FileAccess.file_exists(file_at(coarse_name(id))))
 
 func file_at(k):
@@ -3467,6 +3620,16 @@ func local_data(id):
 	var hpath=file_at(key_name(id,true))
 	var deep=FileAccess.file_exists(hpath)
 	if not deep: hpath=file_at(coarse_name(id))
+	if FileAccess.file_exists(path) and has_fine(id):
+		var all=Image.create(512,512,false,Image.FORMAT_RGB8)
+		var good=true
+		for k in 4:
+			var one=Image.new()
+			if one.load_png_from_buffer(FileAccess.get_file_as_bytes(file_at(fine_name(id,k))))!=OK or one.get_width()!=256: good=false
+			else:
+				one.convert(Image.FORMAT_RGB8)
+				all.blit_rect(one,Rect2i(0,0,256,256),Vector2i(k%2,int(k/2))*256)
+		if good: return [FileAccess.get_file_as_bytes(path),all,true]
 	if not FileAccess.file_exists(path) or not FileAccess.file_exists(hpath): return []
 	var img=Image.new()
 	if img.load_png_from_buffer(FileAccess.get_file_as_bytes(hpath))!=OK: return []
@@ -3484,15 +3647,17 @@ func terrain_mesh(chunk):
 	arrays[Mesh.ARRAY_VERTEX]=chunk.ground_v
 	arrays[Mesh.ARRAY_NORMAL]=chunk.ground_n
 	arrays[Mesh.ARRAY_TEX_UV]=chunk.ground_uv
+	arrays[Mesh.ARRAY_TEX_UV2]=chunk.ground_w
 	arrays[Mesh.ARRAY_INDEX]=chunk.ground_i
 	var m=ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	return m
 
+var water_mat=ShaderMaterial.new()
 var arrivals=[]
 func attach_chunk(chunk):
 	if chunks.has(chunk.base): return
-	while not attach_part(chunk): pass
+	while not attach_part(chunk): OS.delay_usec(200)
 func attach_part(chunk):
 	# Returns true once every part of the tile is in the world.
 	var id=chunk.base
@@ -3504,36 +3669,15 @@ func attach_part(chunk):
 		return false
 	var root=chunk.get_meta("root")
 	if stage==1:
-		if chunk.vertex.size()>0:
-			var arrays=[]
-			arrays.resize(Mesh.ARRAY_MAX)
-			arrays[Mesh.ARRAY_VERTEX]=chunk.vertex
-			arrays[Mesh.ARRAY_NORMAL]=chunk.norms
-			arrays[Mesh.ARRAY_TEX_UV]=chunk.uv
-			arrays[Mesh.ARRAY_COLOR]=chunk.color
-			var m=ArrayMesh.new()
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-			mount(root,m).material_override=world_mat
-			chunk.vertex.clear()
-			chunk.norms.clear()
-			chunk.uv.clear()
-			chunk.color.clear()
+		if chunk.walls_mesh!=null: mount(root,chunk.walls_mesh).material_override=world_mat
 		return false
 	if stage==2:
-		if chunk.marks_v.size()>0:
-			var lanes=[]
-			lanes.resize(Mesh.ARRAY_MAX)
-			lanes[Mesh.ARRAY_VERTEX]=chunk.marks_v
-			lanes[Mesh.ARRAY_NORMAL]=chunk.marks_n
-			lanes[Mesh.ARRAY_COLOR]=chunk.marks_c
-			var marks1=ArrayMesh.new()
-			marks1.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,lanes)
-			var stripes=mount(root,marks1)
+		if chunk.marks_mesh!=null:
+			var stripes=mount(root,chunk.marks_mesh)
+			stripes.visibility_range_end=side*1.25
 			stripes.material_override=kerb_mat
 			stripes.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			chunk.marks_v.clear()
-			chunk.marks_n.clear()
-			chunk.marks_c.clear()
+		if chunk.span_mesh!=null: mount(root,chunk.span_mesh).material_override=kerb_mat
 		return false
 	if stage==3:
 		for key in chunk.tree_far:
@@ -3546,16 +3690,24 @@ func attach_part(chunk):
 			for p in chunk.beacons: data.append_array(PackedFloat32Array([1,0,0,p.x,0,1,0,p.y,0,0,1,p.z]))
 			many(root,life.beacon,data,false).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		return false
-	for delta in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
-		var nb=id+delta
-		if not chunks.has(nb): continue
-		var other=chunks[nb][0]
-		var g=chunk.G
-		for i in g+1:
-			var a=i*(g+1)+(g if delta.x>0 else 0) if delta.x else i+((g+1)*g if delta.y>0 else 0)
-			var b=i*(g+1)+(g if delta.x<0 else 0) if delta.x else i+((g+1)*g if delta.y<0 else 0)
-			chunk.grid[a]=other.grid[b]
-	chunk.seal_edges()
+	if stage==4:
+		for delta in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+			var nb=id+delta
+			if not chunks.has(nb): continue
+			var other=chunks[nb][0]
+			var g=chunk.G
+			for i in g+1:
+				var a=i*(g+1)+(g if delta.x>0 else 0) if delta.x else i+((g+1)*g if delta.y>0 else 0)
+				var b=i*(g+1)+(g if delta.x<0 else 0) if delta.x else i+((g+1)*g if delta.y<0 else 0)
+				chunk.grid[a]=other.grid[b]
+				if chunk.top.size() and other.top.size(): chunk.top[a]=other.top[b]
+		chunk.seal_edges()
+		chunk.water_edges()
+		# The ground goes to the graphics card from another thread.
+		chunk.set_meta("job",WorkerThreadPool.add_task(func(): chunk.set_meta("ground",terrain_mesh(chunk))))
+		return false
+	if not WorkerThreadPool.is_task_completed(chunk.get_meta("job")): return false
+	WorkerThreadPool.wait_for_task_completion(chunk.get_meta("job"))
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://ground.gdshader")
 	mat.set_shader_parameter("grass",tiles[3])
@@ -3566,9 +3718,25 @@ func attach_part(chunk):
 	mat.set_shader_parameter("asphalt_relief",reliefs[0])
 	mat.set_shader_parameter("litter",preload("res://surf_litter.webp"))
 	mat.set_shader_parameter("streets",chunk.get_meta("streets"))
-	var terrain=mount(root,terrain_mesh(chunk))
+	var terrain=mount(root,chunk.get_meta("ground"))
 	terrain.material_override=mat
 	terrain.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pool=chunk.pool
+	if pool!=null:
+		var a1=[]
+		a1.resize(Mesh.ARRAY_MAX)
+		a1[Mesh.ARRAY_VERTEX]=pool[0]
+		a1[Mesh.ARRAY_TEX_UV]=pool[1]
+		a1[Mesh.ARRAY_INDEX]=pool[2]
+		var up1=PackedVector3Array()
+		up1.resize(pool[0].size())
+		up1.fill(Vector3.UP)
+		a1[Mesh.ARRAY_NORMAL]=up1
+		var m1=ArrayMesh.new()
+		m1.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a1)
+		var sea1=mount(root,m1)
+		sea1.material_override=water_mat
+		sea1.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	chunks[id]=[chunk,root,terrain]
 	register(chunk)
 	# Nothing waits underground once the real height is known.
@@ -3586,9 +3754,13 @@ func attach_part(chunk):
 	print("Earth tile ",id," lots ",chunk.objects.size()," roads ",chunk.routes.size()," trees ",chunk.tree_p.size()," homes ",chunk.homes.size()," junctions ",chunk.control.filter(func(j): return j!=null and j.type==1).size()," built in ",chunk.took," ms")
 	return true
 
-func request_data(id,h):
-	var k=key_name(id,h)
-	if pending.has(k) or pending.size()>=3 or errors.get(k,0)>Time.get_ticks_msec() or FileAccess.file_exists(file_at(k)): return
+func request_height(id):
+	if range(4).any(func(k): return errors.has(fine_name(id,k))): request_data(id,true)
+	else:
+		for k in 4: request_data(id,true,k)
+func request_data(id,h,part=-1):
+	var k=key_name(id,h) if part<0 else fine_name(id,part)
+	if pending.has(k) or pending.size()>=6 or errors.get(k,0)>Time.get_ticks_msec() or FileAccess.file_exists(file_at(k)): return
 	var req=HTTPRequest.new()
 	add_child(req)
 	req.timeout=30
@@ -3598,6 +3770,7 @@ func request_data(id,h):
 	var y=id.y
 	var url=template.replace("{z}","14").replace("{x}",str(x)).replace("{y}",str(y))
 	if h: url="https://s3.amazonaws.com/elevation-tiles-prod/terrarium/14/%d/%d.png"%[x,y]
+	if part>=0: url="https://s3.amazonaws.com/elevation-tiles-prod/terrarium/15/%d/%d.png"%[x*2+part%2,y*2+int(part/2)]
 	req.request_completed.connect(func(result,status,headers,data):
 		pending.erase(k)
 		req.queue_free()
@@ -3607,6 +3780,7 @@ func request_data(id,h):
 			live=true
 		else:
 			errors[k]=Time.get_ticks_msec()+25000
+			if part>=0: return
 			if tile_coord(pos)==id: map_notice="Map unavailable   •   T  Travel to an installed place"
 			print("Tile unavailable ",k," status ",status," result ",result)
 	)
@@ -3616,8 +3790,10 @@ func request_data(id,h):
 		errors[k]=Time.get_ticks_msec()+30000
 func stream_step(force=false):
 	if room!=null: return
-	if tile_worker.is_started() and not tile_worker.is_alive():
-		var complete=tile_worker.wait_to_finish()
+	for made in makers.keys():
+		if makers[made][0].is_alive(): continue
+		var complete=makers[made][0].wait_to_finish()
+		makers.erase(made)
 		if complete!=null and demands.has(complete.base) and absf(complete.side-side)<.001: arrivals.append(complete)
 	if arrivals.size():
 		# One piece of the new tile per frame, so driving stays smooth.
@@ -3643,17 +3819,17 @@ func stream_step(force=false):
 		demands.sort_custom(func(a,b): return pos.distance_squared_to(relative(a)+Vector3(.5,0,.5)*side)<pos.distance_squared_to(relative(b)+Vector3(.5,0,.5)*side))
 	drop_step()
 	for id in demands:
-		if chunks.has(id) or (tile_worker.is_started() and working_id==id) or arrivals.any(func(c): return c.base==id): continue
+		if chunks.has(id) or makers.has(id) or arrivals.any(func(c): return c.base==id): continue
 		if not FileAccess.file_exists(file_at(key_name(id))) or not has_height(id):
 			request_data(id,false)
-			request_data(id,true)
+			request_height(id)
 			continue
-		if not tile_worker.is_started():
+		if makers.size()<2:
 			var pair=local_data(id)
 			if not pair.is_empty():
-				working_id=id
-				work=preload("res://chunk.gd").new()
-				tile_worker.start(work.make.bind(id,side,pair[0],pair[1],relative(id),pair[2]),Thread.PRIORITY_LOW)
+				var work=preload("res://chunk.gd").new()
+				makers[id]=[Thread.new(),work]
+				makers[id][0].start(work.make.bind(id,side,pair[0],pair[1],relative(id),pair[2]),Thread.PRIORITY_LOW)
 func record_spot(n):
 	if maxf(absf(n.position.x),absf(n.position.z))<side*6 or not n.has_meta("gps"): n.set_meta("gps",coordinates(n.position))
 	return n.get_meta("gps")
@@ -3667,6 +3843,7 @@ func rebase(id):
 	for c in cars: records.append([c,record_spot(c)])
 	for b in builds: records.append([b[0],record_spot(b[0])])
 	anchor=id
+	indoors.reset()
 	if mine!=null: mine.switch_region()
 	side=tile_size(id) if id!=origin_id else 1871.3152137
 	for obj in records:
@@ -3694,6 +3871,7 @@ func rebase(id):
 	york=relative(origin_id)+Vector3(1567.701,0,762.424)
 	var shift=york-Vector3(1567.701,0,762.424)
 	york_lots=home_shapes.duplicate(true)
+	for k in york_lots.size(): if york_lots[k].size()>6: york_lots[k][6]=home_shapes[k][6]
 	for w in york_lots:
 		w[0].position+=Vector2(shift.x,shift.z)
 		w[3]=Transform2D(0,Vector2(shift.x,shift.z))*w[3]
@@ -3793,8 +3971,9 @@ func planet_start():
 	york_prev=york
 	create_trees()
 	props=preload("res://props.gd").new().make()
-	for k in 5: far_trees.append(meshes["far"+str(k)])
+	for k in TREES: far_trees.append(meshes["far"+str(k)])
 	kerb_mat.shader=preload("res://marks.gdshader")
+	water_mat.shader=preload("res://water.gdshader")
 	load_local(origin_id)
 	load_local(Vector2i(4773,6197))
 	var start=get_child_count()
@@ -3822,8 +4001,10 @@ func planet_start():
 	)
 	req.request("https://tiles.openfreemap.org/planet",net_headers)
 func _exit_tree():
-	if tile_worker.is_started(): tile_worker.wait_to_finish()
+	for m in makers.values(): m[0].wait_to_finish()
+	makers.clear()
 	if detail_worker.is_started(): detail_worker.wait_to_finish()
+	indoors.finish()
 	if play.thinker.is_started(): play.thinker.wait_to_finish()
 	if grass_worker.is_started(): grass_worker.wait_to_finish()
 
@@ -3859,6 +4040,7 @@ func drop_detail(key):
 	for spot in row[1]: kerbside.erase(spot)
 	details.erase(key)
 func detail_step():
+	indoors.step(get_process_delta_time())
 	# Small things exist only close to the player; one cell is built at a time.
 	if detail_worker.is_started() and not detail_worker.is_alive():
 		var made=detail_worker.wait_to_finish()
@@ -3931,8 +4113,12 @@ func attach_detail(key,made):
 	var row=details[key]
 	row[3]=true
 	var root=row[0]
+	var insts={}
+	row.append(insts)
+	row.append(made.groups)
 	for name in made.groups:
 		var inst=many(root,props.meshes[name],made.groups[name])
+		insts[name]=inst
 		inst.visibility_range_end=reach.get(name,210)
 		if name in ["wires","stop_text","limit25","limit35","limit45","number25","number35","number45","blade"]: inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if made.kit.v.size():
@@ -3952,6 +4138,8 @@ func attach_detail(key,made):
 		text.shaded=l[3]<.004
 		text.visibility_range_end=95
 	var offset=relative(key[0])
+	breaks.fresh(row,offset)
+	indoors.fresh()
 	var g2=coordinates(offset+Vector3(side*.5,0,side*.5))
 	var here2=Country.find(g2[0],g2[1])
 	for car in made.parked:
@@ -4094,6 +4282,8 @@ func add_leaves(st,p,facing,up,size,c,pine,normal):
 		st.set_normal((normal+(across*x+along*y)*.9).normalized())
 		st.add_vertex(p+across*x+along*y)
 
+const TREES=15
+const PINES=[4,10,11]
 func create_trees():
 	# Unit-height trees. The base mesh is what you see everywhere; the second mesh
 	# adds finer foliage and twigs to the trees closest to the player.
@@ -4108,22 +4298,34 @@ func create_trees():
 	var far_mat=mat.duplicate()
 	far_mat.set_shader_parameter("span",Vector2(115,99999))
 	var spin=func(): return Vector3(random.randfn(),random.randfn(),random.randfn()).normalized()
-	var species=[[.635,.36,.335,"55812f","5b4a3d"],[.6,.44,.33,"47702b","4d4239"],[.665,.33,.31,"6a8a3a","5d5046"],[.63,.255,.345,"7c9748","8d877b"]]
-	for k in 5:
+	var species=[[.635,.36,.335,"55812f","5b4a3d"],[.6,.44,.33,"47702b","4d4239"],[.665,.33,.31,"6a8a3a","5d5046"],[.63,.255,.345,"7c9748","8d877b"],[],
+		# birch, weeping willow, poplar, red maple, cherry in flower
+		[.62,.20,.36,"86a648","efeae0",.017],[.62,.40,.30,"8aa24a","6a5a45",.040],[.55,.115,.44,"5f8436","7a7264",.022],[.62,.37,.335,"9a3a22","5a4d44",.030],[.58,.45,.31,"e9a7bd","4a3630",.034],[],[],
+		# honey locust, small dark-leaved plum, an old spreading oak
+		[.66,.42,.27,"a3b23e","4f463c",.026],[.60,.40,.36,"5a2434","3a2c28",.034],[.56,.56,.33,"4c6b26","4c4238",.052]]
+	for k in TREES:
 		var st=SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var fine=SurfaceTool.new()
 		fine.begin(Mesh.PRIMITIVE_TRIANGLES)
-		if k<4:
+		if not k in PINES:
 			var kind=species[k]
-			var mid=Vector3(.012*(k-1.5),kind[0],0)
+			var thick=kind[5]/.036 if kind.size()>5 else 1.
+			var mid=Vector3(.012*(k%4-1.5),kind[0],0)
 			var radii=Vector3(kind[1],kind[2],kind[1])
 			var col=Color(kind[3])
 			var bark=Color(kind[4])
 			var fork=Vector3(mid.x*.6,mid.y-radii.y*.72,0)
-			add_limb(st,Vector3(0,-.04,0),Vector3(fork.x*.3,.05,0),.036,bark,.68)
-			add_limb(st,Vector3(fork.x*.3,.05,0),fork,.0245,bark,.8)
-			add_limb(st,fork,mid+Vector3(.01,radii.y*.45,.01),.0196,bark,.3,5)
+			add_limb(st,Vector3(0,-.04,0),Vector3(fork.x*.3,.05,0),.036*thick,bark,.68)
+			add_limb(st,Vector3(fork.x*.3,.05,0),fork,.0245*thick,bark,.8)
+			add_limb(st,fork,mid+Vector3(.01,radii.y*.45,.01),.0196*thick,bark,.3,5)
+			if k==14:
+				# Heavy boughs reaching out low.
+				for j in 6:
+					var a=j*TAU/6.+.4
+					var knee=fork+Vector3(cos(a)*.20,.05,sin(a)*.20)
+					add_limb(st,fork-Vector3(0,.03,0),knee,.026,bark,.75,6)
+					add_limb(st,knee,knee+Vector3(cos(a+.3)*.24,.10,sin(a+.3)*.24),.019,bark,.4,5)
 			for j in 17:
 				var dir=Vector3(0,1.-2.*(j+.5)/17.,0)
 				var ring=sqrt(1.-dir.y*dir.y)
@@ -4138,18 +4340,49 @@ func create_trees():
 					var p=centre+out*random.randf_range(.035,.135)
 					var rel=(p-mid)/radii
 					var shade=clampf(.5+.52*rel.length(),.55,1.04)*lerpf(.8,1.1,clampf(rel.y*.5+.5,0,1))*random.randf_range(.74,1.16)
-					var tint=Color(col.r*shade,col.g*shade,col.b*shade).lerp(Color("a3b04e"),random.randf()*.13)
+					var tint=Color(col.r*shade,col.g*shade,col.b*shade).lerp(Color("a3b04e") if not k in [8,9,13] else Color(["d8702a","fbe4ec","8a3448"][[8,9,13].find(k)]),random.randf()*(.13 if k<8 else .42))
 					var normal=(rel.normalized()+Vector3.UP*.32).normalized()
 					var facing=(out+spin.call()*.8).normalized()
 					if i<9: add_leaves(st,p,facing,spin.call(),random.randf_range(.074,.104),tint,false,normal)
 					else: add_leaves(fine,centre+out*random.randf_range(.07,.165),facing,spin.call(),random.randf_range(.042,.062),tint,false,normal)
+				if k==6 and dir.y<.55:
+					# Curtains of thin twigs hanging almost to the ground.
+					for i in 7:
+						var a=random.randf()*TAU
+						var o=centre+Vector3(cos(a)*.10,-.05,sin(a)*.10)+dir*Vector3(1,0,1)*.05
+						var far=random.randf_range(.20,.44)
+						add_limb(fine,o,o-Vector3(0,far,0),.0022,bark,.3,3)
+						for h in 7:
+							var shade=random.randf_range(.62,1.12)
+							add_leaves(st if h%2 else fine,o-Vector3(0,far*(h+.5)/7.,0),(dir*Vector3(1,.1,1)+spin.call()*.4).normalized(),Vector3.UP,.040,Color(col.r*shade,col.g*shade,col.b*shade),false,(dir+Vector3.UP*.2).normalized())
+		elif k==10:
+			# White pine: a bare trunk, then flat layers of long needles.
+			var bark=Color("6a4f3f")
+			add_limb(st,Vector3(0,-.04,0),Vector3(.01,.96,0),.024,bark,.15)
+			for tier in 9:
+				var t=tier/8.
+				var level=lerpf(.42,.95,t)
+				var reach=lerpf(.30,.07,pow(t,1.3))
+				for j in 5:
+					var a=j*TAU/5.+tier*1.9+random.randf()*.5
+					var out=Vector3(cos(a),0,sin(a))
+					var far=reach*random.randf_range(.72,1.1)
+					var tip=Vector3(0,level+far*.18,0)+out*far
+					add_limb(st,Vector3(0,level-.02,0),tip,.0065,bark,.3,4)
+					for i in 6:
+						var p=Vector3(0,level,0).lerp(tip,.45+i*.11)+spin.call()*.035
+						var shade=random.randf_range(.70,1.08)
+						var tint=Color(.30*shade,.44*shade,.28*shade)
+						add_leaves(st,p,(Vector3.UP+out*.35+spin.call()*.35).normalized(),out,.070,tint,true,(out*.6+Vector3.UP).normalized())
+						for z in 2: add_leaves(fine,p+spin.call()*.04,(Vector3.UP*.7+spin.call()).normalized(),out,.045,tint,true,(out*.6+Vector3.UP).normalized())
 		else:
+			var blue=k==11
 			var bark=Color("54443a")
 			add_limb(st,Vector3(0,-.04,0),Vector3(0,.97,0),.021,bark,.08)
 			for tier in 15:
 				var t=tier/14.
-				var reach=lerpf(.225,.028,pow(t,.86))
-				var level=lerpf(.17,.965,t)
+				var reach=lerpf(.27 if blue else .225,.028,pow(t,.86))
+				var level=lerpf(.07 if blue else .17,.965,t)
 				var count=maxi(4,8-int(t*5))
 				for j in count*3:
 					var a=j*TAU/count+tier*1.31+random.randf()*.3
@@ -4157,7 +4390,7 @@ func create_trees():
 					var far=random.randf_range(.42,.62)
 					var p=Vector3(0,level-reach*far*.42,0)+out*reach*far
 					var shade=random.randf_range(.72,1.04)*lerpf(.82,1.1,t)
-					var tint=Color(.20*shade,.36*shade,.21*shade)
+					var tint=Color(.36*shade,.50*shade,.50*shade) if blue else Color(.20*shade,.36*shade,.21*shade)
 					var tilt=(Vector3.UP+out*.5+spin.call()*.2).normalized()
 					if j<count: add_leaves(st,p,tilt,out,reach*.52+.016,tint,true,(out+Vector3.UP*.7).normalized())
 					else: add_leaves(fine,p+Vector3(0,random.randf_range(-.022,.022),0)+out*reach*.12,tilt+spin.call()*.3,out,reach*.31+.012,tint,true,(out+Vector3.UP*.7).normalized())
@@ -4168,9 +4401,9 @@ func create_trees():
 		# Light version for everything past the detailed ring.
 		var low=SurfaceTool.new()
 		low.begin(Mesh.PRIMITIVE_TRIANGLES)
-		if k<4:
+		if not k in PINES:
 			var kind=species[k]
-			var mid=Vector3(0,kind[0],0)
+			var mid=Vector3(0,kind[0]-(.10 if k==6 else 0.),0)
 			var radii=Vector3(kind[1],kind[2],kind[1])
 			add_limb(low,Vector3(0,-.04,0),mid,.026,Color(kind[4]),.4,3)
 			for j in 26:
@@ -4183,14 +4416,17 @@ func create_trees():
 				add_leaves(low,mid+dir*radii*random.randf_range(.62,.86),(dir+spin.call()*.35).normalized(),spin.call(),random.randf_range(.16,.215),Color(tint.r*shade,tint.g*shade,tint.b*shade),false,(dir+Vector3.UP*.3).normalized())
 		else:
 			add_limb(low,Vector3(0,-.04,0),Vector3(0,.9,0),.02,Color("54443a"),.1,3)
+			var from=[.16,.44,.06][PINES.find(k)]
+			var wide=[.23,.32,.28][PINES.find(k)]
+			var hue=[Color(.20,.36,.21),Color(.30,.44,.28),Color(.36,.50,.50)][PINES.find(k)]
 			for tier in 8:
 				var t=tier/7.
 				for j in 4:
 					var a=j*TAU/4+tier*.8
 					var out=Vector3(cos(a),0,sin(a))
-					var span=lerpf(.23,.05,t)
+					var span=lerpf(wide,.05 if k!=10 else .11,t)
 					var shade=lerpf(.75,1.02,t)
-					add_leaves(low,Vector3(0,lerpf(.16,.93,t),0)+out*span*.5,(Vector3.UP+out*.6).normalized(),out,span*.62+.02,Color(.20*shade,.36*shade,.21*shade),true,(out+Vector3.UP*.7).normalized())
+					add_leaves(low,Vector3(0,lerpf(from,.93,t),0)+out*span*.5,(Vector3.UP+out*.6).normalized(),out,span*.62+.02,Color(hue.r*shade,hue.g*shade,hue.b*shade),true,(out+Vector3.UP*.7).normalized())
 		low.set_material(far_mat)
 		meshes["far"+str(k)]=low.commit()
 

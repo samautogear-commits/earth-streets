@@ -4,7 +4,7 @@ extends RefCounted
 const geo=preload("res://york_data.gd")
 const N=2048
 const B=1024
-const G=192
+const G=288
 const S=G+1
 const CELLS=12
 var mask:Image
@@ -50,6 +50,7 @@ var control=[]
 var tree_p=PackedVector3Array()
 var tree_h=PackedFloat32Array()
 var tree_k=PackedByteArray()
+var number=0
 var tree_cells={}
 var tree_far={}
 var local_york:Vector2
@@ -65,9 +66,20 @@ var took=0
 var random=RandomNumberGenerator.new()
 var at=Vector3.INF
 var cells={}
+# Bridges
+var decks=[]
+var deck_cells={}
+var span_v=PackedVector3Array()
+var span_n=PackedVector3Array()
+var span_c=PackedColorArray()
+# Water: the height of its surface at every ground point, and where there is any.
+var top=PackedFloat32Array()
+var sheet=PackedByteArray()
+var stream=Color8(0,204,0)
 var ground_v=PackedVector3Array()
 var ground_n=PackedVector3Array()
 var ground_uv=PackedVector2Array()
+var ground_w=PackedVector2Array()
 var ground_i=PackedInt32Array()
 func elevation(img:Image,deep:bool):
 	# deep: a zoom-14 lidar tile (about 7 m per sample here). Otherwise a zoom-12 tile.
@@ -103,6 +115,165 @@ func height(p:Vector2)->float:
 	var b=z-int(z)
 	if a+b<=1.: return grid[i]*(1-a-b)+grid[i+1]*a+grid[i+S]*b
 	return grid[i+S+1]*(a+b-1)+grid[i+1]*(1-b)+grid[i+S]*(1-a)
+func surface(p:Vector2)->float:
+	# How high the water stands here, or far below everything where there is none.
+	if sheet.is_empty(): return -9999.
+	var x=clampf(p.x*G/side,0,G-.0001)
+	var z=clampf(p.y*G/side,0,G-.0001)
+	var i=int(z)*S+int(x)
+	if not (sheet[i] and sheet[i+1] and sheet[i+S] and sheet[i+S+1]): return -9999.
+	var a=x-int(x)
+	var b=z-int(z)
+	return lerpf(lerpf(top[i],top[i+1],a),lerpf(top[i+S],top[i+S+1],a),b)
+func deck(p:Vector2,below:float,rail=false)->float:
+	# The highest bridge deck here that is not above the given height.
+	var best=-9999.
+	for k in deck_cells.get(Vector2i(floori(p.x/40.),floori(p.y/40.)),[]):
+		var d=decks[k]
+		if rail and d[5]: continue
+		var ab=d[1]-d[0]
+		var t=(p-d[0]).dot(ab)/maxf(.0001,ab.length_squared())
+		if t<-.12 or t>1.12: continue
+		if absf((p-d[0]).cross(ab.normalized()))>d[2]: continue
+		var y=lerpf(d[3],d[4],clampf(t,0.,1.))
+		if y<=below and y>best: best=y
+	return best
+func carve():
+	# Lays rivers and lakes into the ground: the bed goes down with the distance from the bank,
+	# and the old surface is kept as the water level. Only the wet cells are visited.
+	var wet=PackedByteArray()
+	wet.resize(S*S)
+	var cells1=PackedInt32Array()
+	var bytes=mask.get_data()
+	for j in S:
+		var row=clampi(int(j*float(N)/G),0,N-1)*N
+		for i in S:
+			var at=(row+clampi(int(i*float(N)/G),0,N-1))*2
+			if bytes[at+1]>229 and bytes[at]<38:
+				wet[j*S+i]=1
+				cells1.append(j*S+i)
+	if cells1.is_empty(): return
+	top=grid.duplicate()
+	# Survey noise on the water is smoothed away. The border stays, so neighbouring tiles meet.
+	var inner1=PackedInt32Array()
+	for k in cells1:
+		var i=k%S
+		if i>0 and i<G and k>=S and k<S*G: inner1.append(k)
+	for n in 9:
+		var old=top.duplicate()
+		for k in inner1:
+			var sum=0.
+			var w=0
+			if wet[k-1]:
+				sum+=old[k-1]
+				w+=1
+			if wet[k+1]:
+				sum+=old[k+1]
+				w+=1
+			if wet[k-S]:
+				sum+=old[k-S]
+				w+=1
+			if wet[k+S]:
+				sum+=old[k+S]
+				w+=1
+			if w: top[k]=lerpf(old[k],sum/w,.7)
+	var ring=wet.duplicate()
+	var depth=PackedByteArray()
+	depth.resize(S*S)
+	var left=cells1
+	for n in range(1,12):
+		var next=ring.duplicate()
+		var still=PackedInt32Array()
+		for k in left:
+			depth[k]=n
+			var i=k%S
+			if (i>0 and not ring[k-1]) or (i<G and not ring[k+1]) or (k>=S and not ring[k-S]) or (k<S*G and not ring[k+S]): next[k]=0
+			else: still.append(k)
+		ring=next
+		left=still
+		if left.is_empty(): break
+	var bed=[0.,1.1,2.0,2.8,3.5,4.1,4.7,5.2,5.7,6.2,6.6,7.]
+	for k in cells1:
+		var i=k%S
+		grid[k]=top[k]-(3. if i==0 or k<S or i==G or k>=S*G else bed[depth[k]])
+	# The sheet of water reaches a little under the banks, level with the water beside it.
+	sheet=wet.duplicate()
+	var rim=cells1
+	for n in 3:
+		var had=sheet.duplicate()
+		var fresh=PackedInt32Array()
+		for from in rim:
+			var fx=from%S
+			var fz=int(from/S)
+			for k in [from-1,from+1,from-S,from+S,from-S-1,from+S+1,from+S-1,from-S+1]:
+				if k<0 or k>=S*S or sheet[k] or absi(k%S-fx)>1: continue
+				var i=k%S
+				var j=int(k/S)
+				var sum=0.
+				var w=0
+				for z in range(maxi(0,j-1),mini(G,j+1)+1):
+					for x in range(maxi(0,i-1),mini(G,i+1)+1):
+						if had[z*S+x]:
+							sum+=top[z*S+x]
+							w+=1
+				if w:
+					top[k]=sum/w
+					sheet[k]=1
+					fresh.append(k)
+		rim=fresh
+	for k in S*S: if sheet[k]: top[k]-=.12
+var walls_mesh=null
+var marks_mesh=null
+var span_mesh=null
+func solid_mesh(v,n,c,t=null):
+	if v.size()==0: return null
+	var a=[]
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX]=v
+	a[Mesh.ARRAY_NORMAL]=n
+	a[Mesh.ARRAY_COLOR]=c
+	if t!=null: a[Mesh.ARRAY_TEX_UV]=t
+	var m=ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+	return m
+func ready_meshes():
+	walls_mesh=solid_mesh(vertex,norms,color,uv)
+	marks_mesh=solid_mesh(marks_v,marks_n,marks_c)
+	span_mesh=solid_mesh(span_v,span_n,span_c)
+	for a in [vertex,norms,color,uv,marks_v,marks_n,marks_c,span_v,span_n,span_c]: a.clear()
+var pool=null
+var pool_at={}
+func water_edges():
+	# The neighbours' heights are only known once the tile joins the world.
+	if pool==null: return
+	var v=pool[0]
+	for b in 4:
+		for i in S:
+			var m=edge(b,i)
+			if pool_at.has(m): v[pool_at[m]].y=top[m]
+	pool[0]=v
+func water_mesh():
+	# [vertices, uv, index] of the water, or nothing.
+	if sheet.is_empty(): return null
+	var v=PackedVector3Array()
+	var t=PackedVector2Array()
+	var idx=PackedInt32Array()
+	var where={}
+	var step=side/G
+	for j in G:
+		for i in G:
+			var k=j*S+i
+			if not sheet[k] or not sheet[k+1]: continue
+			var q=[k,k+1,k+S,k+S+1]
+			if not q.all(func(m): return sheet[m]) or not q.any(func(m): return top[m]>grid[m]-.02): continue
+			for m in q:
+				if where.has(m): continue
+				where[m]=v.size()
+				v.append(Vector3((m%S)*step,top[m],int(m/S)*step))
+				t.append(Vector2(top[m]-grid[m],0))
+			for m in [0,1,2,2,1,3]: idx.append(where[q[m]])
+	pool_at=where
+	return [v,t,idx] if v.size() else null
 func on3(p:Vector2,lift=0.)->Vector3:
 	return Vector3(p.x,height(p)+lift,p.y)
 func road(p:Vector2)->bool:
@@ -252,6 +423,8 @@ func house(poly,props,known):
 		else: h=random.randf_range(4.8,10.5)
 	h=clampf(h,2.4,950)
 	var lower=maxf(0,float(props.get("render_min_height",0)))
+	# Houses stand on a low plinth and are a whole number of floors high.
+	if lower<.1 and (area<38 and h<4 or h<=10.5 and diag<38 and area>=38): h=maxi(1,roundi(h/2.85))*2.85+.32
 	if h<=lower: return
 	if h<30. and not rail_cells.is_empty() and over_rail(poly,bounds): return
 	var high=height(mid)
@@ -280,6 +453,9 @@ func house(poly,props,known):
 		cellh=3.04
 	var floors=maxi(1,roundi((h-lower)/cellh))
 	var ys=floors*cellh/(h-lower)
+	if (home or shed) and lower<.1:
+		floors=maxi(1,roundi((h-.32)/2.85))
+		ys=1.
 	var roof_color=Color(random.randf_range(.12,.66),random.randf_range(.2,.62),.99)
 	var reverse=Geometry2D.is_polygon_clockwise(poly)
 	# Oriented box along the longest wall, for ridged roofs.
@@ -307,7 +483,8 @@ func house(poly,props,known):
 	var ridged=(home or shed) and area/(4*half.x*half.y)>.66 and half.y<9.5
 	var rise=clampf(half.y*random.randf_range(.58,.86),.8,3.9) if ridged else 0.
 	var lip=0. if home or shed or lower>.1 else .75
-	objects.append([bounds,low,roof+rise*.55,poly])
+	# The last part is the true shape of a sloping roof, to walk on.
+	objects.append([bounds,low,roof+rise if ridged else roof,poly,[centre,axis,across,half,roof,rise] if ridged else null])
 	var hue=props.get("colour",null)
 	if hue is String and hue.is_valid_html_color():
 		# The map knows this building's real colour: pick the closest wall.
@@ -320,19 +497,9 @@ func house(poly,props,known):
 			ys=maxi(1,roundi((h-lower)/3.04))*3.04/(h-lower)
 			cellw=3.33
 	var plain=tint
-	for i in poly.size():
-		var a=poly[i-1]
-		var b=poly[i]
-		var width=a.distance_to(b)
-		if width<.05: continue
-		var normal=Vector3(b.y-a.y,0,a.x-b.x).normalized()
-		if reverse: normal=-normal
-		var top=roof+lip
-		var across1=maxi(1,roundi(width/cellw))*cellw
-		if width<1.6: across1=0.
-		var y0=-lip
-		var y1=(roof-low)*ys
-		quad(Vector3(a.x,low,a.y),Vector3(b.x,low,b.y),Vector3(b.x,top,b.y),Vector3(a.x,top,a.y),normal,plain,Vector2(0,y1),Vector2(across1,y1),Vector2(across1,y0),Vector2(0,y0))
+	# The walls go up last, once it is known where the doors and shop windows are.
+	var wall=[poly,low,roof,lip,ys,cellw,reverse,plain,null]
+	walls.append(wall)
 	if ridged:
 		var over=.38 if home else .16
 		var ux=Vector3(axis.x,0,axis.y)
@@ -378,12 +545,61 @@ func house(poly,props,known):
 		tri(Vector3(p[0].x,roof,p[0].y),Vector3(p[1].x,roof,p[1].y),Vector3(p[2].x,roof,p[2].y),Vector3.UP,roof_color,p[0],p[1],p[2])
 	var info={"poly":poly,"mid":mid,"area":area,"roof":roof,"h":h,"floors":floors,"axis":axis,"across":across,"centre":centre,"half":half,"rise":rise,"r":tint.r,"front":-1,"reverse":reverse,"high":high,"shed":shed,"ridged":ridged,"cellw":cellw,"rows":maxi(1,roundi((h-lower)*ys/cellh)),"brick":tint.r<.25 and tint.b<.2,"lip":lip,"tone":tint.g,"seed":random.randi()}
 	if not Rect2(0,0,side,side).has_point(mid) or lower>.1: return
+	wall[8]=info
+	objects[-1].append(info)
 	var list=homes if home or shed else blocks
 	var index1=home_cells if home or shed else block_cells
 	var cell=cell_of(mid)
 	if not index1.has(cell): index1[cell]=[]
 	index1[cell].append(list.size())
 	list.append(info)
+var walls=[]
+func raise_walls():
+	for w in walls:
+		var poly=w[0]
+		var info=w[8]
+		for i in poly.size():
+			var a=poly[i-1]
+			var b=poly[i]
+			var width=a.distance_to(b)
+			if width<.05: continue
+			var normal=Vector3(b.y-a.y,0,a.x-b.x).normalized()
+			if w[6]: normal=-normal
+			var low=w[1]
+			var top=w[2]+w[3]
+			var across1=maxi(1,roundi(width/w[5]))*w[5]
+			if width<1.6: across1=0.
+			var y0=-w[3]
+			var y1=(w[2]-low)*w[4]
+			var d=(b-a)/width
+			var part=func(s0,s1,h0,h1):
+				if s1-s0<.005 or h1-h0<.005: return
+				var p=a+d*s0
+				var q=a+d*s1
+				var u0=s0/width*across1
+				var u1=s1/width*across1
+				var v0=lerpf(y1,y0,(h0-low)/(top-low))
+				var v1=lerpf(y1,y0,(h1-low)/(top-low))
+				quad(Vector3(p.x,h0,p.y),Vector3(q.x,h0,q.y),Vector3(q.x,h1,q.y),Vector3(p.x,h1,p.y),normal,w[7],Vector2(u0,v0),Vector2(u1,v0),Vector2(u1,v1),Vector2(u0,v1))
+			var x=0.
+			for h in (openings(info,i) if info!=null else []):
+				part.call(x,h[0],low,top)
+				part.call(h[0],h[1],low,h[2])
+				part.call(h[0],h[1],h[3],top)
+				x=h[1]
+			part.call(x,width,low,top)
+	walls.clear()
+static func openings(info,i):
+	# Doorway and shop windows in one wall: [from, to, bottom, top, is a door], in order along it.
+	var e=info.get("entry",null)
+	if e==null or e[4]!=i: return []
+	var m=info.poly[i-1].distance_to(e[0])
+	var out=[[m-.55,m+.55,e[2],e[2]+2.16,true]]
+	if info.get("shop",false):
+		var u=info.shop_span
+		if m-.67>u[0]+.3: out.push_front([u[0],m-.67,e[2]+.52,e[2]+2.66,false])
+		if u[1]>m+.67+.3: out.append([m+.67,u[1],e[2]+.52,e[2]+2.66,false])
+	return out
 func crown(poly,roof,half,tint):
 	# Hipped roof for L and T shaped houses: every wall gets its own slope, with a small flat top.
 	var ring=poly if not Geometry2D.is_polygon_clockwise(poly) else PackedVector2Array(range(poly.size()).map(func(i): return poly[poly.size()-1-i]))
@@ -469,7 +685,7 @@ func index_shapes(where):
 	var move=Transform2D(0,offset)
 	for w in objects:
 		var rect=Rect2(w[0].position+offset,w[0].size)
-		var copy=[rect,w[1],w[2],move*w[3],base]
+		var copy=[rect,w[1],w[2],move*w[3],base,[w[4][0]+offset]+w[4].slice(1) if w[4]!=null else null,w[5] if w.size()>5 else null]
 		for ix in range(floori((rect.position.x-6)/56),floori((rect.end.x+6)/56)+1):
 			for iz in range(floori((rect.position.y-6)/56),floori((rect.end.y+6)/56)+1):
 				var cell=Vector2i(ix,iz)
@@ -482,12 +698,14 @@ func build_ground():
 	ground_v.resize(S*S)
 	ground_n.resize(S*S)
 	ground_uv.resize(S*S)
+	ground_w.resize(S*S)
 	ground_i.resize(G*G*6)
 	var w=0
 	for j in S:
 		for i in S:
 			var k=j*S+i
 			ground_uv[k]=Vector2(i,j)/G
+			ground_w[k]=Vector2(sheet[k] if sheet.size() else 0,maxf(0.,top[k]-grid[k]) if sheet.size() and sheet[k] else 0.)
 			ground_v[k]=Vector3(i*step,grid[k]-.045,j*step)
 			ground_n[k]=Vector3(grid[k-mini(1,i)]-grid[k+mini(1,G-i)],step*2,grid[k-S*mini(1,j)]-grid[k+S*mini(1,G-j)]).normalized()
 			if i and j:
@@ -505,6 +723,7 @@ func build_ground():
 			ground_v.append(ground_v[index]-Vector3.UP*55)
 			ground_n.append(Vector3.UP)
 			ground_uv.append(ground_uv[index])
+			ground_w.append(ground_w[index])
 			if i>0:
 				var prev=index-(1 if b<2 else S)
 				var a=lower+i
@@ -520,6 +739,7 @@ func make(id,w,b,img,where=Vector3.ZERO,deep=false):
 	base=id
 	side=w
 	random.seed=posmod(id.x,16384)*19931+id.y
+	number=random.seed
 	local_york=(Vector2(4772-id.x,6197-id.y)+Vector2(.837753742,.407426553))*side
 	if absf(local_york.x)<4000 and absf(local_york.y)<4000:
 		for lot in geo.lots:
@@ -539,6 +759,7 @@ func make(id,w,b,img,where=Vector3.ZERO,deep=false):
 		polygon(PackedVector2Array([door-wide,door+wide,door+wide+out*12.8,door-wide+out*12.8]),Color.WHITE,solid,B)
 	var houses=[]
 	var streets=[]
+	var bridges=[]
 	var rivers=[]
 	var runways=[]
 	var signs=[]
@@ -580,6 +801,7 @@ func make(id,w,b,img,where=Vector3.ZERO,deep=false):
 				elif type in ["park","garden","nature_reserve","grass"] and row[0]=="landcover": polygon(path,lawn)
 			"transportation":
 				if type in ["rail","transit"] and row[3]==2 and props.get("brunnel","")=="tunnel": continue
+				if type in ["rail","transit"] and row[3]==2 and props.get("brunnel","")=="bridge": bridges.append([path,4.6,"rail"])
 				if type in ["rail","transit"] and row[3]==2: rails.append([path,str(props.get("service","")),str(props.get("subclass","rail"))])
 				if type=="pier":
 					if row[3]==3: sites.append(["pier",path])
@@ -590,7 +812,10 @@ func make(id,w,b,img,where=Vector3.ZERO,deep=false):
 				if flow!=0 and width>=8: width*=.72
 				if props.get("ramp",0): width=6.2
 				if row[3]==3: polygon(path,verge)
-				else: streets.append([path,width,flow,type])
+				else:
+					var over=props.get("brunnel","")=="bridge" and type!="rail" and path.size()>1
+					if over: bridges.append([path,width,type])
+					streets.append([path,width,flow,type,over])
 			"aeroway":
 				if type in ["taxiway","runway","apron","helipad"]:
 					if row[3]==3: polygon(path,tarmac)
@@ -612,9 +837,10 @@ func make(id,w,b,img,where=Vector3.ZERO,deep=false):
 	for river in rivers:
 		if river[1]==0: polygon(river[0],water)
 		else:
-			for j in range(1,river[0].size()): line(river[0][j-1],river[0][j],river[1],water)
+			for j in range(1,river[0].size()): line(river[0][j-1],river[0][j],river[1],stream if river[1]<5 else water)
 	for pass1 in 2:
 		for s in streets+runways:
+			if s.size()>4 and s[4]: continue
 			var w1=s[1]
 			for i in range(1,s[0].size()):
 				var a=s[0][i-1]
@@ -624,6 +850,15 @@ func make(id,w,b,img,where=Vector3.ZERO,deep=false):
 					line(a,z,w1+(4.2 if w1>=6 else (1.2 if w1>=4 else .3)),verge)
 				# Footpaths stop at the kerb instead of cutting across the road.
 				elif w1>=4: line(a,z,w1,tarmac if w1>15 else paved)
+	if bridges.size():
+		var under=[]
+		for s in streets:
+			if s[4] or s[1]<4: continue
+			for i in range(1,s[0].size()): under.append([s[0][i-1],s[0][i],s[0][i-1].distance_to(s[0][i])+4.])
+		for row in rails:
+			for i in range(1,row[0].size()): under.append([row[0][i-1],row[0][i],row[0][i-1].distance_to(row[0][i])+4.])
+		preload("res://spans.gd").new().plan(self,bridges,under)
+	carve()
 	for row in rails:
 		if row[1]!="": continue
 		for i in range(1,row[0].size()):
@@ -635,9 +870,12 @@ func make(id,w,b,img,where=Vector3.ZERO,deep=false):
 				rail_cells[cell].append(q)
 	for lot in houses: house(lot[0],lot[1],known)
 	preload("res://streets.gd").new().plan(self,streets,runways,signs)
+	raise_walls()
 	mask.generate_mipmaps()
 	index_posts()
 	build_ground()
 	index_shapes(where)
+	pool=water_mesh()
+	ready_meshes()
 	took=Time.get_ticks_msec()-took
 	return self

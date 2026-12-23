@@ -105,11 +105,21 @@ void fragment(){
 		c*=mix(.80,1.06,facing)*mix(1.,.80,smoothstep(.55,.85,light1));
 		c*=.96+flake*.10*close;
 		c=mix(c,vec3(.12,.105,.088),dust*.36);
-		metal=mix(mix(.34,.10,smoothstep(.35,.75,light1)),0.,dust);
+		metal=mix(mix(.46,.12,smoothstep(.35,.75,light1)),0.,dust);
 		rough=mix(.115,.8,dust);
 		spec=.65;
 		gloss=1.-dust*.8;
 		gloss_rough=mix(.025,.35,dust)+.05*soft(p.zy*9.)*soft(p.xz*5.)*(1.-rain_wet);
+		if(k==9){
+			// Pressed creases along the flanks: a sharp shoulder line and a hollow above the sill.
+			float flank=smoothstep(.55,.85,abs(no.x));
+			float a=(p.y-.80-.035*p.z)/.055;
+			float b=(p.y-.44+.030*p.z)/.10;
+			float lift=(-a*exp(-a*a)*.62-b*exp(-b*b)*.42)*flank*smoothstep(26.,8.,dist);
+			N=normalize(N+(VIEW_MATRIX*MODEL_MATRIX*vec4(0.,1.,0.,0.)).xyz*lift);
+		}
+		// Shade gathers under the bumpers and sills.
+		c*=mix(.45,1.,smoothstep(.12,.42,p.y+.10*clamp(no.y,0.,1.)));
 		// Faint waviness of real sprayed panels
 		N=normalize(N+(vec3(soft(p.zy*38.),soft(p.xz*38.),soft(p.xy*38.))-.5)*.010*close);
 	}else if(k==0){

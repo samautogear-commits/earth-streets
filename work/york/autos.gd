@@ -474,7 +474,24 @@ func shut_lines():
 			var mat=CHROME if d.has("chrome") else (BLACK if d.has("dark") or d.get("clad",0) else SKIN)
 			ball(Vector3(f*(p.x-.004),p.y,z),Vector3(.018,.052,.17),BLACK,12,6,.7)
 			ball(Vector3(f*(p.x+.016),p.y+.008,z),Vector3(.022,.026,.185),mat,12,6,.6)
+func trimmings():
+	# Bumpers are parts of their own, with a seam to the wing; small lamps mark the corners.
+	var d=s.d
+	if not fine or d.base in ["bus","truck"]: return
+	var a=s.z[0]
+	var b=s.z[1]
+	var f0=s.wheel[0]-s.r[0]-.075
+	var r1=s.wheel[1]+s.r[1]+.075
+	if f0-a>.16: 
+		stripe("body",Vector2(f0,.40),Vector2(lerpf(f0,a,.80),.50),.0060,BLACK,10,.0020)
+		var p=body(lerpf(f0,a,.52),.33)
+		for f in [-1.,1.]: ball(Vector3(f*(p.x+.001),p.y,p.z),Vector3(.014,.026,.115),[Color(.80,.26,.02,0),0.,.12],10,6,.6)
+	if b-r1>.16:
+		stripe("body",Vector2(r1,.40),Vector2(lerpf(r1,b,.80),.50),.0060,BLACK,10,.0020)
+		var p=body(lerpf(r1,b,.52),.33)
+		for f in [-1.,1.]: ball(Vector3(f*(p.x+.001),p.y,p.z),Vector3(.014,.026,.115),[TAIL[0],0.,.12],10,6,.6)
 func cladding():
+	trimmings()
 	# Matt mouldings round the arches of anything built for rough ground; a fine lip on the rest.
 	var on=float(s.d.get("clad",0))
 	if on==0. and not fine: return

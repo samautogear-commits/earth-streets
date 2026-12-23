@@ -77,6 +77,32 @@ func height(x,z):
 	var k=Vector2i(x,z)
 	if not heights.has(k): heights[k]=town.land_y(Vector3(x,0,z))
 	return heights[k]
+func rooms(w): return w!=null and w.size()>6 and w[6]!=null and w[6].has("entry")
+func matter(p,w):
+	# The block of a building's wall, floor or roof at this exact spot, or null where there is only air.
+	var i=w[6]
+	var a={"id":w[4]}
+	var q=town.indoors.local(a,p)
+	var e=town.indoors.edge(i,q)
+	if e[0]<=.2:
+		var m=i.poly[i.entry[4]-1]
+		var s=(q-i.entry[0]).dot(i.entry[1])
+		if absf(s)<.25 and absf((q-i.entry[0]).dot(i.entry[1].orthogonal()))<.55 and p.y>i.entry[2] and p.y<i.entry[2]+2.16: return null
+		return town.indoors.wall_cell(a,e,p.y)
+	if p.y>i.roof-.12: return cell(p)
+	for f in Rooms.count_of(i):
+		var y=Rooms.floor_y(i,f)-.13
+		if absf(p.y-y)<=.14:
+			var home=town.indoors.at(p+Vector3.UP*.5)
+			if f>0 and home!=null and home.it.in_stairs(q): return null
+			return cell(Vector3(p.x,y,p.z))
+	return null
+const Rooms=preload("res://interior.gd")
+func beside(p):
+	# A building whose wall is within reach of this block, though its middle is outside.
+	for w in town.nearby_shapes(p):
+		if rooms(w) and p.y<w[2] and p.y>w[1]-.6 and w[0].grow(.75).has_point(Vector2(p.x,p.z)) and rim(Vector2(p.x,p.z),w)<.72: return w
+	return null
 func lot(p):
 	# The building this point is inside of, if any.
 	var q=Vector2(p.x,p.z)
@@ -84,7 +110,7 @@ func lot(p):
 		for w in town.york_lots:
 			if p.y<w[2] and p.y>w[1]-.6 and w[0].has_point(q) and Geometry2D.is_point_in_polygon(q,w[3]): return w
 	for w in town.nearby_shapes(p):
-		if p.y<w[2] and p.y>w[1]-.6 and w[0].has_point(q) and Geometry2D.is_point_in_polygon(q,w[3]): return w
+		if p.y<w[2] and p.y>w[1]-.6 and w[0].has_point(q) and p.y<town.roof_top(w,q) and Geometry2D.is_point_in_polygon(q,w[3]): return w
 	return null
 func rim(q,w):
 	var best=INF
@@ -102,10 +128,21 @@ func work_out(c):
 	var p=middle(c)
 	if p.y>h:
 		var w:Variant=lot(p)
-		if w==null: return 0
+		if w==null:
+			w=beside(p)
+			if w==null: return 0
+			return 9 if w[6].cellw==2.9 and w[6].r>.3 else 5
+		if rooms(w):
+			var i=w[6]
+			var wood=9 if i.cellw==2.9 and i.r>.3 else 5
+			if rim(Vector2(p.x,p.z),w)<=1.21: return wood
+			if p.y>i.roof-.62: return 9 if i.cellw==2.9 else 6
+			for f in Rooms.count_of(i): if floori(Rooms.floor_y(i,f)-.13)==c.y: return 9 if i.cellw==2.9 else 6
+			return 0
 		var level=posmod(c.y-floori(maxf(w[1],h)),4)
-		if rim(Vector2(p.x,p.z),w)>1. and level!=3 and p.y<w[2]-1.: return HOLLOW
-		return 6 if level==3 or p.y>=w[2]-1. else 5
+		var top=town.roof_top(w,Vector2(p.x,p.z))-1.
+		if rim(Vector2(p.x,p.z),w)>1. and level!=3 and p.y<top: return HOLLOW
+		return 6 if level==3 or p.y>=top else 5
 	var depth=h-p.y
 	if depth>DEEP: return 20
 	if depth>5.:
@@ -129,6 +166,13 @@ func work_out(c):
 		if vein>=176 and vein<262: return 10
 	return 3
 func owner_of(p):
+	if p.y>town.land_y(p):
+		var w=lot(p)
+		if rooms(w):
+			var m=matter(p,w)
+			if m!=null: return m
+	return ground_owner(p)
+func ground_owner(p):
 	# The sliver between the last whole block and the real surface belongs to the block below it.
 	var c=cell(p)
 	if p.y<town.land_y(p) and c.y+.5>height(c.x,c.z): c.y-=1
@@ -137,6 +181,9 @@ func solid_at(p):
 	var c=owner_of(p)
 	if open.has(c): return false
 	if p.y<town.land_y(p): return true
+	var w=lot(p)
+	if rooms(w): return matter(p,w)!=null
+	if w==null and beside(p)!=null: return false
 	return info(c)!=0
 func gone(p,y): return open.has(cell(Vector3(p.x,y-.5,p.z)))
 # --- where a person can stand and walk
@@ -204,6 +251,29 @@ func find(from,dir,far,step=.07):
 		t+=step
 	return null
 # --- digging
+func vanish(c):
+	# Something standing on the ground is gone: only its foot is remembered.
+	air[c]=true
+	remember(c)
+	if c.y<-2000:
+		town.indoors.gone(c)
+		return
+	town.breaks.hide(c)
+	paint_mask(c)
+	stale=true
+func settle(c):
+	# A block found missing, from an old save or another player.
+	air[c]=true
+	if c.y<-2000:
+		town.indoors.gone(c)
+		return
+	paint_mask(c)
+	stale=true
+	if info(c)==0:
+		town.breaks.hide(c)
+		return
+	cols[Vector2i(c.x,c.z)]=true
+	expose(c)
 func take(c,quiet=false):
 	# Removes one block for good.
 	var k=info(c)
@@ -238,11 +308,7 @@ func dug_by_others(t,list):
 			var c=cell(p+town.relative(t))
 			if air.has(c): continue
 			all.append(p)
-			air[c]=true
-			cols[Vector2i(c.x,c.z)]=true
-			expose(c)
-			paint_mask(c)
-			stale=true
+			settle(c)
 	else:
 		var seen={}
 		for p in all: seen[Vector3i((p*2.).round())]=true
@@ -283,6 +349,8 @@ func spread():
 			if not open.has(q) and info(q)==HOLLOW: expose(q)
 func blast(p,r):
 	if town.room!=null: return
+	town.breaks.blast(p,r)
+	town.indoors.blast(p,r)
 	var hit=0
 	var c0=cell(p)
 	var n=ceili(r)
@@ -298,7 +366,7 @@ func blast(p,r):
 func ram(p,dir,power): blast(p+dir*.7,clampf(power*.085,1.1,2.8))
 func reach(): return town.pos+Vector3.UP*1.56
 func look(): return -Basis.from_euler(Vector3(town.pitch,town.yaw,0)).z
-func can_dig(): return town.page=="" and town.room==null and town.ride<0 and town.gun<0 and not town.skateboard and not town.flying.on and town.aboard==null and not town.play.drone and not town.edit.visible and town.input_delay<=0.
+func can_dig(): return town.page=="" and town.room==null and town.ride<0 and town.gun<0 and not town.skateboard and town.aboard==null and not town.play.drone and not town.edit.visible and town.input_delay<=0.
 func dig(from=null,dir=null):
 	# One whole block at once, for checks and tools.
 	var h=find(reach() if from==null else from,look() if dir==null else dir,5.2)
@@ -316,6 +384,10 @@ func swing(dt):
 	var h=find(from,dir,5.)
 	var tree=trunk(from,dir,h.far if h!=null else 4.)
 	if tree!=null: h=tree
+	var thing=town.breaks.find(from,dir,minf(4.6,h.far+.35 if h!=null else 4.6))
+	if thing!=null: h=thing
+	thing=town.indoors.find(from,dir,minf(4.6,h.far if h!=null else 4.6))
+	if thing!=null: h=thing
 	var car=town.action1.shot_vehicle(from,dir,minf(3.2,h.far if h!=null else 3.2))
 	if car!=null: h={"far":car[0],"at":from+dir*car[0],"normal":car[3],"c":Vector3i.ZERO,"kind":12,"e":car[1]}
 	if h==null or h.kind==20:
@@ -326,7 +398,7 @@ func swing(dt):
 		return
 	if aim==null or aim.c!=h.c or aim.has("tree")!=h.has("tree"): progress=0.
 	aim=h
-	var speed=[1.,1.9,3.2,5.5][pick]
+	var speed=[1.6,2.8,4.6,8.][pick]
 	progress+=dt*speed/HARD.get(h.kind,1.)
 	beat-=dt
 	var tone=SOUND.get(h.kind,"stone")
@@ -335,7 +407,7 @@ func swing(dt):
 		town.action1.play("dig_"+tone,h.at,-3.,randf_range(.9,1.1))
 		for i in 3: town.action1.throw(h.at+h.normal*.05,h.normal*randf_range(.6,2.)+Vector3(randf_range(-1,1),randf_range(.4,2.),randf_range(-1,1)),Vector3.ONE*randf_range(.02,.05),DUST.get(h.kind,Color.GRAY))
 		if h.has("e"): town.action1.hurt(h.e,2.5*speed,h.at)
-	crack.visible=not h.has("e") and not h.has("tree")
+	crack.visible=not h.has("e") and not h.has("tree") and not h.has("thing")
 	crack.position=middle(h.c)
 	crack_mat.set_shader_parameter("much",clampf(progress,0.,1.))
 	if progress<1. or h.has("e"): return
@@ -344,6 +416,9 @@ func swing(dt):
 	town.action1.puff(4,h.at,h.normal*.6,.35,1.2,.8,DUST.get(h.kind,Color.GRAY))
 	for i in 9: town.action1.throw(h.at,h.normal*randf_range(.5,2.2)+Vector3(randf_range(-1.6,1.6),randf_range(.5,3.),randf_range(-1.6,1.6)),Vector3.ONE*randf_range(.04,.12),DUST.get(h.kind,Color.GRAY))
 	if h.has("tree"): fell(h.tree)
+	elif h.has("thing"):
+		town.breaks.smash(h)
+		gain(h.kind)
 	else: take(h.c)
 	aim=null
 # --- trees
@@ -414,7 +489,7 @@ func craft(i=-1):
 	match r[3]:
 		"pick": pick=r[4]
 		"cash": town.play.cash+=r[4]
-		"gun": town.equip(r[4])
+		"gun": town.carry(r[4])
 		"car":
 			var at=town.pos+town.forward()*4.
 			at.y=town.land_y(at)
@@ -454,10 +529,7 @@ func load_tiles():
 		if not town.chunks.has(t): continue
 		waiting.erase(t)
 		for p in regions[t]:
-			var c=cell(p+town.relative(t))
-			air[c]=true
-			cols[Vector2i(c.x,c.z)]=true
-			expose(c)
+			settle(cell(p+town.relative(t)))
 		origin=Vector3i(999999,0,0)
 func forget_tile(t):
 	# The land there was unloaded: heights are no longer known.
@@ -511,6 +583,25 @@ func _process(dt):
 			if tried>60: break
 		dirty.erase(best)
 		draw_section(best)
+func thin(c,q,x,y,z,w):
+	# The cut edge of a real wall or floor: as thick as the wall is, not a whole block.
+	var v=Vector3(c.x-.5+x,c.y+y,c.z-.5+z)
+	var i=w[6]
+	var a={"id":w[4]}
+	var s=town.indoors.local(a,v)
+	var m=middle(q)
+	var e=town.indoors.edge(i,s)
+	if rim(Vector2(m.x,m.z),w)<=1.21 or not Geometry2D.is_point_in_polygon(s,i.poly):
+		var deep=e[0] if Geometry2D.is_point_in_polygon(s,i.poly) else 0.
+		var to=e[1]+e[2]*clampf(deep,0.,.2)
+		v.x+=to.x-s.x
+		v.z+=to.y-s.y
+	elif v.y<i.roof-.7:
+		for f in Rooms.count_of(i):
+			var fy=Rooms.floor_y(i,f)
+			if floori(fy-.13)==c.y: v.y=fy-.005 if y==1 else fy-.14
+	if v.y>i.roof-.3: v.y=minf(v.y,town.roof_top(w,Vector2(v.x,v.z)))
+	return v
 func corner(c,x,y,z,flat,roof,w):
 	# Where the block meets the real surface it follows the surface.
 	var v=Vector3(c.x-.5+x,c.y+y,c.z-.5+z)
@@ -527,7 +618,7 @@ func corner(c,x,y,z,flat,roof,w):
 			if best<.55:
 				v.x=to.x
 				v.z=to.y
-		if y==1 and roof: v.y=w[2]
+		if y==1 and roof: v.y=town.roof_top(w,Vector2(v.x,v.z))
 	elif y==1 and flat: v.y=town.land_y(v)
 	if y==0:
 		# Floors indoors lie on the ground itself.
@@ -546,14 +637,21 @@ func draw_section(s):
 		var flat=not open.has(up) and info(up)==0
 		var w=lot(p) if p.y>h else null
 		var light=clampf(1.-(h-p.y-.5)/5.5,0.,1.) if w==null else .45
+		# A wall is one skin: digging through it leads outside, not to another layer.
+		var face1:Variant=null
+		var w0:Variant=w if w!=null else beside(p)
+		if p.y>h and rooms(w0) and rim(Vector2(p.x,p.z),w0)<=1.21:
+			face1=town.indoors.edge(w0[6],town.indoors.local({"id":w0[4]},p))[2]
+			w=w0
 		for d in 6:
 			var q=c+DIR[d]
 			if open.has(q): continue
+			if face1!=null and absf(face1.x*DIR[d].x+face1.y*DIR[d].z)>.5: continue
 			var k=info(q)
 			if k==0: continue
 			if k==HOLLOW: k=31
 			var at=[]
-			for f in FACE[d]: at.append(corner(c,f[0],f[1],f[2],flat,flat,w))
+			for f in FACE[d]: at.append(corner(c,f[0],f[1],f[2],flat,flat,w) if not rooms(w) else thin(c,q,f[0],f[1],f[2],w))
 			var out=Vector3(-DIR[d])
 			var tint=Color(k/32.,light,(hash(q)%256)/255.)
 			for j in [0,1,2,0,2,3]:

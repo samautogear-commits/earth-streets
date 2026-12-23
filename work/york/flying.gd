@@ -9,6 +9,16 @@ var bank=0.
 var away=0.
 var boom=false
 var body=Basis.IDENTITY
+# The mouse wheel sets the speed: 0 stops, 10 is flat out.
+const FULL=240.
+var power=4
+var shown=0.
+var wet=false
+func top_speed(): return FULL*pow(power/10.,1.7)
+func gear(d):
+	power=clampi(power+d,0,10)
+	shown=2.5
+	town.action1.play("dry",null,-20.,.8+power*.06)
 func setup(owner): town=owner
 func tap():
 	# Second press of Space within a third of a second.
@@ -25,14 +35,14 @@ func take_off():
 	v=Vector3.UP*7.
 	town.vy=0.
 	k=0.
+	power=maxi(power,3)
 	town.third=true
-	town.building=false
 	body=Basis(Vector3.UP,town.yaw)
 	town.action1.play("gun4",null,-24.,.5)
 	for i in 10:
 		var a=TAU*i/10.
 		town.action1.puff(4,town.pos+Vector3(cos(a),.1,sin(a))*.4,Vector3(cos(a),.05,sin(a))*6.,.2,1.3,.9,Color(.42,.39,.35))
-	town.note("Flying   •   W  go where you look   •   Ctrl  faster   •   Space twice  stop")
+	town.note("Flying   •   W  go where you look   •   Mouse wheel  speed   •   Space twice  stop")
 func land():
 	on=false
 	town.vy=minf(0.,v.y*.4)
@@ -48,8 +58,9 @@ func step(dt):
 	var look=Basis.from_euler(Vector3(town.pitch,town.yaw,0))
 	var want=(-look.z*ahead+look.x*side*.8)
 	if want.length()>1.: want=want.normalized()
-	var top=150. if fast else 34.
-	want=want*top+Vector3.UP*up*(top*.55 if ahead==0. else top*.35)
+	shown=maxf(0.,shown-dt)
+	var top=FULL if fast else top_speed()
+	want=want*top+Vector3.UP*up*(maxf(8.,minf(top,120.))*(.6 if ahead==0. else .4))
 	v=v.lerp(want,1.-exp(-dt*(1.7 if want.length()>v.length() else 2.3)))
 	var s=v.length()
 	if s>118. and not boom:
@@ -104,6 +115,11 @@ func step(dt):
 				town.action1.hurt(e,s*3.2,town.pos)
 				v*=.6
 				break
+	var in_water=town.swim.depth()>.6
+	if in_water!=wet:
+		wet=in_water
+		town.swim.splash(town.pos,clampf(s*.4,3.,16.))
+	if wet: town.swim.wet=1.
 	town.speed=s
 	town.action1.hold("flight",clampf(s/60.,.05,1.),.7+minf(.9,s*.006))
 func smash(at,normal):
@@ -112,6 +128,17 @@ func smash(at,normal):
 	town.action1.play("crash",at,-2.,.55)
 	if town.mine!=null: town.mine.blast(at,1.9)
 	for i in 10: town.action1.puff(4,at,normal*randf_range(1.,5.)+Vector3(randf_range(-3,3),randf_range(0,3),randf_range(-3,3)),.4,2.6,1.6,Color(.5,.47,.43))
+func draw(ui):
+	# The speed meter: full at the bottom, stopped at the top, the way the wheel turns.
+	var x=1222.
+	var y=236.
+	town.box(x-14,y-34,60,292,"0b1018b8",10)
+	town.label(x-6,y-12,"SPEED",12,"c3ccd0",true)
+	for j in 10:
+		var on=j<power
+		town.box(x+3,y+j*21,26,17,Color("d2ff37").lerp(Color("ff7a2c"),j/9.).to_html(false) if on else "39444bcc",3)
+	town.label(x-6,y+232,str(int(v.length()*2.237)),17,"ffffff",true)
+	town.label(x-6,y+249,"mph",12,"c3ccd0")
 func pose(rider,dt):
 	var s=v.length()
 	var People=town.People

@@ -408,31 +408,26 @@ func place_boats():
 		b.n.visible=b.on
 		if b.on:
 			b.home=spots.pop_at(rng.randi()%spots.size())
-			b.home.y=town.land_y(b.home)
+			b.home.y=maxf(town.land_y(b.home),town.water_y(b.home))
 func make_balloon(i):
-	var k=Kit.new()
-	var tones=[[Color(.72,.10,.07),Color(.90,.68,.14)],[Color(.07,.24,.50),Color(.88,.88,.84)],[Color(.08,.40,.30),Color(.92,.75,.22)],[Color(.45,.12,.42),Color(.93,.50,.16)],[Color(.85,.33,.06),Color(.10,.16,.30)]][i]
-	var rows=[]
-	for j in 13:
-		var u=j/12.
-		rows.append(Vector2(maxf(.9,7.6*sin(PI*pow(u,.72)*.985)) if j<12 else .02,5.+u*17.))
-	for j in 12:
-		for s in 16:
-			var a=s*TAU/16
-			var b=(s+1)*TAU/16
-			var p=rows[j]
-			var q=rows[j+1]
-			var mid=Vector3(cos((a+b)*.5),(p.x-q.x)/maxf(.1,q.y-p.y),sin((a+b)*.5)).normalized()
-			k.quad(Vector3(cos(a)*p.x,p.y,sin(a)*p.x),Vector3(cos(b)*p.x,p.y,sin(b)*p.x),Vector3(cos(b)*q.x,q.y,sin(b)*q.x),Vector3(cos(a)*q.x,q.y,sin(a)*q.x),mid,tones[s%2] if j not in [5,6] else tones[(s+1)%2],.75,0.,5.)
-	k.soft(Transform3D(Basis(),Vector3(0,.75,0)),Vector3(1.7,1.3,1.7),.1,Color(.36,.22,.11),.95)
-	for x in [-.75,.75]:
-		for z in [-.75,.75]: k.tube(Vector3(x,1.4,z),Vector3(x*1.1,5.1,z*1.1),.03,.02,Color(.2,.17,.13))
-	k.ball(Transform3D(Basis(),Vector3(0,3.3,0)),Vector3(.45,1.3,.45),Color(1,.6,.2),.2,0.,4.)
+	var draw=preload("res://balloon.gd").new()
 	var n=MeshInstance3D.new()
 	add_child(n)
-	n.mesh=k.mesh(town.props.mat)
+	n.mesh=draw.make(i)
 	n.visible=false
-	return {"n":n,"on":false,"p":Vector3.ZERO,"i":i,"drift":Vector3.ZERO,"cool":0.}
+	var fire=MeshInstance3D.new()
+	fire.mesh=draw.fire()
+	fire.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(fire)
+	# The pilot, and a guest or two looking out.
+	for j in 2+i%2:
+		var who=Node3D.new()
+		n.add_child(who)
+		town.People.dress(who,i*7+j*3+1)
+		town.People.gait(who,0.,0.)
+		who.position=[Vector3(.05,.12,.12),Vector3(-.42,.12,.38),Vector3(.44,.12,-.38)][j]
+		who.rotation.y=[0.,2.2,-.9][j]
+	return {"n":n,"fire":fire,"on":false,"p":Vector3.ZERO,"i":i,"drift":Vector3.ZERO,"cool":0.}
 func make_liner():
 	var k=Kit.new()
 	var white=Color(.86,.87,.88)
@@ -501,6 +496,10 @@ func skies(dt,t):
 			b.cool=maxf(0.,b.cool-dt)
 			b.n.position=b.p+Vector3.UP*sin(t*.16+b.i*2.)*7.
 			b.n.rotation.y=t*.03+b.i
+			var burn=smoothstep(0.,.25,sin(t*.55+b.i*1.7)-.45)
+			b.fire.visible=burn>.02
+			b.fire.set_instance_shader_parameter("burn",burn)
+			b.n.set_instance_shader_parameter("burn",burn)
 			bump_balloon(b)
 func bump_balloon(b):
 	if b.cool>0.: return

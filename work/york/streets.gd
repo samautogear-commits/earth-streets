@@ -38,8 +38,8 @@ func plan(chunk,streets,runways,signs):
 				for l in c.links[last]:
 					if l[0]==v: known=true
 				if not known:
-					c.links[last].append([v,s[1],s[2]])
-					c.links[v].append([last,s[1],-s[2]])
+					c.links[last].append([v,s[1],s[2],s[4]])
+					c.links[v].append([last,s[1],-s[2],s[4]])
 			last=v
 	for s in signs:
 		for i in range(1,s[0].size()): bucket(names,s[0][i-1],s[0][i],[s[0][i-1],s[0][i],s[1]],70.)
@@ -48,6 +48,7 @@ func plan(chunk,streets,runways,signs):
 			if l[0]>v: bucket(near,c.verts[v],c.verts[l[0]],[c.verts[v],c.verts[l[0]],l[1]],50.)
 	junctions()
 	yards()
+	doors()
 	paint()
 	for r in runways:
 		for i in range(1,r[0].size()): dashes(r[0][i-1],r[0][i],0.,.9,10.,22.,WHITE,4.,4.)
@@ -147,6 +148,69 @@ func road_near(p):
 				if d<gap:
 					gap=d
 					best=[q,d,row[2],row[0].direction_to(row[1])]
+	return best
+func doors():
+	# Every building gets one front door that can be walked through: [place, way out, floor, kind, wall].
+	for info in c.homes:
+		if info.shed or info.area<20.: continue
+		var i=info.front
+		if i<0 or not info.has("door"): i=best_wall(info,2.4)
+		if i<0: continue
+		var a=info.poly[i-1]
+		var b=info.poly[i]
+		var size=a.distance_to(b)
+		var n=Vector2(b.y-a.y,a.x-b.x).normalized()
+		if info.reverse: n=-n
+		var count=maxi(1,roundi(size/2.9))
+		var k=mini(count-1,int(info.door.distance_to(a)/(size/count))) if info.has("door") else int(count/2)
+		info.entry=[a.lerp(b,(k+.5)/count),n,info.roof-info.floors*2.85,"home",i]
+	for info in c.blocks:
+		if info.h<3.2 or info.area<20.: continue
+		var i=best_wall(info,2.4)
+		if i<0: continue
+		var a=info.poly[i-1]
+		var b=info.poly[i]
+		var size=a.distance_to(b)
+		var n=Vector2(b.y-a.y,a.x-b.x).normalized()
+		if info.reverse: n=-n
+		var count=maxi(1,roundi(size/info.cellw))
+		var m=a.lerp(b,(int(count/2)+.5)/count)
+		# The floor lies above the highest bit of ground inside.
+		var y=info.high
+		for f in [Vector2(.5,.5),Vector2(-.5,.5),Vector2(.5,-.5),Vector2(-.5,-.5),Vector2.ZERO]: y=maxf(y,c.height(info.centre+info.axis*info.half.x*f.x+info.across*info.half.y*f.y))
+		var gap=26.
+		for k in range(2,17):
+			var p=(a+b)*.5+n*k*1.5
+			if c.built(p): break
+			if c.road(p):
+				gap=k*1.5
+				break
+		info.shop=gap<=25. and size>=6. and (info.area<=5200 or c.urban) and info.h>=3.5
+		info.shop_span=[.45,size-.45]
+		info.entry=[m,n,y+.05,"shop" if info.shop else "plain",i]
+func best_wall(info,least):
+	# The wall that faces a road, is long enough and is not shared with a neighbour.
+	var best=-1
+	var score=-INF
+	for i in info.poly.size():
+		var a=info.poly[i-1]
+		var b=info.poly[i]
+		var size=a.distance_to(b)
+		if size<least: continue
+		var n=Vector2(b.y-a.y,a.x-b.x).normalized()
+		if info.reverse: n=-n
+		var m=(a+b)*.5
+		if c.built(m+n*.9) and c.built(m+n*2.): continue
+		var v=minf(size,14.)*.5-maxf(0.,info.high-c.height(m+n*1.5))*3.
+		for k in range(2,17):
+			var p=m+n*k*1.5
+			if c.built(p): break
+			if c.road(p):
+				v+=40.-k*1.5
+				break
+		if v>score:
+			score=v
+			best=i
 	return best
 func yards():
 	for info in c.homes:
@@ -290,7 +354,7 @@ func paint():
 	for v in c.verts.size():
 		var a=c.verts[v]
 		for l in c.links[v]:
-			if l[0]<v: continue
+			if l[0]<v or l[3]: continue
 			var b=c.verts[l[0]]
 			var w=l[1]
 			var j0=c.control[v]
@@ -463,10 +527,13 @@ func walk(path,w,flow):
 		k+=1
 func add_tree(p,h,kind):
 	if p.x<1 or p.y<1 or p.x>c.side-1 or p.y>c.side-1: return
+	if c.deck(p,INF)>-9000.: return
 	# Keep the forecourt of 100 York clear.
 	if p.distance_to(c.local_york+Vector2(15,9.8))<17: return
 	var y=c.height(p)
 	if y<.2 or y>2900: return
+	# Willows, cherries and plums stay smaller than the rest.
+	if kind in [6,9,13]: h=clampf(h*.72,4.5,10.5)
 	var i=c.tree_p.size()
 	c.tree_p.append(Vector3(p.x,y-.12,p.y))
 	c.tree_h.append(h)
@@ -483,6 +550,11 @@ func room_for(p,r):
 	for d in [Vector2(r,0),Vector2(-r,0),Vector2(0,r),Vector2(0,-r)]:
 		if c.built(p+d): return false
 	return true
+# Which kinds grow together. Every few blocks have their own mixture, so that no two streets look alike.
+const GROVES=[[0,1,2,3,4],[8,1,5,14,10],[0,7,9,12,11],[14,2,6,8,4],[5,3,13,0,11],[12,1,8,9,10],[2,14,5,0,11],[6,12,3,1,4]]
+func grove(p,kind):
+	var q=Vector2i((p/230.).floor())
+	return GROVES[posmod(hash([c.number,q]),GROVES.size())][kind]
 func trees():
 	for row in c.routes:
 		var a=row[0]
@@ -496,14 +568,14 @@ func trees():
 			var s=rng.randf_range(5,14)
 			while s<a.distance_to(b)-5:
 				var p=a+d*s+o*f*(w*.5+rng.randf_range(2.9,4.6))
-				if rng.randf()<(.45 if c.urban else .84) and room_for(p,2.4): add_tree(p,rng.randf_range(7.5,10.5) if c.urban else rng.randf_range(8.5,15.5),kind if rng.randf()<.6 else rng.randi_range(0,3))
+				if rng.randf()<(.45 if c.urban else .84) and room_for(p,2.4): add_tree(p,rng.randf_range(7.5,10.5) if c.urban else rng.randf_range(8.5,15.5),grove((a+b)*.5,kind) if rng.randf()<.6 else grove(p,rng.randi_range(0,3)))
 				s+=rng.randf_range(9.5,16.)
 	for info in c.homes:
 		if info.shed: continue
 		for j in rng.randi_range(2,4):
 			var a=rng.randf()*TAU
 			var p=info.mid+Vector2(cos(a),sin(a))*(info.half.x+rng.randf_range(4.,13.))
-			if room_for(p,2.6) and c.soil(p).r<.1: add_tree(p,rng.randf_range(6.5,17.),4 if rng.randf()<.2 else rng.randi_range(0,3))
+			if room_for(p,2.6) and c.soil(p).r<.1: add_tree(p,rng.randf_range(6.5,17.),grove(p,4 if rng.randf()<.2 else rng.randi_range(0,3)))
 	var step=6.8
 	var n=int(c.side/step)
 	var found=0
@@ -515,9 +587,9 @@ func trees():
 			if rng.randf()>(.88 if tint.g>.3 else .2) or not room_for(p,2.): continue
 			found+=1
 			if found>5200: return
-			add_tree(p,rng.randf_range(9.,20.) if tint.g>.3 else rng.randf_range(8,16),4 if rng.randf()<(.22 if tint.g>.3 else .1) else rng.randi_range(0,3))
+			add_tree(p,rng.randf_range(9.,20.) if tint.g>.3 else rng.randf_range(8,16),grove(p,4 if rng.randf()<(.22 if tint.g>.3 else .1) else rng.randi_range(0,3)))
 	if c.homes.size()+c.blocks.size()<250:
 		for j in 900:
 			var p=Vector2(rng.randf(),rng.randf())*c.side
 			var tint=c.soil(p)
-			if tint.r<.06 and tint.g<.6 and room_for(p,2): add_tree(p,rng.randf_range(6,15),rng.randi_range(0,4))
+			if tint.r<.06 and tint.g<.6 and room_for(p,2): add_tree(p,rng.randf_range(6,15),grove(p,rng.randi_range(0,4)))

@@ -10,6 +10,7 @@ uniform sampler2D streets : filter_linear_mipmap_anisotropic,repeat_disable;
 global uniform float rain_wet;
 global uniform float snow_cover;
 varying vec3 world;
+varying vec2 lake;
 #include "res://relief.gdshaderinc"
 // Slope of a few crossing waves.
 vec2 ripple(vec2 p,float t){
@@ -33,7 +34,7 @@ void shifts(vec2 p,out vec2 a,out vec2 b,out float f){
 	a=sin(vec2(3.1,7.3)*i)*3.7;
 	b=sin(vec2(3.1,7.3)*(i+1.))*3.7;
 }
-void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;lake=UV2;}
 // Smooth cubic lookup so kerbs curve instead of following map pixels.
 vec3 zone_map(vec2 uv){
 	const float n=2048.;
@@ -146,6 +147,15 @@ void fragment(){
 	ground=mix(ground,stone,smoothstep(.135-aa*.5,.135+aa*.5,zones.r));
 	ground=mix(ground,tar,smoothstep(.56-aa,.56+aa,zones.r));
 	float wet=smoothstep(.68-aa,.68+aa,zones.g)*(1.-smoothstep(.1,.3,zones.r));
+	// Under a real sheet of water the ground shows its bed: sand and pebbles, darker with depth.
+	float bed=wet*step(.9,lake.x);
+	wet-=bed;
+	bed=max(bed,smoothstep(.02,.25,lake.y)*step(.9,lake.x));
+	vec3 sand=mix(vec3(.33,.27,.19),vec3(.20,.18,.14),soft(p*.35)*.6+soft(p*2.1)*.4)*(.72+.5*soft(p*11.));
+	float caustic=pow(clamp(1.-abs(soft(p*.9+TIME*.35)-soft(p*.9-TIME*.3+5.))*1.6,0.,1.),9.);
+	sand*=mix(1.,.45,smoothstep(.0,.3,lake.y));
+	sand*=exp(-lake.y*vec3(.34,.16,.13))*(1.+caustic*.8*smoothstep(.1,.5,lake.y)*(1.-smoothstep(2.,5.,lake.y)));
+	ground=mix(ground,sand,bed);
 	ground=mix(ground,mix(vec3(.05,.21,.32),vec3(.11,.34,.39),patches),wet);
 	// Rain darkens everything and leaves puddles on the hard ground.
 	float pool=0.;

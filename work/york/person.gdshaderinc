@@ -14,6 +14,7 @@ instance uniform float soaked : instance_index(8) = 0.;
 instance uniform float mood : instance_index(9) = 0.;
 instance uniform int gone : instance_index(10) = 0;
 instance uniform float girth : instance_index(11) = 0.;
+instance uniform float damp : instance_index(12) = 0.;
 uniform sampler2DArray cloth : filter_linear_mipmap_anisotropic,repeat_enable;
 varying vec3 rest;
 varying float extra;

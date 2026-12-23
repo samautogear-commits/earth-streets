@@ -239,9 +239,9 @@ func railway(row):
 			var y=0.
 			var n=0
 			for k in range(maxi(0,i-3),mini(points.size(),i+4)):
-				y+=c.height(points[k])
+				y+=maxf(c.height(points[k]),c.deck(points[k],INF,true))
 				n+=1
-			level.append(Vector3(points[i].x,maxf(c.height(points[i])+.04,y/n),points[i].y))
+			level.append(Vector3(points[i].x,maxf(maxf(c.height(points[i]),c.deck(points[i],INF,true))+.04,y/n),points[i].y))
 		if row[1]!="yard" or points.size()>14: c.tracks.append([level,row[2],row[1]])
 		for i in range(1,points.size()):
 			var a=level[i-1]

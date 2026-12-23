@@ -1,5 +1,13 @@
 global uniform sampler2D cut_map;
 global uniform vec3 cut_origin;
+global uniform vec4 room_a;
+global uniform vec4 room_b;
+// Inside or on the walls of the building whose rooms are open to view: its windows are clear then.
+bool open_house(vec3 p){
+	if(room_b.x<=0.||p.y<room_b.z||p.y>room_b.w)return false;
+	vec2 d=p.xz-room_a.xy;
+	return abs(dot(d,room_a.zw))<room_b.x&&abs(dot(d,vec2(-room_a.w,room_a.z)))<room_b.y;
+}
 // Has the one metre block at this place been dug out? Ask half a metre behind the surface.
 bool excavated(vec3 p){
 	ivec3 u=ivec3(floor(vec3(p.x+.5,p.y,p.z+.5))-cut_origin);

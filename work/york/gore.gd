@@ -275,7 +275,8 @@ func scream(n):
 # ---- Ground and walls ----
 func floor_y(at):
 	# People stand 4 cm above the drawn ground on their soles; a body lies on the ground itself.
-	return town.ground(at)-.04
+	var f=town.indoors.floor_at(at)
+	return (f if f!=null and f>-9000. else town.ground(at))-.04
 func slope_at(at):
 	var e=.7
 	var a=town.land_y(at+Vector3(e,0,0))-town.land_y(at-Vector3(e,0,0))
@@ -337,6 +338,10 @@ func ray_walls(from,to):
 					var e=(v-u).orthogonal().normalized()
 					if e.dot(b-a)>0.: e=-e
 					normal=Vector3(e.x,0,e.y)
+	var in1=town.indoors.ray(from,to)
+	if in1!=null and in1[0]<best:
+		best=in1[0]
+		normal=in1[1]
 	for i in range(1,9):
 		var t=i/8.
 		if t>best: break

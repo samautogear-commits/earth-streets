@@ -11,8 +11,9 @@ func setup(owner,cars,people):
 	town=owner
 	rng.seed=5512
 	for n in cars: drivers.append({"n":n,"on":false,"v":0.,"yaw":0.,"aside":0.,"land":"us","number":drivers.size(),"half":5.7 if n.get_meta("kind","")=="bus" else 2.3})
-	for n in people: walkers.append({"n":n,"on":false,"step":rng.randf()*TAU,"cross":null,"moving":false,"down":null,"fear":0.,"limp":false,"dirty":false,"shock":0.,"moving_at":Vector3.ZERO})
+	for n in people: walkers.append({"n":n,"on":false,"step":rng.randf()*TAU,"cross":null,"moving":false,"down":null,"fear":0.,"limp":false,"dirty":false,"shock":0.,"moving_at":Vector3.ZERO,"res":null})
 func reset():
+	town.residents.reset()
 	for d in drivers:
 		d.wreck=false
 		d.scared=0.
@@ -46,7 +47,7 @@ func pick(low,high,narrow=false)->Variant:
 					gap=c.verts[v].distance_to(q)
 		if best<0: continue
 		var l=c.links[best][rng.randi()%c.links[best].size()]
-		if not narrow and l[2]<0: continue
+		if l[3] or not narrow and l[2]<0: continue
 		if c.verts[best].distance_to(c.verts[l[0]])<4: continue
 		return [id,best,l]
 	return null
@@ -184,21 +185,12 @@ func drive(d,dt):
 	var me=d.n.position
 	var dir=Vector3(d.dir.x,0,d.dir.y)
 	if d.stuck<14.:
-		var others=[[town.pos,2.3]]
-		for o in drivers:
-			if o!=d and o.on and Vector2(o.dir).dot(d.dir)>-.35: others.append([o.n.position,o.half])
-		# Cars wait for people crossing and for trains.
-		for w in walkers:
-			if w.on and w.down==null and ((w.cross!=null and w.moving) or w.fear>0.): others.append([w.n.position,.6])
-		for t in town.life.trains:
-			if t.path.size():
-				for n in t.cars: others.append([n.position,9.4])
-		for row in others:
-			var p=row[0]
-			var q=p-me
+		for row in in_way:
+			var q=row[0]-me
 			if absf(q.x)+absf(q.z)>45 or absf(q.y)>4: continue
 			var f=q.dot(dir)
 			if f<.5 or absf(q.x*dir.z-q.z*dir.x)>1.75: continue
+			if row[2]!=null and (is_same(row[2],d) or Vector2(row[2].dir).dot(d.dir)<=-.35): continue
 			want=minf(want,maxf(0.,(f-2.-d.half-row[1])*.9))
 		want=minf(want,around(d,me,dir,dt))
 		for l in town.action1.loose:
@@ -281,10 +273,12 @@ func seat(n,at,yaw):
 	# Rest all four wheels on the slope.
 	var f=Vector3(-sin(yaw),0,-cos(yaw))*1.4
 	var r=Vector3(f.z,0,-f.x)*.55
-	var a=town.land_y(at+f)
-	var b=town.land_y(at-f)
+	# On a bridge the deck carries it; underneath, the ground does.
+	var h=(at.y if at.y!=0. else n.position.y)+1.3
+	var a=town.road_y(at+f,h)
+	var b=town.road_y(at-f,h)
 	n.position=Vector3(at.x,(a+b)*.5,at.z)
-	n.rotation=Vector3(atan2(a-b,2.8),yaw,atan2(town.land_y(at-r)-town.land_y(at+r),1.54)*1.)
+	n.rotation=Vector3(atan2(a-b,2.8),yaw,atan2(town.road_y(at-r,h)-town.road_y(at+r,h),1.54)*1.)
 func stroll(w,dt):
 	var c=town.chunks[w.id][0]
 	if w.cross!=null:
@@ -307,7 +301,7 @@ func stroll(w,dt):
 func place(w,p,d,dt):
 	w.p=p
 	var at=town.relative(w.id)+Vector3(p.x,0,p.y)
-	at.y=town.land_y(at)
+	at.y=town.road_y(at,w.n.position.y+1.)
 	w.moving_at=(at-w.n.position)/maxf(dt,.001)
 	if w.moving_at.length_squared()>64.: w.moving_at=Vector3.ZERO
 	w.n.position=at
@@ -512,7 +506,32 @@ func begin(w):
 		town.People.clean(w.n)
 	town.People.expression(w.n,0)
 	stroll(w,.001)
+# Everything a car may have to stop for, gathered once a frame: [place, half length, driver].
+var in_way=[]
+var beat=0
+func gather_way():
+	in_way=[[town.pos,2.3,null]]
+	for o in drivers:
+		if o.on: in_way.append([o.n.position,o.half,o])
+	# Cars wait for people crossing and for trains.
+	for w in walkers:
+		if w.on and w.down==null and ((w.cross!=null and w.moving) or w.fear>0.): in_way.append([w.n.position,.6,null])
+	for t in town.life.trains:
+		if t.path.size():
+			for n in t.cars: in_way.append([n.position,9.4,null])
+func due(o,i,dt,near,far):
+	# Far away, moving every second or third frame looks the same. Returns the time to move by, or 0.
+	o.owed=o.get("owed",0.)+dt
+	var gap=o.n.position.distance_squared_to(town.pos)
+	var every=1 if gap<near*near else (2 if gap<far*far else 3)
+	if (beat+i)%every: return 0.
+	var t=minf(o.owed,.15)
+	o.owed=0.
+	return t
 func update(dt):
+	beat+=1
+	gather_way()
+	var i=0
 	var show=town.room==null and town.pos.y<town.land_y(town.pos)+320
 	var starts=2
 	for d in drivers:
@@ -520,18 +539,25 @@ func update(dt):
 		if d.get("wreck",false): continue
 		if d.on and (not show or not town.chunks.has(d.id) or d.n.position.distance_to(town.pos)>430):
 			d.on=false
-		if d.on: drive(d,dt)
+		i+=1
+		if d.on:
+			var t=due(d,i,dt,70.,150.)
+			if t>0.: drive(d,t)
 		elif show and starts>0:
 			starts-=1
 			start(d)
 		d.n.visible=d.on
+	town.residents.update(dt)
 	for w in walkers:
-		# Whoever lies on the ground belongs to gore.gd.
-		if w.down!=null: continue
+		# Whoever lies on the ground belongs to gore.gd, whoever lives here to residents.gd.
+		if w.down!=null or w.res!=null: continue
 		if w.on and (not show or not town.chunks.has(w.id) or w.n.position.distance_to(town.pos)>170): w.on=false
 		if w.on:
-			if w.fear>0.: flee(w,dt)
-			else: stroll(w,dt)
+			i+=1
+			var t=due(w,i,dt,45.,90.)
+			if t<=0.: continue
+			if w.fear>0.: flee(w,t)
+			else: stroll(w,t)
 		elif show and starts>0:
 			starts-=1
 			begin(w)

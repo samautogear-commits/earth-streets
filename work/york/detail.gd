@@ -6,17 +6,7 @@ const TRIM=Color(.83,.83,.80)
 const GLASS=Color(.055,.085,.105)
 const DOORS=[Color(.30,.06,.06),Color(.05,.11,.19),Color(.07,.15,.10),Color(.23,.13,.08),Color(.09,.09,.10),Color(.75,.74,.70)]
 const AWNING=[Color(.40,.07,.07),Color(.06,.22,.16),Color(.08,.13,.28),Color(.55,.40,.12),Color(.12,.12,.13)]
-# Invented shop names, so the game never shows a real company's sign.
-# What the map says is here decides the kind of shop; the names stay invented.
-const KINDS={
-	"restaurant":["THE COPPER POT","OLIVE & THYME","NOODLE HOUSE","GOLDEN PIZZA","HARBOR GRILL","LITTLE SPOON","SAFFRON TABLE"],"fast_food":["QUICK BITE","BURGER BARN","TACO CORNER","FRY STATION"],
-	"cafe":["CORNER CAFÉ","MORNING CUP","BEAN STREET","THE DAILY GRIND"],"bar":["THE FOX & LANTERN","BLUE NOTE BAR","THE LAST CALL"],"beer":["THE OLD OAK","THE CROOKED CROWN"],
-	"bakery":["MAPLE BAKERY","WARM CRUST"],"bank":["TOWN SAVINGS","FIRST TRUST"],"clothing_store":["THREAD & NEEDLE","CITY WARDROBE","SOFT COTTON"],"grocery":["GREEN GROCER","FRESH BASKET","DAILY MARKET"],
-	"pharmacy":["TOWN PHARMACY"],"hairdresser":["THE BARBER","SHEAR STYLE"],"lodging":["GRAND STAR HOTEL","PARKSIDE INN","HOTEL MERIDIAN"],"library":["YORK BOOKS","PAPER TRAIL BOOKS"],"art_gallery":["WHITE WALL GALLERY","STUDIO NINE"],
-	"museum":["CITY MUSEUM"],"theatre":["ROYAL THEATRE","STAR PLAYHOUSE"],"cinema":["THE PALACE CINEMA"],"laundry":["SPIN CYCLE LAUNDRY"],"dentist":["BRIGHT SMILE DENTAL"],"doctors":["FAMILY DOCTORS"],"hospital":["CITY CLINIC"],
-	"ice_cream":["SCOOP HOUSE"],"alcohol_shop":["THE CORKSCREW"],"bicycle":["TWO WHEELS"],"car":["AUTO CARE GARAGE"],"music":["MUSIC ROOM"],"butcher":["VILLAGE BUTCHER"],"veterinary":["PAWS & CLAWS VET"],"post":["POST OFFICE"],"yoga":["STILL POINT YOGA"],
-	"florist":["SUNRISE FLOWERS"],"jewelry":["SILVER & STONE"],"gift":["LITTLE GIFTS"],"toys":["LITTLE TOYS"],"hardware":["OAK HARDWARE"],"convenience":["24 HOUR MART"],"beauty":["GLOW SALON"],"optician":["CLEAR VIEW OPTICAL"],"furniture":["HEARTH & HOME"],"shoes":["SOLE MATES"],"electronics":["BRIGHT SPARK"],"mobile_phone":["CALL CORNER"],"pet":["HAPPY PETS"],"watches":["CLOCK REPAIR"],"stationery":["PAPER & INK"]}
-const SHOPS=["MAPLE BAKERY","CORNER CAFÉ","YORK BOOKS","GREEN GROCER","TOWN PHARMACY","BLUE DOOR DINER","THREAD & NEEDLE","OAK HARDWARE","PAPER & INK","SUNRISE FLOWERS","THE BARBER","LITTLE TOYS","MUSIC ROOM","CLOCK REPAIR","NOODLE HOUSE","GOLDEN PIZZA"]
+# Signs carry the plain names of places as OpenStreetMap lists them; no company logos are drawn.
 var c
 var kit=Kit.new()
 var rng=RandomNumberGenerator.new()
@@ -37,10 +27,14 @@ func make(chunk,where):
 	id=chunk.base
 	rng.seed=where.x*7919+where.y*104729+id.x*31+id.y
 	for row in c.stuff.get(cell,[]): place(row)
-	for i in c.home_cells.get(cell,[]): home(c.homes[i])
+	for i in c.home_cells.get(cell,[]):
+		home(c.homes[i])
+		named(c.homes[i])
+	places()
 	for i in c.block_cells.get(cell,[]):
 		relief(c.blocks[i])
 		shopfront(c.blocks[i])
+		named(c.blocks[i])
 	return self
 func place(row):
 	var p=c.on3(row[1])
@@ -123,7 +117,7 @@ func home(info):
 		var shutter=DOORS[info.seed%5]
 		for k in count:
 			var mid=a+d*step*(k+.5)
-			var is_door=i==front and info.has("door") and k==mini(count-1,int(info.door.distance_to(a)/step))
+			var is_door=info.has("entry") and i==info.entry[4] and info.entry[0].distance_to(mid)<.3
 			var is_garage=i==front and info.get("garage",false) and k==count-1 and count>1
 			for f in info.floors:
 				var y=info.roof-(f+.5)*2.85
@@ -164,12 +158,9 @@ func window(o,along,out,shutter):
 func door(info,r,o,along,out,width):
 	var t=Transform3D(Basis(along,Vector3.UP,out),o)
 	var tint=DOORS[(info.seed/7)%6]
-	kit.box(t*Transform3D(Basis(),Vector3(0,1.2,.05)),Vector3(1.32,2.42,.12),TRIM)
-	kit.box(t*Transform3D(Basis(),Vector3(0,1.1,.09)),Vector3(.98,2.12,.1),tint,.45)
-	for f in [-1,1]:
-		for y in [.55,1.12]: kit.box(t*Transform3D(Basis(),Vector3(f*.22,y,.145)),Vector3(.3,.42,.015),tint*1.18,.5)
-		kit.box(t*Transform3D(Basis(),Vector3(f*.22,1.75,.145)),Vector3(.3,.5,.015),GLASS,.1,.2,5.)
-	kit.ball(t*Transform3D(Basis(),Vector3(.4,1.02,.17)),Vector3.ONE*.07,Color(.7,.55,.25),.25,.9)
+	frame(t)
+	put("door",t)
+	tone_last("door",tint)
 	kit.ball(t*Transform3D(Basis(),Vector3(.86,1.95,.13)),Vector3(.13,.26,.14),Color(.9,.8,.6),.4,0.,4.)
 	var foot=t*Vector3(0,0,1.9)
 	var ground=c.height(Vector2(foot.x,foot.z))
@@ -203,6 +194,32 @@ func door(info,r,o,along,out,width):
 		var tilt=Basis(Vector3.RIGHT,atan2(.5,deep+.3))
 		kit.box(t*Transform3D(tilt,Vector3(0,2.83,deep*.5+.1)),Vector3(wide+.5,.09,sqrt(pow(deep+.4,2)+.25)),shade,.95)
 		for f in [-1,1]: kit.quad(t*Vector3(f*(wide*.5+.1),2.56,0),t*Vector3(f*(wide*.5+.1),2.56,deep),t*Vector3(f*(wide*.5+.1),2.6,deep),t*Vector3(f*(wide*.5+.1),3.06,0),along*f,TRIM)
+func frame(t):
+	for f in [-1,1]: kit.box(t*Transform3D(Basis(),Vector3(f*.605,1.14,.05)),Vector3(.13,2.32,.14),TRIM)
+	kit.box(t*Transform3D(Basis(),Vector3(0,2.24,.05)),Vector3(1.34,.18,.16),TRIM)
+func tone_last(name,tint):
+	var d=groups[name]
+	d[-8]=tint.r
+	d[-7]=tint.g
+	d[-6]=tint.b
+func stoop(t,wide,deep=1.3):
+	# A landing in front of a door, with steps down to the ground.
+	var end=t*Vector3(0,0,deep+.4)
+	var drop=t.origin.y-c.height(Vector2(end.x,end.z))
+	if drop<.12: deep=.5
+	kit.box(t*Transform3D(Basis(),Vector3(0,-maxf(.3,drop+.4)*.5,deep*.5+.02)),Vector3(wide,maxf(.3,drop+.4),deep),Color(.55,.53,.50),.95)
+	var steps=clampi(ceili(drop/.18),0,24) if drop>.12 else 0
+	for i in steps:
+		var h=drop-(i+1)*drop/steps
+		kit.box(t*Transform3D(Basis(),Vector3(0,-drop+h*.5-.12,deep+.15+i*.28)),Vector3(wide,h+.24,.3),Color(.60,.58,.55),.95)
+	if steps>3:
+		for f in [-1,1]:
+			var a=t*Vector3(f*(wide*.5-.06),.92,.1)
+			var b=t*Vector3(f*(wide*.5-.06),.92,deep)
+			var e=t*Vector3(f*(wide*.5-.06),.92-drop,deep+steps*.28)
+			kit.tube(a,b,.024,.024,Color(.09,.10,.10),.4,.7)
+			kit.tube(b,e,.024,.024,Color(.09,.10,.10),.4,.7)
+			for p in [a,b,(b+e)*.5,e]: kit.tube(p-Vector3.UP*.95,p,.02,.02,Color(.09,.10,.10),.4,.7)
 func garage(o,along,out):
 	# The door stands on the driveway, even where the house floor is higher.
 	var floor_y=o.y
@@ -282,19 +299,78 @@ func yard(info,r):
 	elif kind==1:
 		fence("picket",edge+cross*9,edge+cross*1.2,1.1)
 		fence("picket",edge-cross*1.2,edge-cross*9,1.1)
+const Interior=preload("res://interior.gd")
+static func fit(text,wide,most=.0085): return clampf(wide*.92/(maxi(4,text.length())*27.),.0018,most)
+func board(t,wide,high,text,tone,both=false):
+	# A sign with the place's real name from the map: a painted board with a rim, lit after dark.
+	kit.box(t,Vector3(wide,high,.10),tone,.45)
+	for f in [-1,1]:
+		kit.box(t*Transform3D(Basis(),Vector3(0,f*high*.5,0)),Vector3(wide+.08,.05,.15),tone*.5,.4,.3)
+		kit.box(t*Transform3D(Basis(),Vector3(f*wide*.5,0,0)),Vector3(.05,high+.05,.15),tone*.5,.4,.3)
+	var a=atan2(t.basis.z.x,t.basis.z.z)
+	for f in ([1.,-1.] if both else [1.]):
+		var up=.14*high if text[1]!="" else 0.
+		labels.append([t*Vector3(0,up,.075*f),a+(0. if f>0 else PI),text[0],minf(fit(text[0],wide),high*.0128),Color(.97,.95,.88)])
+		if text[1]!="": labels.append([t*Vector3(0,-high*.30,.075*f),a+(0. if f>0 else PI),text[1],minf(fit(text[1],wide*.6),high*.0062),Color(.90,.86,.72)])
+func named(info):
+	# The sign for a building that is not a row of shops.
+	if not info.has("entry") or info.get("shop",false): return
+	var u=Interior.use_of(c,info)
+	if u[1]=="": return
+	var e=info.entry
+	var a=info.poly[e[4]-1]
+	var b=info.poly[e[4]]
+	var wide=clampf(u[1].length()*.30,2.2,a.distance_to(b)-.3)
+	var turn=Basis(v3(a.direction_to(b),0),Vector3.UP,v3(e[1],0))
+	var tone=AWNING[info.seed%5]
+	board(Transform3D(turn,v3(e[0]+e[1]*(1.5 if info.cellw!=2.9 else .14),e[2]+(3.0 if info.cellw!=2.9 else 2.72))),wide,.62,u.slice(1),tone)
+	roadside(info,u.slice(1),tone)
+func roadside(info,text,tone):
+	# Out by the road, a sign on two posts that drivers can read from both directions.
+	if c.urban: return
+	var e=info.entry
+	var at=null
+	for k in range(4,30):
+		var p=e[0]+e[1]*k
+		if c.built(p): return
+		if c.road(p):
+			if k>7: at=e[0]+e[1]*(k-3.2)
+			break
+	if at==null: return
+	at+=e[1].orthogonal()*3.6
+	if not open_ground(at): return
+	var o=c.on3(at)
+	var turn=Basis(v3(e[1],0),Vector3.UP,v3(-e[1].orthogonal(),0))
+	var wide=clampf(text[0].length()*.22,1.8,3.6)
+	for f in [-1,1]: kit.box(Transform3D(turn,o+turn*Vector3(f*(wide*.5-.12),1.15,0)),Vector3(.12,2.7,.12),Color(.12,.12,.13),.4,.5)
+	board(Transform3D(turn,o+Vector3.UP*2.0),wide,1.0,text,tone,true)
+	kit.box(Transform3D(turn,o+Vector3.UP*.22),Vector3(wide+.3,.44,.5),Color(.45,.36,.30),.95)
+func places():
+	# Parks, playing fields and the like get a wooden name board where the map puts them.
+	var size=c.side/c.CELLS
+	for row in c.shops:
+		if Vector2i((row[0]/size).floor())!=cell or row[1]=="" or not open_ground(row[0]): continue
+		if row[2] not in ["park","pitch","playground","stadium","cemetery","golf","swimming","campsite","zoo","garden","school","college","museum","attraction","town_hall","library"]: continue
+		var a=row[0].x*.7+row[0].y*.3
+		var turn=Basis(Vector3.UP,a)
+		var o=c.on3(row[0])
+		var wide=clampf(row[1].length()*.17,1.4,3.2)
+		for f in [-1,1]: kit.box(Transform3D(turn,o+turn*Vector3(f*(wide*.5+.06),.75,0)),Vector3(.13,1.7,.13),Color(.30,.21,.13),.85)
+		board(Transform3D(turn,o+Vector3.UP*1.15),wide,.70,[row[1],Interior.sort_name(row)],Color(.16,.24,.15),true)
 func shop_name(p,r):
-	var gap=20.
+	# The real name of the shop nearest to this stretch of wall. No name on the map: no name on the sign.
+	var gap=12.
 	var kind=null
 	for row in c.shops:
+		if used.has(row[0]) or row[1]=="" or row[2] in ["bus","railway","park","pitch","playground","parking","toilets","information","swimming"]: continue
 		if absf(row[0].x-p.x)>gap or absf(row[0].y-p.y)>gap: continue
 		var d=row[0].distance_to(p)
-		var k=row[3] if KINDS.has(row[3]) else row[2]
-		if d<gap and KINDS.has(k) and not used.has(row[0]):
+		if d<gap:
 			gap=d
-			kind=[k,row[0]]
-	if kind==null: return SHOPS[r.randi()%SHOPS.size()]
-	used[kind[1]]=true
-	return KINDS[kind[0]][r.randi()%KINDS[kind[0]].size()]
+			kind=row
+	if kind==null: return ["",""]
+	used[kind[0]]=true
+	return [kind[1],Interior.sort_name(kind)]
 var used={}
 var shops=[]
 func relief(info):
@@ -319,9 +395,28 @@ func relief(info):
 		# A wall shared with the house next door shows nothing.
 		if c.built(mid+n*.9): continue
 		var bar=func(y,high,deep,wide_more=0.,tone=stone): kit.box(Transform3D(turn,v3(mid+n*deep*.5,y)),Vector3(width+deep*2.*.0+wide_more,high,deep),tone,.86)
-		# The foot of the wall and the roof edge, in two steps each.
-		bar.call(info.high-.35,1.9,.14,.28)
-		bar.call(info.high+.64,.12,.20,.40,stone*1.08)
+		# The foot of the wall and the roof edge, in two steps each. The doorway stays clear.
+		var way=info.has("entry") and info.entry[4]==i
+		var open1=way and info.shop
+		if not way:
+			bar.call(info.high-.35,1.9,.14,.28)
+			bar.call(info.high+.64,.12,.20,.40,stone*1.08)
+		else:
+			bar.call(info.high-.75,1.4,.14,.28)
+			var at0=a.distance_to(info.entry[0])
+			for s in ([] if open1 else [[-.14,at0-.7],[at0+.7,width+.14]]):
+				if s[1]-s[0]<.1: continue
+				var o=a+d*(s[0]+s[1])*.5
+				kit.box(Transform3D(turn,v3(o+n*.07,info.high+.27)),Vector3(s[1]-s[0],.66,.14),stone,.86)
+				kit.box(Transform3D(turn,v3(o+n*.10,info.high+.64)),Vector3(s[1]-s[0],.12,.20),stone*1.08,.86)
+			if not open1:
+				var t=Transform3D(turn,v3(info.entry[0],info.entry[2]))
+				frame(t)
+				put("glassdoor",t)
+				stoop(t,2.2)
+				kit.box(t*Transform3D(Basis(),Vector3(0,2.62,.7)),Vector3(2.4,.12,1.4),stone*.8,.7)
+				lights.append(t*Vector3(0,2.4,.7))
+				kit.box(t*Transform3D(Basis(),Vector3(0,2.55,.7)),Vector3(.5,.03,.2),Color(.9,.8,.6),.4,0.,4.)
 		bar.call(info.roof+info.lip-.02,.16,.52,1.04,stone*1.10)
 		bar.call(info.roof+info.lip-.24,.30,.34,.68)
 		bar.call(info.roof+info.lip-.52,.14,.18,.36,stone*.92)
@@ -343,6 +438,11 @@ func relief(info):
 			if k%gap!=0 and k!=cells: continue
 			var edge1=k==0 or k==cells
 			var at=a+d*clampf(k*step,.2,width-.2)
+			if open1 and not edge1:
+				# Over a shop the columns begin above the sign.
+				var foot=info.entry[2]+3.45
+				if info.roof-foot>.5: kit.box(Transform3D(turn,v3(at+n*.09,(foot+info.roof)*.5)),Vector3(.44,info.roof-foot,.18),stone*.95,.86)
+				continue
 			kit.box(Transform3D(turn,v3(at+n*.09,info.high+h1*.5-.2)),Vector3(.62 if edge1 else .44,h1,.24 if edge1 else .18),stone*(1. if edge1 else .95),.86)
 			made+=1
 		if not info.brick: continue
@@ -354,65 +454,76 @@ func relief(info):
 				if made>420: return
 				made+=1
 				var q=a+d*(k+.5)*step
+				if way and (open1 and y-row*.4<info.entry[2]+3.4 or q.distance_to(info.entry[0])<1. and y-row*.4<info.entry[2]+2.4): continue
 				kit.box(Transform3D(turn,v3(q+n*.09,y-row*.315)),Vector3(step*.66,.11,.22),stone*1.06,.86)
 				kit.box(Transform3D(turn,v3(q+n*.045,y+row*.325)),Vector3(step*.66,.20,.10),stone*.98,.86)
 func shopfront(info):
-	if info.h<3.2: return
-	var best=-1
-	var gap=26.
+	# Shop windows with real glass, a sign over them and one door to walk in by.
+	if not info.get("shop",false): return
+	var e=info.entry
+	var a=info.poly[e[4]-1]
+	var b=info.poly[e[4]]
 	var r=RandomNumberGenerator.new()
 	r.seed=info.seed
-	for i in info.poly.size():
-		var a=info.poly[i-1]
-		var b=info.poly[i]
-		if a.distance_to(b)<6: continue
-		var n=Vector2(b.y-a.y,a.x-b.x).normalized()
-		if info.reverse: n=-n
-		for k in range(2,int(gap/1.5)):
-			var p=(a+b)*.5+n*k*1.5
-			if c.built(p): break
-			if c.road(p):
-				if k*1.5<gap:
-					gap=k*1.5
-					best=i
-				break
-	if best<0 or gap>25 or (info.area>5200 and not c.urban): return
-	var a=info.poly[best-1]
-	var b=info.poly[best]
-	var n=Vector2(b.y-a.y,a.x-b.x).normalized()
-	if info.reverse: n=-n
+	var n=e[1]
 	var d=a.direction_to(b)
 	var width=a.distance_to(b)
 	var units=clampi(roundi(width/8.5),1,9)
 	var step=width/units
 	var out=v3(n,0)
 	var along=v3(d,0)
+	var turn=Basis(along,Vector3.UP,out)
+	var door1=a.distance_to(e[0])
+	var room=minf(3.4,info.roof-e[2]-.05)
+	var dark=Color(.13,.13,.135)
+	for h in c.openings(info,e[4]):
+		if h[4]: continue
+		var w=h[1]-h[0]
+		var t=Transform3D(turn,v3(a+d*(h[0]+h[1])*.5,e[2]))
+		kit.box(t*Transform3D(Basis(),Vector3(0,.10,.07)),Vector3(w+.10,.84,.20),dark,.6)
+		kit.box(t*Transform3D(Basis(),Vector3(0,.55,.10)),Vector3(w+.16,.06,.30),dark*1.5,.4)
+		var panes=maxi(1,roundi(w/1.7))
+		for j in panes+1: kit.box(t*Transform3D(Basis(),Vector3(-w*.5+j*w/panes,1.6,.02)),Vector3(.08,2.2,.14),dark,.4,.5)
+		kit.box(t*Transform3D(Basis(),Vector3(0,2.25,.02)),Vector3(w,.05,.10),dark,.4,.5)
+		for j in panes:
+			var x0=-w*.5+j*w/panes+.04
+			var x1=-w*.5+(j+1)*w/panes-.04
+			kit.quad(t*Vector3(x0,.52,.03),t*Vector3(x1,.52,.03),t*Vector3(x1,2.66,.03),t*Vector3(x0,2.66,.03),out,Color(.10,.13,.145),.06,.35,6.)
+	var at1=Transform3D(turn,v3(e[0],e[2]))
+	for f in [-1,1]: kit.box(at1*Transform3D(Basis(),Vector3(f*.61,1.33,.03)),Vector3(.12,2.7,.18),dark,.4,.5)
+	kit.box(at1*Transform3D(Basis(),Vector3(0,2.40,.03)),Vector3(1.2,.48,.14),dark,.4,.5)
+	put("glassdoor",at1)
+	stoop(at1,2.)
+	var tone0=AWNING[r.randi()%5]
+	var whole=Interior.use_of(c,info)
+	if units<3 and whole[1]!="":
+		# One business has the whole building.
+		units=1
+		step=width
+		for row in c.shops: if row[1]==whole[1]: used[row[0]]=true
+	if whole[1]!="": roadside(info,whole.slice(1),tone0)
+	# Each stretch of the front carries its own shop; the main name goes over the door.
+	var names=[]
+	for i in units: names.append(shop_name(a+d*step*(i+.5),r) if units>1 or whole[1]=="" else whole.slice(1))
+	if whole[1]!="" and not names.any(func(q): return q[0]==whole[1]): names[clampi(int(door1/step),0,units-1)]=whole.slice(1)
 	for i in units:
 		var mid=a+d*step*(i+.5)
-		var g=c.height(mid+n*.8)
-		var t=Transform3D(Basis(along,Vector3.UP,out),v3(mid,g))
-		# Map buildings can overlap: one shopfront per stretch of wall.
+		var t=Transform3D(turn,v3(mid,e[2]))
 		if shops.any(func(q): return q.distance_to(mid)<step*.9): continue
 		shops.append(mid)
-		var tone=AWNING[r.randi()%5]
-		var w=step-.5
-		kit.box(t*Transform3D(Basis(),Vector3(0,1.55,.07)),Vector3(w+.3,3.7,.14),Color(.13,.13,.135),.6)
-		kit.box(t*Transform3D(Basis(),Vector3(0,.2,.16)),Vector3(w+.1,.55,.12),tone*.8,.6)
-		var doorway=(r.randi()%3-1)*w*.33
-		var panes=maxi(3,int(w/1.4))
-		for j in panes:
-			var x=-w*.5+(j+.5)*w/panes
-			var is_door=absf(x-doorway)<w/panes*.55
-			kit.box(t*Transform3D(Basis(),Vector3(x,1.2 if is_door else 1.6,.15)),Vector3(w/panes-.1,2.3 if is_door else 2.1,.03),Color(.10,.13,.145),.06,.35,6.)
-			if is_door: kit.tube(t*Vector3(x+.3,.9,.21),t*Vector3(x+.3,1.4,.21),.018,.018,Color(.7,.7,.7),.3,.9)
-		kit.box(t*Transform3D(Basis(),Vector3(0,3.05,.2)),Vector3(w+.2,.62,.16),tone,.5)
-		if r.randf()<.7:
+		var tone=AWNING[r.randi()%5] if units>1 else tone0
+		var w=step-.3
+		if room>3.: kit.box(t*Transform3D(Basis(),Vector3(0,(2.68+room)*.5,.12)),Vector3(w+.2,room-2.68,.24),tone,.5)
+		if r.randf()<.55:
 			var last=null
 			for j in 7:
 				# Curved fabric awning
 				var u=j/6.*PI*.42
-				var p=[Vector3(-w*.48,2.78-(1.-cos(u))*.95+.0,.2+sin(u)*1.35),Vector3(w*.48,2.78-(1.-cos(u))*.95,.2+sin(u)*1.35)]
+				var p=[Vector3(-w*.48,2.72-(1.-cos(u))*.75,.2+sin(u)*1.25),Vector3(w*.48,2.72-(1.-cos(u))*.75,.2+sin(u)*1.25)]
 				if last!=null: kit.quad(t*last[0],t*last[1],t*p[1],t*p[0],(out*sin(u)+Vector3.UP*cos(u)).normalized(),tone*(1.25 if j%2 else .95),.9)
 				last=p
 			kit.quad(t*last[0],t*last[1],t*(last[1]-Vector3.UP*.18),t*(last[0]-Vector3.UP*.18),out,tone,.9)
-		labels.append([t*Vector3(0,3.05,.29),atan2(out.x,out.z),shop_name(mid,r),clampf(w*.0011,.005,.0085),Color(.97,.93,.82)])
+		var name1=names[i]
+		if name1[0]!="":
+			var text=name1[0]+("   •   "+name1[1] if name1[1]!="" and name1[0].length()<26 else "")
+			labels.append([t*Vector3(0,(2.70+room)*.5,.26),atan2(out.x,out.z),text,fit(text,w),Color(.97,.93,.82)])

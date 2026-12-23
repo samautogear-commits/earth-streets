@@ -185,6 +185,25 @@ func make():
 	for i in 8: k.box(at((i+.5)/8.,.65,0),Vector3(.017,1.1,.017),DARK,.4,.6)
 	k.box(at(0,.65,0),Vector3(.06,1.35,.06),DARK,.4,.6)
 	done("iron",k)
+	# Doors: the leaf alone, its foot in the middle of the doorway.
+	k=Kit.new()
+	k.box(at(0,1.07,0),Vector3(1.04,2.12,.05),Color(.92,.92,.92),.42)
+	for g in [-1,1]:
+		for f in [-1,1]:
+			for y in [.45,1.08]: k.soft(at(f*.25,y,g*.027),Vector3(.36,.50,.022),.01,Color(1,1,1),.42)
+			k.box(at(f*.25,1.72,g*.028),Vector3(.34,.52,.006),Color(.30,.36,.38),.08,.1,5.)
+			k.box(at(f*.25,1.72,g*.030),Vector3(.02,.52,.012),Color(1,1,1),.42)
+		k.tube(Vector3(.43,1.02,0),Vector3(.43,1.02,g*.07),.014,.014,Color(.75,.60,.30),.25,.9)
+		k.ball(at(.43,1.02,g*.085),Vector3(.07,.07,.05),Color(.75,.60,.30),.22,.9)
+	done("door",k)
+	k=Kit.new()
+	for f in [-1,1]: k.box(at(f*.49,1.07,0),Vector3(.08,2.12,.05),Color(.16,.165,.17),.35,.6)
+	for y in [.07,2.09]: k.box(at(0,y,0),Vector3(.94,.12,.05),Color(.16,.165,.17),.35,.6)
+	k.box(at(0,1.08,0),Vector3(.92,1.92,.008),Color(.10,.13,.145),.05,.3,7.)
+	for g in [-1,1]:
+		k.tube(Vector3(.36,.80,g*.075),Vector3(.36,1.40,g*.075),.014,.014,STEEL,.2,.9)
+		for y in [.86,1.34]: k.tube(Vector3(.36,y,0),Vector3(.36,y,g*.075),.010,.010,STEEL,.2,.9)
+	done("glassdoor",k)
 	shrubs()
 	meshes.merge(preload("res://places.gd").new().make(mat))
 	return self

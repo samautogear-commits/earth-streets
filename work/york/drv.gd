@@ -11,6 +11,8 @@ var told=0.
 var at=Vector3.INF
 var air=false
 var throttle=0.
+var soaked=false
+var splashed=false
 # Body on its springs: pitch, roll, height and their speeds
 var body=Vector3.ZERO
 var body_v=Vector3.ZERO
@@ -141,6 +143,21 @@ func step(dt):
 	var wet=town.life.wet if "wet" in town.life else 0.
 	var road1=on_road()
 	var mu=d.grip*(1. if road1 else .74)*lerpf(1.,.80,clampf(wet,0.,1.))
+	# Water drags at the car, and drowns the engine once it is over the bonnet.
+	var deep=town.swim.depth()
+	if deep>.15:
+		v*=exp(-dt*clampf(deep,0.,2.)*1.5)
+		if deep>1.05:
+			if not soaked:
+				soaked=true
+				town.note("Engine flooded   •   Press "+town.Keys.cap("car","use")+" to get out")
+			gas=0.
+			throttle=0.
+		if not splashed and v.length()>2.: town.swim.splash(town.pos,minf(12.,v.length()))
+		splashed=true
+	else:
+		splashed=false
+		soaked=false
 	var before=v
 	var a=absf(d.front)
 	var b=absf(d.back)

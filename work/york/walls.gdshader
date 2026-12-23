@@ -24,6 +24,8 @@ float inside(vec2 d,vec2 size,vec2 aa){
 void fragment(){
  if(excavated(at-normalize((INV_VIEW_MATRIX*vec4(facing,0.)).xyz)*.5)) discard;
 	vec3 N=normalize(facing+vec3(0.,0.,.00001));
+	// Seen from indoors, or with the rooms behind it built, the glass is really open.
+	bool through=dot(N,VIEW)<0.||open_house(at);
 	NORMAL=N;
 	vec3 pane;
 	vec3 lit=vec3(0.);
@@ -77,7 +79,7 @@ void fragment(){
 		// Windows are let into the wall: look past its edge at the sides, the sill or the glass further in.
 		vec3 v0=-VIEW;
 		vec2 slide=vec2(dot(v0,t),dot(v0,b))/max(-dot(v0,N),.12);
-		float set_in=(home?.13:.27)*(1.-smoothstep(60.,130.,away));
+		float set_in=through?0.:(home?.13:.27)*(1.-smoothstep(60.,130.,away));
 		vec2 flat_cu=cu;
 		float side_hit=0.;
 		float side_deep=0.;
@@ -99,6 +101,7 @@ void fragment(){
 		float glass=inside(d,half_glass,aa);
 		float bars=max(smoothstep(.012+aa.x,.012,d.x),smoothstep(.009+aa.y,.009,abs(d.y-(home?0.:.143))));
 		float clear=glass*(1.-bars);
+		if(through&&clear>.5)discard;
 		// The wall stands proud of the window: shade its upper and side edges.
 		float reveal=1.-.55*trim*smoothstep(half_trim.y-.055,half_trim.y,.5-cu.y)-.22*trim*smoothstep(half_trim.x-.03,half_trim.x,d.x);
 		// Dirt washed down from the sill.
@@ -159,6 +162,7 @@ void fragment(){
 		vec4 r=textureGrad(facade_relief,at_uv,gx,gy);
 		vec2 pick=floor(coord*vec2(5.,4.))+floor(UV/16.)*vec2(5.,4.)+floor(COLOR.g*97.);
 		float glass=r.a;
+		if(through&&glass>.6)discard;
 		vec2 s=slope(r)*.9;
 		vec2 lean=(vec2(dice(pick+31.),dice(pick+37.))-.5)*.026;
 		s=mix(s,lean,glass*step(.8,glass));

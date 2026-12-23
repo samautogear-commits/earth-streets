@@ -2,6 +2,22 @@
 
 New here? Download **Earth-Streets-Setup.exe** and run it. Already have the game? Press **Esc** and click the **Update** button (bottom right, or at the top in versions before 2028.7).
 
+### New in 2028.10
+- **Walk straight into buildings.** No more "press F". Homes, shops, restaurants, banks, schools, clinics, churches and offices have furnished rooms, stairs, lamps and doors that swing open.
+- **People have lives.** Houses have people living in them. They walk to a shop, school or job, stay ten minutes, walk home and stay ten minutes there.
+- **Break everything.** Hold the left mouse button on houses, inside walls, furniture, street lamps, signs and more. The right button places things.
+- **Guns sit in the bar** at the bottom. Turn the wheel or press a number to switch or put a gun away.
+- **Every item redrawn.** New shapes and surfaces for everything in the inventory.
+- **Different sights on the guns:** iron sights, red dots, square windows and nine kinds of scope.
+- **Real names on signs** for shops, restaurants, banks and schools, taken from OpenStreetMap.
+- **Finer ground** from government height surveys, with about four times the detail where it is available.
+- **Real water.** Rivers and ponds have depth. Wade, swim and dive, and drive over the bridges.
+- **Ten more kinds of trees,** among them birch, willow, red maple and cherry.
+- **New hot air balloons,** with woven baskets, burners and people on board.
+- **Cars** have factory paint colors, creased panels and more small parts.
+- **Faster flying.** The mouse wheel sets the speed.
+- **Fixed:** getting stuck on roofs.
+
 ### New in 2028.9
 - **Multiplayer.** Start the game and you are in the shared world with everyone else who is playing. There is no code, no lobby and nothing to press. You arrive next to the others.
 - **You see each other** walk, drive, fly and shoot, with your own character and name above your head.

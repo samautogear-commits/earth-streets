@@ -5,7 +5,7 @@ const LEVELS=["Low","Medium","High","Ultra"]
 const ROWS=[
 	[.67,Viewport.MSAA_DISABLED,2048,90.,false,false,0.],
 	[.85,Viewport.MSAA_2X,4096,130.,true,false,1.6],
-	[1.,Viewport.MSAA_4X,4096,140.,true,false,.7],
+	[1.,Viewport.MSAA_4X,4096,120.,true,false,.7],
 	[1.,Viewport.MSAA_4X,8192,260.,true,true,.35]]
 var town
 var level=2
@@ -70,6 +70,12 @@ func apply():
 	v.msaa_3d=row[1]
 	RenderingServer.directional_shadow_atlas_set_size(row[2],true)
 	town.sun.directional_shadow_max_distance=row[3]
+	# Two shadow maps look the same as four at eye level and leave more time for everything else.
+	var fine=level==3
+	town.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if fine else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	town.sun.directional_shadow_split_1=.06 if fine else .19
+	town.sun.directional_shadow_blend_splits=fine
+	town.sun.light_angular_distance=.5 if fine else 0.
 	town.env.ssil_enabled=row[5]
 	# Ultra only: light that bounces between buildings, and air you can see the sun in.
 	var all=level==3

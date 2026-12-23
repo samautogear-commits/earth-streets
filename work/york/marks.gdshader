@@ -26,14 +26,27 @@ void fragment(){
 	// Traffic scuffs paint off in small flakes.
 	float flake=smoothstep(.60,.76,soft(spot.xz*31.)*.5+soft(spot.xz*67.)*.3+soft(spot.xz*3.)*.2);
 	c=mix(c,vec3(.085),flake*.38*close*step(.5,flat_up)*step(.45,COLOR.r));
-	if(flat_up>.5&&COLOR.r>.30&&COLOR.r<.40){
+	bool cast=COLOR.a>.9&&COLOR.a<.985;
+	if(cast&&COLOR.r<.10&&flat_up>.5){
+		// Tarmac: fine stones and darker wheel tracks.
+		c*=.80+.55*soft(spot.xz*41.)*close+.2*(1.-close);
+		c*=.86+.28*soft(spot.xz*.35);
+	}
+	if(!cast&&flat_up>.5&&COLOR.r>.30&&COLOR.r<.40){
 		// Cast concrete on top: sand and pebbles, stains, and worn edges.
 		float grit=soft(spot.xz*46.)*.5+soft(spot.xz*97.)*.5;
 		c*=.80+.42*grit*close+.20*(1.-close);
 		c*=mix(.74,1.10,soft(spot.xz*.8+3.));
 		c=mix(c,c*vec3(.62,.60,.56),smoothstep(.58,.82,soft(spot.xz*2.7+11.))*.6);
 	}
-	if(flat_up<.5&&COLOR.r>.3){
+	if(cast&&COLOR.r>.10){
+		// Poured concrete of a bridge: board marks, rain streaks and stains.
+		float run=spot.x+spot.z;
+		c*=.86+.22*soft(vec2(run*.6,spot.y*2.2))+.10*(soft(vec2(run*17.,spot.y*17.))-.5)*close;
+		c*=1.-.30*smoothstep(.55,.85,soft(vec2(run*2.3,spot.y*.22+4.)))*(1.-flat_up);
+		c*=mix(1.,.80,smoothstep(.485,.496,abs(fract(run*.28)-.5))*close*(1.-abs(flat_up)));
+	}
+	if(!cast&&flat_up<.5&&COLOR.r>.3){
 		// The face of a kerb: warmer stone, tyre-blackened and split into blocks.
 		float along=abs(fract((spot.x+spot.z)*.42)-.5);
 		c*=vec3(.80,.75,.66)*(.62+.38*soft(spot.xz*vec2(2.1,1.7)+spot.y*9.));

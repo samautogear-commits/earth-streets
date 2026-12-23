@@ -13,6 +13,12 @@ const DESIGNS=[
 	[["M249",.465,"poly","drum"],["PKM",.62,"skel","drum"],["M60",.56,"poly","drum"],["RPK",.59,"wood","banana"],["MG4",.48,"fold","drum"]],
 	[["Glock 19",.102,"","17"],["Walther PPK",.083,"","45"],["SIG P365",.079,"","17"],["Makarov PM",.093,"","45"],["HK P30",.098,"","17"]],
 	[["M24",.61,"poly","bolt"],["AWM",.69,"thumb","bolt"],["Kar98k",.60,"wood","bolt"],["M82",.74,"skel","box"],["Mosin-Nagant",.73,"wood","bolt"]]]
+# What each long gun is aimed with, as on the real ones.
+const AIM=[[],
+	["tube","leaf","holo","handle","micro"],["bead","bead","ghost","notch","bead"],["drum","micro","hooded","micro","holo"],
+	["mil","duplex","pso","acog","bdc"],[],["carry","famas","donut","leaf","prism"],["ghost","leaf","leaf","leaf","holo"],[],
+	["mil","hash","post","bdc","pu"]]
+const RETICLE={"mil":[0,14.],"hash":[1,11.],"post":[2,17.],"bdc":[3,13.],"pu":[4,19.],"pso":[5,18.],"acog":[6,21.],"duplex":[7,16.],"donut":[8,40.]}
 const FIT=["Black","Flat dark earth","Olive","Two-tone","Grey","Desert","Silver","Woodland","Extended","Scoped"]
 const SKINS=[["17181a","17181a"],["8d7752","1b1b1c"],["4b5038","1a1b1a"],["75695a","202123"],["5d6063","27292b"],["b39b70","25231f"],["17181a","9a9da1"],["3c4631","2b261e"],["1b1c1e","1b1c1e"],["1d1e20","202224"]]
 var town
@@ -144,11 +150,19 @@ func handgun(d,k,fit):
 	B(.0128,.040,-.052,.0040,.014,.034,tone("6d6f72"),.001,.25,1.)
 	T(z1+.004,z1-.004,.033,.0072,tone("55585c"),.25,1.)
 	T(z1-.0035,z1-.0045,.033,.0046,Color(.002,.002,.002),1.,0.)
-	B(0,.0515,z1+.012,.0034,.0062,.0065,trim,.0008)
-	K.ball(Transform3D(Basis.IDENTITY,Vector3(0,.0525,z1+.0155)),Vector3.ONE*.0030,Color(.35,1.,.45),.4,0.,1.)
+	# Every maker marks its sights in its own way.
+	var white=Color(.95,.95,.92)
+	var lit=Color(.35,1.,.45)
+	var orange=Color(1.,.42,.06)
+	var plain=d[0] in ["M1911","Walther PPK","Makarov PM"]
+	B(0,.0515,z1+.012,.0034 if not plain else .0024,.0062,.0065 if not plain else .013,trim,.0008)
+	if not plain: K.ball(Transform3D(Basis.IDENTITY,Vector3(0,.0525,z1+.0158)),Vector3.ONE*(.0036 if d[0] in ["Glock 19","SIG P365"] else .0030),{"Glock 19":orange,"SIG P365":lit,"HK USP":lit,"HK P30":lit}.get(d[0],white),.4,0.,1.)
 	for f in [-1.,1.]:
-		B(f*.0066,.0515,.010,.0068,.0066,.007,trim,.0008)
-		K.ball(Transform3D(Basis.IDENTITY,Vector3(f*.0066,.0525,.0138)),Vector3.ONE*.0026,Color(.35,1.,.45),.4,0.,1.)
+		B(f*(.0066 if not plain else .0056),.0515 if not plain else .0505,.010,.0068,.0066 if not plain else .0050,.007,trim,.0008)
+		if d[0] in ["Beretta 92","HK USP","SIG P365","HK P30"]: K.ball(Transform3D(Basis.IDENTITY,Vector3(f*.0066,.0525,.0138)),Vector3.ONE*.0026,lit if d[0]!="Beretta 92" else white,.4,0.,1.)
+		if d[0].begins_with("Glock"): B(f*.0045,.0520,.0138,.0008,.0050,.0008,white,.0002,.4,0.,Basis.IDENTITY,1.)
+	if d[0].begins_with("Glock"): B(0,.0494,.0138,.0098,.0008,.0008,white,.0002,.4,0.,Basis.IDENTITY,1.)
+	if d[0]=="SIG P226": B(0,.0500,.0138,.0010,.0040,.0008,white,.0002,.4,0.,Basis.IDENTITY,1.)
 	parts.slide=s
 	K=Kit.new()
 	B(0,.012-h*.55,-.012+h*.28*sin(.27)+.012,.022,h*.92,.034,steel,.003,.4,.8,Basis(Vector3.RIGHT,-.27))
@@ -186,7 +200,7 @@ func revolver(d,fit):
 	B(0,.0165,-.074-L*.5,.014,.012,L*.92,shine,.005,rough,.95)
 	T(-.0745-L,-.0755-L,.030,.0052,Color(.002,.002,.002),1.,0.)
 	B(0,.0485,-.074-L+.012,.0032,.012,.020,shine,.001)
-	K.ball(Transform3D(Basis.IDENTITY,Vector3(0,.0525,-.074-L+.0225)),Vector3.ONE*.0034,Color(1.,.28,.06),.4,0.,1.)
+	K.ball(Transform3D(Basis.IDENTITY,Vector3(0,.0525,-.074-L+.0225)),Vector3.ONE*.0034,{"S&W Model 29":Color(1.,.18,.05),"Ruger GP100":Color(.35,1.,.45),"S&W 686":Color(1.,.42,.06)}.get(d[0],tone("9a9da1")),.4,0.,1. if d[0] in ["S&W Model 29","Ruger GP100","S&W 686"] else 0.)
 	for f in [-1.,1.]: B(f*.0062,.0480,-.012,.0060,.0070,.007,shine,.001)
 	B(0,.038,.006,.008,.020,.012,shine,.003,.3,.9,Basis(Vector3.RIGHT,-.5))
 	sight=.0505
@@ -254,41 +268,173 @@ func magazine(kind,z,fit):
 				K.tube(p-Vector3(0,0,.012),p-Vector3(0,0,.028),.0045,.0012,tone("a5622f"),.3,1.)
 	parts.mag=K
 	K=keep
-func scope(z,power):
+func scope(z,kind):
+	# Every telescope has its own tube, bells and turrets.
 	var y=.092
-	for q in [-.045,.045]:
-		B(0,.062,z+q,.024,.022,.014,steel,.003,.4,.7)
-		ring(z+q-.007,z+q+.007,y,.0205,.0170,steel,.4,.7)
-	ring(z-.105,z+.105,y,.0172,.0150,trim,.42,.5)
-	ring(z-.180,z-.105,y,.0275,.0245,trim,.42,.5)
-	ring(z+.105,z+.158,y,.0225,.0190,trim,.42,.5)
-	T(z-.020,z+.020,y,.0205,trim,.42,.5)
-	K.tube(Vector3(0,y,z),Vector3(0,y+.036,z),.0125,.0125,trim,.5,.4)
-	K.tube(Vector3(0,y,z),Vector3(.036,y,z),.0125,.0125,trim,.5,.4)
-	pane_at(z-.174,y,.0250,3.)
-	pane_at(z+.150,y,.0195,3.)
+	var big={"hash":1.18,"bdc":1.12,"pu":.80,"post":.82,"pso":.92,"duplex":.94}.get(kind,1.)
+	if kind in ["acog","donut"]:
+		# Short and squat: one block with a wide eye.
+		y=.080
+		B(0,.057,z,.028,.022,.120,trim,.003,.5,.4)
+		ring(z-.075,z+.066,y,.0215,.0180,trim,.45,.4)
+		ring(z-.092,z-.070,y,.0255,.0215,trim,.45,.4)
+		ring(z+.060,z+.082,y,.0235,.0190,tone("0c0c0d"),.8,.0)
+		if kind=="acog":
+			# The red fibre that lights the reticle
+			K.tube(Vector3(0,y+.0225,z-.055),Vector3(0,y+.0225,z+.030),.0032,.0032,Color(1.,.10,.04),.2,0.,1.)
+		B(0,y+.026,z+.046,.020,.010,.016,trim,.002)
+		pane_at(z-.086,y,.0220,3.)
+		pane_at(z+.074,y,.0192,3.)
+	else:
+		var brass=kind in ["pu","post"]
+		var tube=trim if not brass else tone("17181b")
+		for q in [-.045,.045]:
+			B(0,.062,z+q,.024,.022,.014,steel,.003,.4,.7)
+			ring(z+q-.007,z+q+.007,y,.0205,.0170,steel,.4,.7)
+			if not brass: for f in [-1.,1.]: K.ball(Transform3D(Basis.IDENTITY,Vector3(f*.021,y,z+q)),Vector3.ONE*.007,tone("8a8d91"),.25,1.)
+		var l=.105*big
+		ring(z-l,z+l,y,.0172,.0150,tube,.42,.5)
+		ring(z-l-.075*big,z-l,y,.0275*big if not brass else .0205,.0245*big if not brass else .0180,tube,.42,.5)
+		ring(z+l,z+l+.053,y,.0225 if not brass else .0195,.0190 if not brass else .0168,tube,.42,.5)
+		if kind=="pso": ring(z+l+.050,z+l+.085,y,.0245,.0195,tone("0c0c0d"),.85,0.)
+		T(z-.020,z+.020,y,.0205,tube,.42,.5)
+		var knob=.0125 if kind in ["mil","hash","bdc"] else .0095
+		var up=.040 if kind in ["mil","hash"] else .032
+		K.tube(Vector3(0,y,z),Vector3(0,y+up,z),knob,knob,tube,.5,.4)
+		K.tube(Vector3(0,y,z),Vector3(up,y,z),knob,knob,tube,.5,.4)
+		if kind in ["mil","hash","bdc"]:
+			for j in 12: B(cos(j*TAU/12)*knob,y+up-.008,z+sin(j*TAU/12)*knob,.0022,.012,.0022,steel,.0004,.6,.3)
+			K.tube(Vector3(-.030,y,z),Vector3(0,y,z),.0115,.0115,tube,.5,.4)
+		pane_at(z-l-.069*big,y,.0250*big if not brass else .0178,3.)
+		pane_at(z+l+.045,y,.0195 if not brass else .0166,3.)
 	sight=y
 	scoped=true
-	parts.power=power
-func reflex(z,y):
-	# A small open window with a red dot: nothing solid in front of the eye.
-	B(0,y+.006,z,.030,.010,.046,steel,.003,.45,.6)
-	for f in [-1.,1.]: B(f*.0195,y+.030,z-.012,.0030,.044,.010,steel,.001,.45,.6)
-	B(0,y+.0525,z-.012,.042,.0030,.010,steel,.001,.45,.6)
-	B(0,y+.0100,z-.012,.042,.0040,.010,steel,.001,.45,.6)
+	parts.power=RETICLE[kind][1]
+	parts.reticle=RETICLE[kind][0]
+func window(x0,x1,y0,y1,z,style):
 	var g=Kit.new()
-	g.quad(Vector3(-.018,y+.012,z-.012),Vector3(.018,y+.012,z-.012),Vector3(.018,y+.051,z-.012),Vector3(-.018,y+.051,z-.012),Vector3(0,0,1),Color.WHITE,.02,0.,0.)
+	g.quad(Vector3(x0,y0,z),Vector3(x1,y0,z),Vector3(x1,y1,z),Vector3(x0,y1,z),Vector3(0,0,1),Color.WHITE,.02,0.,0.)
 	parts.glass=g
-	sight=y+.0315
-func irons(z0,z1,y):
-	y+=.012
-	B(0,y-.006,z0,.014,.014,.012,steel,.001,.5,.6)
-	B(0,y-.006,z1,.008,.016,.007,steel,.001,.5,.6)
-	for f in [-1.,1.]: B(f*.0085,y+.014,z0,.004,.020,.010,steel,.001,.5,.6)
-	B(0,y+.006,z0,.022,.007,.014,steel,.001,.5,.6)
-	B(0,y+.010,z1,.0032,.028,.005,steel,.001,.5,.6)
-	for f in [-1.,1.]: B(f*.0105,y+.012,z1,.0022,.026,.008,steel,.001,.5,.6,Basis(Vector3.BACK,-f*.18))
-	sight=y+.0215
+	parts.dot=style
+func reflex(z,y,kind="micro"):
+	# Sights with a window and a lit mark; the frame differs from maker to maker.
+	match kind:
+		"holo":
+			# A wide, square window in a hood, on a long box.
+			B(0,y+.010,z+.004,.036,.020,.078,trim,.004,.55,.3)
+			for f in [-1.,1.]:
+				B(f*.0215,y+.034,z-.020,.0036,.036,.034,trim,.001,.5,.4)
+				K.ball(Transform3D(Basis.IDENTITY,Vector3(f*.010,y+.010,z+.044)),Vector3.ONE*.008,tone("0a0a0b"),.8,0.)
+			B(0,y+.0535,z-.020,.047,.0036,.036,trim,.001,.5,.4)
+			window(-.0197,.0197,y+.020,y+.0518,z-.020,1)
+			sight=y+.0360
+		"tube":
+			# A long round tube with the battery on its side.
+			for q in [-.010,.018]: ring(z+q-.006,z+q+.006,y+.030,.0225,.0190,steel,.4,.7)
+			B(0,y+.006,z+.004,.022,.016,.034,steel,.003,.45,.6)
+			ring(z-.052,z+.052,y+.030,.0205,.0178,trim,.45,.4)
+			ring(z-.060,z-.050,y+.030,.0218,.0178,tone("0c0c0d"),.8,0.)
+			K.tube(Vector3(.016,y+.030,z-.012),Vector3(.034,y+.030,z-.012),.0105,.0105,trim,.5,.4)
+			K.tube(Vector3(.0,y+.048,z-.012),Vector3(0,y+.057,z-.012),.0060,.0060,trim,.5,.4)
+			window(-.0175,.0175,y+.0125,y+.0475,z-.040,0)
+			sight=y+.030
+		"prism":
+			# An open lens on a low arm, with a triangle.
+			B(0,y+.005,z+.006,.028,.010,.060,trim,.003,.5,.4)
+			ring(z-.020,z-.015,y+.032,.0225,.0195,trim,.5,.4)
+			B(0,y+.052,z-.017,.010,.006,.010,trim,.002,.5,.4)
+			window(-.0192,.0192,y+.0130,y+.0510,z-.0175,2)
+			sight=y+.032
+		_:
+			# A tiny tube on a raised mount.
+			B(0,y+.007,z,.022,.014,.032,steel,.002,.45,.5)
+			ring(z-.018,z+.018,y+.029,.0172,.0147,trim,.45,.4)
+			K.tube(Vector3(.013,y+.029,z),Vector3(.023,y+.029,z),.0085,.0085,trim,.5,.4)
+			K.tube(Vector3(0,y+.043,z),Vector3(0,y+.050,z),.0050,.0050,trim,.5,.4)
+			window(-.0145,.0145,y+.0145,y+.0435,z-.012,0)
+			sight=y+.029
+func irons(z0,z1,y,kind="leaf"):
+	# Notch, peep, bead or drum: z0 is near the eye, z1 at the muzzle.
+	var post=func(h,wide=.0030): B(0,h-.011,z1,wide,.024,.0045,steel,.0007,.5,.6)
+	var ears=func(h,lean): for f in [-1.,1.]: B(f*.0100,h-.003,z1,.0022,.026,.008,steel,.001,.5,.6,Basis(Vector3.BACK,-f*lean))
+	match kind:
+		"bead":
+			# Shotguns: no rear sight at all, a brass bead over a grooved rib.
+			B(0,y+.003,(z0+z1)*.5-.02,.0085,.005,absf(z1-z0)-.05,steel,.001,.6,.4)
+			for j in 12: B(0,y+.0058,lerpf(z0-.05,z1+.02,j/11.),.0086,.0010,.004,tone("0b0b0c"),.0003,.9,0.)
+			K.ball(Transform3D(Basis.IDENTITY,Vector3(0,y+.0100,z1+.004)),Vector3.ONE*.0062,tone("d8a840"),.2,1.)
+			sight=y+.0135
+		"ghost":
+			# A big thin ring close to the eye.
+			sight=y+.0300
+			B(0,y+.004,z0,.022,.012,.020,steel,.002,.5,.6)
+			B(0,y+.012,z0,.006,.012,.006,steel,.001,.5,.6)
+			ring(z0-.0025,z0+.0025,sight,.0108,.0084,steel,.5,.6)
+			post.call(sight)
+			ears.call(sight,.10)
+		"drum":
+			# The turning drum and hooded post of the German guns.
+			sight=y+.0300
+			B(0,y+.004,z0,.020,.012,.018,steel,.002,.5,.6)
+			ring(z0-.006,z0+.006,sight,.0125,.0052,steel,.45,.7)
+			K.tube(Vector3(-.013,sight-.012,z0),Vector3(.013,sight-.012,z0),.0080,.0080,steel,.45,.7)
+			ring(z1-.007,z1+.007,sight,.0125,.0104,steel,.45,.7)
+			B(0,(y+sight-.012)*.5,z1,.008,sight-.012-y+.006,.010,steel,.001,.5,.6)
+			B(0,sight-.0055,z1,.0026,.011,.0040,steel,.0006,.5,.6)
+		"hooded":
+			sight=y+.0240
+			B(0,y+.004,z0,.020,.010,.014,steel,.001,.5,.6)
+			for f in [-1.,1.]:
+				B(f*.0130,sight-.004,z0,.0026,.030,.014,steel,.001,.5,.6)
+				B(f*.0130,sight-.004,z1,.0026,.030,.014,steel,.001,.5,.6)
+			ring(z0-.0012,z0+.0012,sight,.0098,.0036,steel,.5,.6)
+			post.call(sight)
+		"notch":
+			sight=y+.0170
+			for f in [-1.,1.]: B(f*.0075,y+.010,z0,.0090,.016,.004,steel,.001,.5,.6)
+			B(0,y+.004,z0,.024,.008,.006,steel,.001,.5,.6)
+			B(0,y+.006,z1,.0070,.018,.022,steel,.001,.5,.6)
+			K.ball(Transform3D(Basis.IDENTITY,Vector3(0,sight-.002,z1+.0115)),Vector3.ONE*.0042,Color(1.,.35,.05),.3,0.,1.)
+		"carry":
+			# The carrying handle with its peep, and the tall front tower.
+			sight=y+.0560
+			B(0,y+.040,z0-.070,.017,.010,.150,trim,.004,.55,.4)
+			for q in [.0,-.140]: B(0,y+.018,z0+q,.017,.040,.020,trim,.004,.55,.4,Basis(Vector3.RIGHT,.3 if q<0. else -.1))
+			for f in [-1.,1.]: B(f*.0115,sight-.002,z0+.002,.0030,.024,.022,steel,.001,.5,.6)
+			ring(z0-.0012,z0+.0012,sight,.0085,.0030,steel,.5,.6)
+			for f in [-1.,1.]: B(0,(y+sight)*.5-.010,z1+f*.014,.0085,sight-y-.006,.0070,steel,.001,.5,.6,Basis(Vector3.RIGHT,f*.42))
+			B(0,sight-.012,z1,.011,.006,.016,steel,.001,.5,.6)
+			post.call(sight,.0026)
+			ears.call(sight,.0)
+		_:
+			# A sliding leaf with a narrow notch, and a post between two horns.
+			sight=y+.0200
+			B(0,y+.003,z0-.020,.014,.008,.056,steel,.002,.5,.6)
+			B(0,y+.010,z0-.018,.011,.004,.050,steel,.001,.5,.6,Basis(Vector3.RIGHT,-.05))
+			B(0,sight-.0080,z0+.004,.0190,.0105,.0050,steel,.001,.5,.6)
+			for f in [-1.,1.]: B(f*.0058,sight-.0012,z0+.004,.0075,.0040,.0050,steel,.0008,.5,.6)
+			B(0,y+.004,z1,.013,.014,.016,steel,.001,.5,.6)
+			post.call(sight,.0028)
+			ring(z1-.004,z1+.004,sight-.002,.0125,.0106,steel,.5,.6)
+func housing(z,y,kind):
+	# Sights that are built into the gun itself.
+	if kind=="handle":
+		B(0,y+.042,z-.050,.030,.030,.120,main,.006,.6)
+		for q in [.0,-.17]: B(0,y+.014,z+q,.018,.042,.026,main,.005,.6)
+		B(0,y+.030,z-.140,.020,.012,.120,main,.004,.6)
+		ring(z+.006,z+.022,y+.062,.0190,.0158,tone("0c0c0d"),.7,0.)
+		ring(z-.030,z+.008,y+.062,.0178,.0158,main,.6,0.)
+		window(-.0155,.0155,y+.0465,y+.0775,z-.010,3)
+		sight=y+.062
+	else:
+		# The long handle of the FAMAS, looked along between its two walls.
+		for f in [-1.,1.]:
+			B(f*.0115,y+.050,z-.090,.0040,.018,.230,main,.002,.6)
+			for q in [.01,-.19]: B(f*.0115,y+.020,z+q,.0050,.050,.020,main,.002,.6)
+		B(0,y+.040,z-.090,.024,.005,.230,main,.002,.6)
+		ring(z+.010,z+.013,y+.056,.0085,.0032,steel,.5,.6)
+		B(0,y+.049,z-.190,.0026,.014,.004,steel,.0005,.5,.6)
+		sight=y+.056
 func long_gun(d,k,model,fit):
 	var L=d[1]
 	var bull=d[2]=="bull"
@@ -362,9 +508,13 @@ func long_gun(d,k,model,fit):
 	var top=.044
 	if not old or k in [4,9]: rail(.018,front if k!=9 else -.13,top)
 	if d[3] in ["curve","banana","clear","slim","box","in","drum"]: magazine(d[3],front*.80 if not bull else .085,fit)
-	if k in [4,9] or fit==9: scope(-.085,14. if k==9 else (18. if k==4 else 26.))
-	elif old and fit<5 or k==2 and fit%2==0: irons(-.02,end+.03 if k==2 else gas,top-.002)
-	else: reflex(-.070,top+.004)
+	var kind=AIM[k][model]
+	if k in [4,9]: scope(-.085,kind)
+	elif fit==9: scope(-.085,["","acog","duplex","acog","","","acog","bdc"][k])
+	elif kind=="donut": scope(-.050,kind)
+	elif kind in ["holo","tube","micro","prism"]: reflex(-.070,top+.004,kind)
+	elif kind in ["handle","famas"]: housing(-.020,top,kind)
+	else: irons(-.02,end+.03 if k==2 else gas,top-.002,kind)
 	if k==7 or k==9:
 		for f in [-1.,1.]:
 			K.tube(Vector3(f*.010,-.006,fore-.03),Vector3(f*.050,-.014,fore+.150),.0056,.0050,steel,.4,.8)
@@ -476,7 +626,10 @@ func hold(i):
 		return m
 	body=add.call("body")
 	stock1=add.call("stock") if p.has("stock") else null
-	if p.has("glass"): add.call("glass").mesh.surface_set_material(0,clear)
+	if p.has("glass"):
+		add.call("glass").mesh.surface_set_material(0,clear)
+		clear.set_shader_parameter("mark",p.get("dot",0))
+	pane.material.set_shader_parameter("kind",p.get("reticle",0))
 	if p.has("slide"): slide=add.call("slide")
 	if p.has("mag"): mag=add.call("mag")
 	add.call("right")
@@ -671,7 +824,7 @@ func update(dt):
 	var amp=(.0065 if walk else .0016)*(1.-a*.85)
 	var small=k in [0,5,8]
 	var hip=Vector3(.150 if not small else .125,-.200 if not small else -.140,-.31 if not small else -.42)
-	var seen=Vector3(0,-sight,-.27 if not small else -.40)
+	var seen=Vector3(0,-sight,(-.27 if scoped else -.175) if not small else -.33)
 	if stock1!=null: stock1.visible=a<.55
 	var at=hip.lerp(seen,a)+Vector3(sin(bob*.5)*amp*1.4,-absf(sin(bob*.5))*amp,0)
 	at.z+=recoil*.62
@@ -740,7 +893,26 @@ func draw(ui):
 		var fade=1.-smoothstep(.25,.7,aim)
 		if fade>.01:
 			var gap=5.+bloom*15.+(5. if moving() else 0.)
-			for d in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
+			var g=int(town.gun/50)
+			var bold=Color(tone1,tone1.a*fade)
+			var deep=Color(dark1,dark1.a*fade)
+			if g==2:
+				# Shotguns show the circle their pellets land in.
+				for j in 4:
+					ui.draw_arc(c,gap+17.,j*PI/2.+.28,(j+1)*PI/2.-.28,14,deep,5.)
+					ui.draw_arc(c,gap+17.,j*PI/2.+.28,(j+1)*PI/2.-.28,14,bold,2.4)
+			elif g==5:
+				for d in [Vector2(0,-1),Vector2(.87,.5),Vector2(-.87,.5)]:
+					ui.draw_line(c+d*gap,c+d*(gap+10.),deep,5.)
+					ui.draw_line(c+d*gap,c+d*(gap+9.),bold,2.6)
+			elif g in [4,9]:
+				# No help without the telescope.
+				ui.draw_circle(c,3.,deep)
+			elif g in [0,8,3]:
+				for d in [Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]+([Vector2.UP] if g==3 else []):
+					ui.draw_line(c+d*(gap-1.),c+d*(gap+7.),deep,4.)
+					ui.draw_line(c+d*gap,c+d*(gap+6.),bold,2.)
+			else: for d in [Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT]:
 				ui.draw_line(c+d*(gap-1.),c+d*(gap+9.),Color(dark1,dark1.a*fade),4.)
 				ui.draw_line(c+d*gap,c+d*(gap+8.),Color(tone1,tone1.a*fade),2.)
 			ui.draw_circle(c,1.6,Color(tone1,fade))

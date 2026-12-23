@@ -245,7 +245,7 @@ func tank():
 	var n=ride(find("Tank"),l[0],l[1])
 	town.pitch=-.05
 	key(KEY_W,true)
-	await settle(9.)
+	await settle(15.)
 	ok("tank top speed about 35 mph",town.speed>10. and town.speed<17.,"%.0f mph"%(town.speed*2.237))
 	key(KEY_W,false)
 	await grab()

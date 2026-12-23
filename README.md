@@ -18,14 +18,14 @@ An open world you can walk, drive, fly and ride through, built on real map data.
 
 Windows may say "Windows protected your PC", because the installer is not signed with a paid certificate. If you downloaded it from the page above, choose *More info*, then *Run anyway*.
 
-Prefer no installer? **Earth.Streets.2028.9.exe** on the same page is the whole game in one file.
+Prefer no installer? **Earth.Streets.2028.10.exe** on the same page is the whole game in one file.
 
 ## Controls
 
 | Key | What it does |
 | --- | --- |
 | W A S D, mouse | Move, look |
-| F | Get in, get out, open doors, board trains |
+| F | Get in, get out, board trains (house doors open by themselves) |
 | K | Inside or outside view |
 | Y | Jobs: taxi, delivery, street race |
 | T | Travel anywhere |
@@ -34,7 +34,7 @@ Prefer no installer? **Earth.Streets.2028.9.exe** on the same page is the whole 
 | Hold left mouse | Mine: ground, grass, walls, trees, ore. With a gun or in the tank: fire |
 | Right mouse | Place a block. With a gun: aim |
 | C on foot | Crafting: pickaxes, torches, dynamite and more from what you mined |
-| **Space twice** | Fly. W goes where you look, Ctrl is faster, let go to hover, Space twice again to stop |
+| **Space twice** | Fly. W goes where you look, the mouse wheel sets the speed, let go to hover, Space twice again to stop |
 | Esc | Pause; press again to go back, then resume |
 | I | Inventory |
 | Tab | Vehicles |

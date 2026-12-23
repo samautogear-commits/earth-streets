@@ -26,7 +26,7 @@ func until(s,test=func(): return false):
 func ready_near(s=30):
 	await frames(20)
 	await until(s,func():
-		var done=not town.detail_worker.is_started() and not town.grass_worker.is_started() and not town.tile_worker.is_started()
+		var done=not town.detail_worker.is_started() and not town.grass_worker.is_started() and town.makers.is_empty()
 		for key in town.details: done=done and town.details[key][3]
 		return done)
 	await frames(10)

@@ -297,8 +297,9 @@ void fragment(){
 		lit.z=kind==5?.6:0.;
 	}
 	// Rain darkens cloth and beads on skin; snow settles on shoulders and hats
-	c*=mix(1.,skin?.94:.68,rain_wet);
-	rough=mix(rough,skin?.28:rough*.72,rain_wet*.8);
+	float water1=max(rain_wet,damp);
+	c*=mix(1.,skin?.94:mix(.68,.52,damp),water1);
+	rough=mix(rough,skin?.28:rough*mix(.72,.42,damp),water1*.8);
 	vec3 up=transpose(mat3(VIEW_MATRIX))*N;
 	c=mix(c,vec3(.80,.84,.90),smoothstep(.62,.92,up.y+.25*lump(rest*60.)-.12)*snow_cover*(skin?.15:.75));
 	if(kind!=11&&wounded()){

@@ -466,6 +466,38 @@ func furniture():
 				done[Vector2i(path[i-1],path[i])]=true
 				done[Vector2i(path[i],path[i-1])]=true
 			walk(path,l[1],l[2])
+	light_lots()
+func light_lots():
+	# Car parks, drives and back lanes have lamps of their own wherever the street lamps do not reach.
+	var lit={}
+	var mark=func(p): lit[Vector2i((p/26.).floor())]=lit.get(Vector2i((p/26.).floor()),[])+[p]
+	for list in c.stuff.values():
+		for row in list: if row[0] in ["lamp","pole"]: mark.call(row[1])
+	var ways=[]
+	for r in c.lanes:
+		if r[1]<4. or r[1]>15. or r[3]=="rail" or r[4]: continue
+		for i in range(1,r[0].size()): ways.append([r[0][i-1],r[0][i],r[1]])
+	for r in ways:
+		var long=r[0].distance_to(r[1])
+		if long<6.: continue
+		var d=r[0].direction_to(r[1])
+		var o=Vector2(-d.y,d.x)
+		var s=minf(long*.5,9.)
+		while s<long:
+			var p=r[0]+d*s
+			s+=13.
+			var cell=Vector2i((p/26.).floor())
+			var dark=true
+			for x in range(-1,2):
+				for y in range(-1,2):
+					for q in lit.get(cell+Vector2i(x,y),[]): if q.distance_to(p)<25.: dark=false
+			if not dark: continue
+			for f in [-1.,1.]:
+				var q=clear_spot(p+o*f*(r[2]*.5+.8),o*f,3.)
+				if q==null: continue
+				put("lamp",q,yaw_of(-o*f))
+				mark.call(q)
+				break
 func walk(path,w,flow):
 	var total=0.
 	for i in range(1,path.size()): total+=c.verts[path[i-1]].distance_to(c.verts[path[i]])
@@ -495,7 +527,7 @@ func walk(path,w,flow):
 		if poles:
 			var q=clear_spot(p+o*sgn*(w*.5+1.0),o*sgn,4.)
 			if q!=null:
-				put("pole",q,yaw_of(d),[k%4==1,k%2==0 or major,sgn])
+				put("pole",q,yaw_of(d),[k%4==1,true,sgn])
 				if prev!=null and prev.distance_to(q)<62: put("wires",prev,0.,q)
 				prev=q
 			else: prev=null
@@ -532,8 +564,9 @@ func add_tree(p,h,kind):
 	if p.distance_to(c.local_york+Vector2(15,9.8))<17: return
 	var y=c.height(p)
 	if y<.2 or y>2900: return
-	# Willows, cherries and plums stay smaller than the rest.
-	if kind in [6,9,13]: h=clampf(h*.72,4.5,10.5)
+	# Cherries, plums and maples from Japan stay small; poplars and firs grow tallest.
+	var grown=TreePlan.KINDS[kind][8]
+	h=clampf(h*grown,2.6,26.) if grown>=.7 else clampf(h*grown,2.4,8.5)
 	var i=c.tree_p.size()
 	c.tree_p.append(Vector3(p.x,y-.12,p.y))
 	c.tree_h.append(h)
@@ -551,10 +584,15 @@ func room_for(p,r):
 		if c.built(p+d): return false
 	return true
 # Which kinds grow together. Every few blocks have their own mixture, so that no two streets look alike.
-const GROVES=[[0,1,2,3,4],[8,1,5,14,10],[0,7,9,12,11],[14,2,6,8,4],[5,3,13,0,11],[12,1,8,9,10],[2,14,5,0,11],[6,12,3,1,4]]
+const TreePlan=preload("res://tree_plan.gd")
+var groves=[]
 func grove(p,kind):
 	var q=Vector2i((p/230.).floor())
-	return GROVES[posmod(hash([c.number,q]),GROVES.size())][kind]
+	if groves.is_empty():
+		# What grows here depends on how far north or south the place is.
+		var lat=rad_to_deg(atan(sinh(PI*(1.-2.*(c.base.y+.5)/16384.))))
+		groves=TreePlan.groves(c.number,TreePlan.climate(lat)).slice(0,4)
+	return groves[posmod(hash([c.number,q]),groves.size())][kind]
 func trees():
 	for row in c.routes:
 		var a=row[0]
@@ -568,14 +606,14 @@ func trees():
 			var s=rng.randf_range(5,14)
 			while s<a.distance_to(b)-5:
 				var p=a+d*s+o*f*(w*.5+rng.randf_range(2.9,4.6))
-				if rng.randf()<(.45 if c.urban else .84) and room_for(p,2.4): add_tree(p,rng.randf_range(7.5,10.5) if c.urban else rng.randf_range(8.5,15.5),grove((a+b)*.5,kind) if rng.randf()<.6 else grove(p,rng.randi_range(0,3)))
+				if rng.randf()<(.56 if c.urban else .90) and room_for(p,2.4): add_tree(p,rng.randf_range(7.5,10.5) if c.urban else rng.randf_range(8.5,15.5),grove((a+b)*.5,kind) if rng.randf()<.6 else grove(p,rng.randi_range(0,3)))
 				s+=rng.randf_range(9.5,16.)
 	for info in c.homes:
 		if info.shed: continue
-		for j in rng.randi_range(2,4):
+		for j in rng.randi_range(3,6):
 			var a=rng.randf()*TAU
 			var p=info.mid+Vector2(cos(a),sin(a))*(info.half.x+rng.randf_range(4.,13.))
-			if room_for(p,2.6) and c.soil(p).r<.1: add_tree(p,rng.randf_range(6.5,17.),grove(p,4 if rng.randf()<.2 else rng.randi_range(0,3)))
+			if room_for(p,2.6) and c.soil(p).r<.1: add_tree(p,rng.randf_range(6.5,17.),grove(p,4 if rng.randf()<.2 else (3 if rng.randf()<.4 else rng.randi_range(0,2))))
 	var step=6.8
 	var n=int(c.side/step)
 	var found=0

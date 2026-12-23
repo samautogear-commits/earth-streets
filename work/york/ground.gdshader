@@ -9,6 +9,7 @@ uniform sampler2D litter : source_color,filter_linear_mipmap_anisotropic,repeat_
 uniform sampler2D streets : filter_linear_mipmap_anisotropic,repeat_disable;
 global uniform float rain_wet;
 global uniform float snow_cover;
+global uniform vec4 seasons;
 varying vec3 world;
 varying vec2 lake;
 #include "res://relief.gdshaderinc"
@@ -141,11 +142,23 @@ void fragment(){
 	base=mix(base,base*vec3(1.30,1.06,.80),smoothstep(.48,.85,dry)*.6);
 	// Bare spots with old leaves, from a scan.
 	base=mix(base,fallen*vec3(.52,.46,.36)*(.7+broad),smoothstep(.70,.88,soft(p*.23+11.)*.6+soft(p*1.3)*.4)*.55);
+	// Seasons: bright new grass with flowers, tired yellow grass under fallen leaves, brown winter turf.
+	base*=mix(vec3(1.),vec3(.94,1.16,.80),seasons.x);
+	float speck=soft(p*7.3)*.5+soft(p*17.1)*.5;
+	base=mix(base,mix(vec3(.80,.72,.14),vec3(.78,.76,.74),step(.5,soft(p*.4+3.)))*(.5+speck),seasons.x*smoothstep(.775,.80,speck)*smoothstep(.45,.65,soft(p*.19+71.))*(1.-smoothstep(12.,40.,away)));
+	base=mix(base,base*vec3(1.22,1.0,.72),seasons.z*.8);
+	base=mix(base,vec3(dot(base,vec3(.3,.6,.1)))*vec3(1.28,1.08,.80),seasons.w*.75);
+	float leafy1=smoothstep(.40,.74,soft(p*.31+17.)*.55+soft(p*1.9)*.45);
+	vec3 leaf1=fallen*mix(vec3(1.35,.72,.30),vec3(1.25,.98,.40),soft(p*2.3+5.))*(.75+.6*speck);
+	base=mix(base,leaf1,leafy1*(seasons.z*.88+seasons.w*.25));
 	base=mix(base,stone*.74,smoothstep(1800.,3150.,world.y));
 	base=mix(base,vec3(.84,.89,.91),smoothstep(3400.,4250.,world.y));
 	vec3 ground=base*(1.-min(1.,zones.g*2.8)*.25);
 	ground=mix(ground,stone,smoothstep(.135-aa*.5,.135+aa*.5,zones.r));
 	ground=mix(ground,tar,smoothstep(.56-aa,.56+aa,zones.r));
+	// Leaves blown against the kerbs and over the pavements.
+	float blown=smoothstep(.60,.80,soft(p*7.9+23.)*.45+soft(p*3.7)*.25+soft(p*.12)*.34-road*.16*smoothstep(.60,.85,zones.r))*hard*seasons.z;
+	ground=mix(ground,leaf1*.9,blown*.8*(1.-smoothstep(45.,90.,away)));
 	float wet=smoothstep(.68-aa,.68+aa,zones.g)*(1.-smoothstep(.1,.3,zones.r));
 	// Under a real sheet of water the ground shows its bed: sand and pebbles, darker with depth.
 	float bed=wet*step(.9,lake.x);
@@ -169,7 +182,7 @@ void fragment(){
 		float drift=soft(p*.6)*.6+soft(p*2.7)*.4;
 		float tracks=road*smoothstep(.2,.8,soft(p*.35))*.55;
 		float s=smoothstep(1.-snow_cover*1.3,1.15-snow_cover*1.1,drift*.35+.55-tracks-road*.12)*(1.-wet);
-		ground=mix(ground,vec3(.80,.84,.90)*(.93+.07*drift),clamp(s,0.,.96));
+		ground=mix(ground,vec3(.40,.43,.48)*(.80+.20*drift),clamp(s,0.,.96));
 		rough=mix(rough,.8,s);
 	}
 	// Relief of the surface itself, fading out before it could shimmer.

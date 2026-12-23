@@ -172,6 +172,13 @@ func pier(a,half):
 	for row in [[half*.55,.55,low,a[1]-1.9,STONE*.86],[half*.98,.75,a[1]-1.95,a[1]-1.1,STONE*.92]]:
 		var x=o*row[0]
 		var z=d*row[1]
+		c.piers.append([a[0],a[2],row[0],row[1],row[2],row[3]])
+		var spot1=Vector2i(floori(a[0].x/40.),floori(a[0].y/40.))
+		for i1 in range(-1,2):
+			for j1 in range(-1,2):
+				var key1=spot1+Vector2i(i1,j1)
+				if not c.pier_cells.has(key1): c.pier_cells[key1]=[]
+				c.pier_cells[key1].append(c.piers.size()-1)
 		var lo=m+Vector3.UP*row[2]
 		var hi=m+Vector3.UP*row[3]
 		for f in [-1.,1.]:

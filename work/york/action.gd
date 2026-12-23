@@ -617,6 +617,7 @@ func collide(dt):
 		var v=town.drv.v if not flying else (town.air_velocity if town.types[town.ride]==1 else town.rotor_velocity)
 		for e in around(n.position,h.size+9.):
 			if e.kind=="mine": continue
+			if e.kind=="parked" and not town.kerbside.has(e.spot): continue
 			var hb=outline(e.n)
 			var at=place_of(e)
 			if n.position.y>at.y+hb.tall*.85 or at.y>n.position.y+h.tall*.85: continue
@@ -627,7 +628,7 @@ func collide(dt):
 	for l in loose.duplicate():
 		if l.asleep or l.v.length()<1.2 or not is_instance_valid(l.n): continue
 		for e in around(l.n.position,l.h.size+7.):
-			if e.n==l.n or e.kind=="mine": continue
+			if e.n==l.n or e.kind=="mine" or e.kind=="parked" and not town.kerbside.has(e.spot): continue
 			var hb=outline(e.n)
 			var at=place_of(e)
 			if absf(at.y-l.n.position.y)>1.6: continue

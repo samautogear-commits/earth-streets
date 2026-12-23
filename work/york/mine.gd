@@ -9,7 +9,7 @@ const NAMES={1:"Grass",2:"Dirt",3:"Stone",5:"Brick",6:"Concrete",8:"Asphalt",9:"
 const HARD={1:.7,2:.6,3:1.1,5:1.3,6:1.2,8:.9,9:1.1,10:1.2,11:1.5,12:1.7,13:1.9,14:2.6}
 const SOUND={1:"dirt",2:"dirt",9:"wood",11:"metal",12:"metal",13:"metal",14:"metal"}
 const DUST={1:Color(.22,.17,.10),2:Color(.24,.17,.11),3:Color(.36,.35,.34),5:Color(.42,.19,.13),6:Color(.55,.54,.52),8:Color(.13,.13,.14),9:Color(.40,.27,.16),10:Color(.06,.06,.07),11:Color(.62,.33,.20),12:Color(.52,.42,.36),13:Color(.80,.60,.16),14:Color(.42,.78,.82)}
-const DEEP=70
+const REACH=7.
 const PICKS=["Bare hands","Stone pickaxe","Iron pickaxe","Diamond pickaxe"]
 var town
 var regions={}
@@ -130,7 +130,7 @@ func work_out(c):
 		var w:Variant=lot(p)
 		if w==null:
 			w=beside(p)
-			if w==null: return 0
+			if w==null: return 6 if bridge(p,.5)!=null else 0
 			return 9 if w[6].cellw==2.9 and w[6].r>.3 else 5
 		if rooms(w):
 			var i=w[6]
@@ -144,7 +144,6 @@ func work_out(c):
 		if rim(Vector2(p.x,p.z),w)>1. and level!=3 and p.y<top: return HOLLOW
 		return 6 if level==3 or p.y>=top else 5
 	var depth=h-p.y
-	if depth>DEEP: return 20
 	if depth>5.:
 		var a=cave_a.get_noise_3d(p.x,p.y*1.5,p.z)
 		var b=cave_b.get_noise_3d(p.x,p.y*1.5,p.z)
@@ -171,6 +170,7 @@ func owner_of(p):
 		if rooms(w):
 			var m=matter(p,w)
 			if m!=null: return m
+		elif w==null and bridge(p)!=null: return cell(p)
 	return ground_owner(p)
 func ground_owner(p):
 	# The sliver between the last whole block and the real surface belongs to the block below it.
@@ -184,7 +184,13 @@ func solid_at(p):
 	var w=lot(p)
 	if rooms(w): return matter(p,w)!=null
 	if w==null and beside(p)!=null: return false
+	if w==null: return bridge(p)!=null
 	return info(c)!=0
+func bridge(p,grow=0.):
+	# Bridges are blocks too: decks, parapets and the columns under them.
+	var t=town.chunks.get(town.tile_coord(p))
+	if t==null or t[0].decks.is_empty(): return null
+	return t[0].bridge_at(p-town.relative(town.tile_coord(p)),grow)
 func gone(p,y): return open.has(cell(Vector3(p.x,y-.5,p.z)))
 # --- where a person can stand and walk
 func open_near(p):
@@ -285,7 +291,20 @@ func take(c,quiet=false):
 	paint_mask(c)
 	stale=true
 	if not quiet: gain(k)
+	# A bridge deck is one piece from top to bottom, with the railing on it.
+	var p=middle(c)
+	if k==6 and p.y>height(c.x,c.z) and not quiet_column:
+		var b=bridge(p,.5)
+		if b!=null and b[1]-b[0]<3.:
+			quiet_column=true
+			for y in range(floori(b[0]-.5),floori(b[1]+.3)+1):
+				var u=Vector3i(c.x,y,c.z)
+				if not air.has(u):
+					if info(u)==6: take(u,true)
+					elif info(u)==0: vanish(u)
+			quiet_column=false
 	return maxi(0,k)
+var quiet_column=false
 func gain(k,n=1):
 	if k<=0 or not NAMES.has(k): return
 	var id=2 if k==1 else k
@@ -351,6 +370,7 @@ func blast(p,r):
 	if town.room!=null: return
 	town.breaks.blast(p,r)
 	town.indoors.blast(p,r)
+	fell_near(p,r)
 	var hit=0
 	var c0=cell(p)
 	var n=ceili(r)
@@ -381,14 +401,14 @@ func swing(dt):
 		return
 	var from=reach()
 	var dir=look()
-	var h=find(from,dir,5.)
-	var tree=trunk(from,dir,h.far if h!=null else 4.)
+	var h=find(from,dir,REACH)
+	var tree=trunk(from,dir,h.far if h!=null else REACH)
 	if tree!=null: h=tree
-	var thing=town.breaks.find(from,dir,minf(4.6,h.far+.35 if h!=null else 4.6))
+	var thing=town.breaks.find(from,dir,minf(REACH,h.far+.35 if h!=null else REACH))
 	if thing!=null: h=thing
-	thing=town.indoors.find(from,dir,minf(4.6,h.far if h!=null else 4.6))
+	thing=town.indoors.find(from,dir,minf(REACH,h.far if h!=null else REACH))
 	if thing!=null: h=thing
-	var car=town.action1.shot_vehicle(from,dir,minf(3.2,h.far if h!=null else 3.2))
+	var car=town.action1.shot_vehicle(from,dir,minf(4.5,h.far if h!=null else 4.5))
 	if car!=null: h={"far":car[0],"at":from+dir*car[0],"normal":car[3],"c":Vector3i.ZERO,"kind":12,"e":car[1]}
 	if h==null or h.kind==20:
 		aim=null
@@ -423,7 +443,7 @@ func swing(dt):
 	aim=null
 # --- trees
 func trunk(from,dir,far):
-	for i in int(minf(far,4.)/.12):
+	for i in int(minf(far,REACH)/.12):
 		var p=from+dir*i*.12
 		var id=town.tile_coord(p)
 		if not town.chunks.has(id): return null
@@ -434,6 +454,41 @@ func trunk(from,dir,far):
 			var v=c.tree_p[t]
 			if Vector2(v.x-q.x,v.z-q.z).length()<.2+c.tree_h[t]*.012 and q.y<v.y+c.tree_h[t]*.6: return {"far":i*.12,"at":p,"normal":-dir,"c":Vector3i(t,0,0),"kind":9,"tree":[id,Vector2i(int(q.x/size),int(q.z/size)),t]}
 	return null
+func fell_near(p,r):
+	# Trees caught in a blast come down as well.
+	var id=town.tile_coord(p)
+	if not town.chunks.has(id): return
+	var c=town.chunks[id][0]
+	var q=p-town.relative(id)
+	var size=town.side/c.CELLS
+	var k=Vector2i(int(q.x/size),int(q.z/size))
+	for x in range(-1,2):
+		for y in range(-1,2):
+			for t in c.tree_cells.get(k+Vector2i(x,y),[]).duplicate():
+				var v=c.tree_p[t]
+				if Vector2(v.x-q.x,v.z-q.z).length()<r+.3 and q.y<v.y+c.tree_h[t]*.6+r: fell([id,k+Vector2i(x,y),t])
+var chips={}
+func chip(from,dir,far,power):
+	# A bullet: whatever it meets cracks, and breaks after a few hits.
+	var h=find(from,dir,minf(far+.6,160.),.12)
+	if h!=null and h.far>far+.6: h=null
+	var top=h.far+.3 if h!=null else far+.4
+	var near=from+dir*maxf(0.,top-6.)
+	var t=town.breaks.find(near,dir,minf(6.,top))
+	if t!=null: h=t
+	t=town.indoors.find(near,dir,minf(6.,top))
+	if t!=null: h=t
+	if h==null: return
+	var n=chips.get(h.c,0.)+power/HARD.get(h.kind,1.)
+	if n<1.:
+		if chips.size()>300: chips.clear()
+		chips[h.c]=n
+		return
+	chips.erase(h.c)
+	town.action1.play("break",h.at,-6.)
+	for i in 7: town.action1.throw(h.at,h.normal*randf_range(.5,2.5)+Vector3(randf_range(-1.5,1.5),randf_range(.4,2.6),randf_range(-1.5,1.5)),Vector3.ONE*randf_range(.04,.14),DUST.get(h.kind,Color.GRAY))
+	if h.has("thing"): town.breaks.smash(h)
+	else: take(h.c,true)
 func fell(row):
 	var c=town.chunks[row[0]][0]
 	var v=c.tree_p[row[2]]
@@ -643,15 +698,20 @@ func draw_section(s):
 		if p.y>h and rooms(w0) and rim(Vector2(p.x,p.z),w0)<=1.21:
 			face1=town.indoors.edge(w0[6],town.indoors.local({"id":w0[4]},p))[2]
 			w=w0
+		var span1=bridge(p,.5) if p.y>h and w==null and w0==null else null
 		for d in 6:
 			var q=c+DIR[d]
 			if open.has(q): continue
+			if span1!=null and DIR[d].y!=0 and span1[1]-span1[0]<3.: continue
 			if face1!=null and absf(face1.x*DIR[d].x+face1.y*DIR[d].z)>.5: continue
 			var k=info(q)
 			if k==0: continue
 			if k==HOLLOW: k=31
 			var at=[]
-			for f in FACE[d]: at.append(corner(c,f[0],f[1],f[2],flat,flat,w) if not rooms(w) else thin(c,q,f[0],f[1],f[2],w))
+			if span1!=null:
+				for f in FACE[d]: at.append(Vector3(c.x-.5+f[0],clampf(c.y+f[1],span1[0],maxf(span1[0],span1[1]-.01)),c.z-.5+f[2]))
+			else:
+				for f in FACE[d]: at.append(corner(c,f[0],f[1],f[2],flat,flat,w) if not rooms(w) else thin(c,q,f[0],f[1],f[2],w))
 			var out=Vector3(-DIR[d])
 			var tint=Color(k/32.,light,(hash(q)%256)/255.)
 			for j in [0,1,2,0,2,3]:

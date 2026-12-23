@@ -17,6 +17,12 @@ var change_at=200.
 var cloud=.36
 var wet=0.
 var snow=0.
+# Spring, summer, autumn, winter: twelve minutes each, the same for everyone in the world. -1 follows the clock.
+const SEASONS=["Spring","Summer","Autumn","Winter"]
+const SEASON_LONG=720.
+var season_pick=-1
+var season=-1
+var season_mix=Vector4(0,1,0,0)
 var mist=0.
 var rain_now=0.
 var snow_now=0.
@@ -594,6 +600,23 @@ func choose(name):
 	live=false
 	if name!="Auto": weather=name
 	change_at=rng.randf_range(150.,320.)
+func season_now():
+	return season_pick if season_pick>=0 else posmod(int(Time.get_unix_time_from_system()/SEASON_LONG),4)
+func season_left(): return SEASON_LONG-fmod(Time.get_unix_time_from_system(),SEASON_LONG)
+func season_step(dt):
+	var want=season_now()
+	var goal=Vector4.ZERO
+	goal[want]=1.
+	if season<0: season_mix=goal
+	elif want!=season:
+		town.note(SEASONS[want]+[" is here"," is here"," is here   •   Leaves are turning"," is here   •   Snow is on its way"][want])
+		if mode=="Auto" and not live:
+			if want==3: weather="Snow"
+			elif weather=="Snow": weather="Fair"
+			change_at=150.
+	season=want
+	for i in 4: season_mix[i]=move_toward(season_mix[i],goal[i],dt/(3. if season_pick>=0 else 25.))
+	RenderingServer.global_shader_parameter_set("seasons",season_mix)
 func cycle():
 	choose(ORDER[(ORDER.find(mode)+1)%ORDER.size()])
 	return mode
@@ -623,20 +646,24 @@ func ask_live():
 	)
 	live_request.request("https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f&current=temperature_2m,weather_code&timezone=auto"%here,town.net_headers)
 func update_weather(dt):
+	season_step(dt)
 	if live and town.elapsed>live_at: ask_live()
 	if mode=="Auto" and not live:
 		change_at-=dt
 		if change_at<0.:
 			change_at=rng.randf_range(150.,320.)
-			weather=["Fair","Clear","Fair","Cloudy","Fair","Rain","Clear","Storm","Fog"][rng.randi()%9]
-	var want=SKIES[weather]
+			weather=[["Fair","Clear","Rain","Cloudy","Fair","Rain"],["Fair","Clear","Fair","Clear","Storm","Cloudy"],["Fair","Cloudy","Fog","Rain","Clear","Fair"],["Snow","Cloudy","Snow","Clear","Fair","Snow"]][season][rng.randi()%6]
+	# In winter it snows where it would have rained.
+	var falls=weather
+	if season==3 and mode=="Auto" and falls in ["Rain","Storm"]: falls="Snow"
+	var want=SKIES[falls]
 	cloud=move_toward(cloud,want[0],dt*.06)
 	# Rain waits for the clouds to arrive.
 	rain_now=move_toward(rain_now,want[1] if cloud>.75 or want[1]<rain_now else 0.,dt*.12)
 	snow_now=move_toward(snow_now,want[2] if cloud>.75 or want[2]<snow_now else 0.,dt*.12)
 	mist=move_toward(mist,want[3],dt*.08)
 	wet=move_toward(wet,minf(1.,rain_now*1.3),dt*(.07 if rain_now>wet else .014))
-	snow=move_toward(snow,1. if snow_now>.4 else 0.,dt*(.035 if snow_now>.4 else .02))
+	snow=move_toward(snow,1. if snow_now>.4 else (.62 if season==3 else 0.),dt*(.035 if snow_now>.4 else .02))
 	flash=maxf(0.,flash-dt*(5. if flash>.35 else 1.8))
 	if weather=="Storm" and rain_now>.5:
 		next_bolt-=dt

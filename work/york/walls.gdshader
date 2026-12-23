@@ -14,8 +14,9 @@ varying vec3 facing;
 varying float flat_up;
 varying vec2 plan;
 varying vec3 at;
+varying float foot;
 #include "res://room.gdshaderinc"
-void vertex(){facing=MODELVIEW_NORMAL_MATRIX*NORMAL;flat_up=NORMAL.y;plan=VERTEX.xz;at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+void vertex(){facing=MODELVIEW_NORMAL_MATRIX*NORMAL;flat_up=NORMAL.y;plan=VERTEX.xz;at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;foot=COLOR.a>.99?99.:COLOR.a*51.-UV.y;}
 float inside(vec2 d,vec2 size,vec2 aa){
 	vec2 s=smoothstep(size+aa,size-aa,d);
 	return s.x*s.y;
@@ -49,6 +50,15 @@ void fragment(){
 		pane*=.80+.36*soft(plan*.16);
 		// Old rain marks on flat roofs.
 		pane*=mix(1.,.72+.4*soft(plan*.55+3.),smoothstep(.97,.99,flat_up));
+		// Slipped and missing shingles, black algae running down the slope, moss in the shade.
+		float slope1=1.-smoothstep(.97,.99,flat_up);
+		vec2 tile=vec2(floor(UV.x*3.3+.5*mod(floor(UV.y*2.7),2.)),floor(UV.y*2.7));
+		float lost=step(.965,rnd(tile+41.))*slope1*show;
+		pane=mix(pane,vec3(.045,.04,.036),lost);
+		float algae=smoothstep(.48,.78,soft(UV*vec2(1.7,.13)+9.)*.6+soft(UV*vec2(.5,.2)+27.)*.4);
+		pane*=mix(1.,.50,algae*slope1);
+		float moss=smoothstep(.60,.78,soft(plan*.9+61.)*.55+soft(plan*4.3)*.45);
+		pane=mix(pane,vec3(.075,.092,.035)*(.6+.8*soft(plan*17.)),moss*.62);
 		shine=.93;
 	}else if(COLOR.b>.2||COLOR.r<.25){
 		bool home=COLOR.b>.2;
@@ -75,6 +85,15 @@ void fragment(){
 			s=vec2(0.,mix(0.,.22-.95*smoothstep(.12,.0,board),show));
 			shine=.62;
 			occ=1.;
+			// Boards that warped a little, and paint that flaked off down to grey wood.
+			float plank=floor(UV.y*5.5);
+			s+=(vec2(soft(vec2(UV.x*.7,plank*3.1)),soft(vec2(UV.x*.5+9.,plank*5.7)))-.5)*.16*show;
+			float flake=soft(vec2(UV.x*2.1,plank*2.3+UV.y*3.))*.45+soft(UV*vec2(17.,33.))*.30+soft(UV*vec2(.35,.5)+COLOR.g*70.)*.45;
+			float bare=smoothstep(.735,.765,flake+(1.-board)*.05)*show;
+			vec3 wood=vec3(.235,.205,.17)*(.65+.7*soft(UV*vec2(5.,90.)));
+			wall=mix(wall,wood,bare*.9);
+			wall*=mix(1.,.90+.16*rnd(vec2(plank,floor(UV.x/3.1+rnd(vec2(plank,3.))))),show);
+			shine=mix(shine,.9,bare);
 		}
 		// Windows are let into the wall: look past its edge at the sides, the sill or the glass further in.
 		vec3 v0=-VIEW;
@@ -178,14 +197,16 @@ void fragment(){
 	pane*=mix(.62,1.08,COLOR.g);
 	if(COLOR.b<=.65){
 		// Weather: broad patches, streaks and a grubby foot.
-		float age=soft(m*vec2(.09,.06))*.6+soft(m*vec2(.6,.13)+5.)*.4;
-		float streak=soft(m*vec2(1.9,.09)+11.);
-		pane*=mix(1.,mix(.82,1.10,age)*mix(.90,1.03,streak),1.-gloss);
+		pane=mix(aged(pane,m,foot,COLOR.r<.25&&COLOR.b<.2?1.:.88),pane,gloss);
+		// Glass that nobody has washed: dust in the lower corners and dried rain.
+		float dust=smoothstep(.40,.90,soft(m*vec2(1.6,.9)+77.)*.6+soft(m*vec2(9.,1.3))*.4);
+		pane=mix(pane,vec3(.23,.22,.19),dust*.16*gloss);
+		shine=mix(shine,.5,0.);
 	}
 	pane*=mix(1.,.76,rain_wet*(1.-gloss));
 	shine=mix(shine,shine*.6,rain_wet*(1.-gloss));
 	float cap=smoothstep(.3,.6,flat_up)*smoothstep(0.,.55,snow_cover)*(.86+.14*sin(plan.x*1.7)*sin(plan.y*1.3));
-	pane=mix(pane,vec3(.82,.86,.92),cap);
+	pane=mix(pane,vec3(.44,.47,.52),cap);
 	ALBEDO=pane;
 	EMISSION=lit*night*.70;
 	AO=mix(occ,1.,gloss);

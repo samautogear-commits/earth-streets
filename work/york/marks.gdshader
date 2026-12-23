@@ -63,7 +63,7 @@ void fragment(){
 		ROUGHNESS=.05;
 	}else{
 		float s=smoothstep(1.-snow_cover*1.25,1.1-snow_cover*1.1,soft(spot.xz*.6)*.4+.45)*step(.5,flat_up);
-		c=mix(c,vec3(.80,.84,.90),clamp(s,0.,.94));
+		c=mix(c,vec3(.44,.47,.52),clamp(s,0.,.94));
 	}
 	ALBEDO=c;
 }

@@ -2,19 +2,19 @@ extends RefCounted
 # Every piece of furniture. Local space: x along the wall, z out into the room, y up, wall at z=0.
 # Kinds for the material: 10 wood, 11 cloth, 12 tile, 13 plaster, 14 carpet, 15 stone, 16 screen, 17 books, 18 lampshade.
 const SIZE={"sofa":Vector3(2.1,.95,.85),"armchair":Vector3(.9,.9,.85),"coffee":Vector3(1.15,.65,.42),"tv":Vector3(1.7,.45,1.25),"shelf":Vector3(1.0,.34,2.0),"rug":Vector3(2.6,1.8,.02),"plant":Vector3(.5,.5,1.4),"floorlamp":Vector3(.4,.4,1.6),
-	"diningset":Vector3(1.9,2.1,.78),"kitchenrun":Vector3(2.7,.66,2.2),"fridge":Vector3(.78,.72,1.85),"island":Vector3(1.6,.8,.92),"bed":Vector3(1.75,2.15,1.0),"single":Vector3(1.05,2.05,.9),"nightstand":Vector3(.48,.42,.75),"wardrobe":Vector3(1.5,.62,2.1),"dresser":Vector3(1.2,.5,.9),
+	"diningset":Vector3(1.9,2.1,.78),"kitchenrun":Vector3(2.7,.66,2.2),"fridge":Vector3(.78,.72,1.85),"island":Vector3(1.6,.8,.92),"bed":Vector3(1.95,2.1,1.0),"single":Vector3(1.05,2.05,.9),"nightstand":Vector3(.48,.42,.75),"wardrobe":Vector3(1.5,.62,2.1),"dresser":Vector3(1.2,.5,.9),
 	"desk":Vector3(1.3,1.25,1.2),"toilet":Vector3(.5,.72,.85),"basin":Vector3(.8,.5,1.9),"tub":Vector3(1.7,.78,.6),"shower":Vector3(.95,.95,2.05),"washer":Vector3(.64,.64,.9),"picture":Vector3(.9,.06,.1),"sideboard":Vector3(1.5,.45,.85),
 	"gondola":Vector3(2.4,.95,1.6),"wallshelf":Vector3(2.4,.5,2.1),"counter":Vector3(2.4,.75,1.3),"cooler":Vector3(1.9,.75,2.05),"cafe":Vector3(.85,1.9,.78),"booth":Vector3(1.4,2.2,1.15),"bar":Vector3(3.4,1.9,2.2),"teller":Vector3(3.6,1.1,2.1),"atm":Vector3(.75,.7,1.7),"queue":Vector3(2.4,1.2,1.0),
 	"officedesk":Vector3(1.5,1.6,1.2),"cabinet":Vector3(.9,.5,1.35),"meetingset":Vector3(2.6,2.4,.78),"board":Vector3(2.6,.08,.1),"schooldesk":Vector3(1.25,1.2,.78),"waitrow":Vector3(2.4,.7,.85),"clinicbed":Vector3(.95,2.1,1.0),"pew":Vector3(2.6,1.0,.95),"altar":Vector3(2.2,.9,1.1),"crates":Vector3(1.4,1.0,1.5),"cooktop":Vector3(2.2,.8,2.1),"copier":Vector3(.8,.7,1.15)}
 const LISTS={
-	"living":[["rug",1,"room"],["sofa",1],["tv",1],["shelf",1],["armchair",1],["coffee",1,"room"],["floorlamp",1],["plant",2],["sideboard",1],["picture",3]],
-	"studio":[["kitchenrun",1],["fridge",1],["bed",1],["nightstand",1],["sofa",1],["tv",1],["diningset",1,"turn"],["wardrobe",1],["plant",1],["picture",2]],
+	"living":[["rug",1,"room"],["sofa",1],["tv",1],["shelf",1],["armchair",2],["coffee",1,"room"],["floorlamp",1],["plant",2],["sideboard",1],["desk",1],["picture",4]],
+	"studio":[["kitchenrun",1],["fridge",1],["bed",1],["nightstand",1],["sofa",1],["tv",1],["diningset",1,"turn"],["wardrobe",1],["armchair",1],["plant",2],["floorlamp",1],["picture",3]],
 	"kitchen":[["kitchenrun",2],["fridge",1],["island",1,"turn"],["diningset",1,"turn"],["shelf",1],["washer",1]],
 	"dining":[["diningset",1,"turn"],["sideboard",1],["shelf",1],["plant",1],["picture",2]],
 	"study":[["desk",1],["shelf",2],["armchair",1],["floorlamp",1],["plant",1],["picture",1]],
-	"bed":[["bed",1],["nightstand",2],["wardrobe",1],["dresser",1],["desk",1],["rug",1,"room"],["plant",1],["picture",2]],
+	"bed":[["bed",1],["nightstand",2],["wardrobe",1],["dresser",1],["armchair",1],["desk",1],["rug",1,"room"],["plant",2],["floorlamp",1],["picture",4]],
 	"hotelroom":[["bed",1],["nightstand",2],["wardrobe",1],["desk",1],["tv",1],["armchair",1],["picture",1]],
-	"bath":[["tub",1],["toilet",1],["basin",1],["shower",1],["washer",1]],
+	"bath":[["tub",1],["toilet",1],["basin",1],["shower",1],["washer",1],["plant",1],["picture",1]],
 	"bathrooms":[["toilet",4],["basin",3]],
 	"shop":[["counter",1],["wallshelf",-14],["cooler",1],["gondola",-13,"grid"],["plant",1]],
 	"store":[["wallshelf",3],["crates",-9],["cabinet",1]],
@@ -104,6 +104,34 @@ func build(name,where):
 	t=where
 	var c=cloth()
 	match name:
+		"kitchenrun_more":
+			# Above and behind the real cupboards: tiles, wall cupboards, a tap, and what is always lying about.
+			var tone=Color(.80,.79,.76)
+			b(0,1.25,.006,2.74,.62,.010,Color(.74,.76,.74),.15,12.)
+			for f in [-1,1]:
+				b(f*.89,1.86,.17,.94,.70,.34,tone*.92,.45)
+				for g in [-1,1]:
+					s(f*.89+g*.235,1.86,.35,.455,.67,.02,.008,tone,.4,0.)
+					p(f*.89+g*.05,1.58,.37,f*.89+g*.05,1.70,.37,.007,STEEL)
+			b(-.85,.925,.34,.50,.012,.36,STEEL*.4,.25,0.,.9)
+			p(-.85,.92,.12,-.85,1.18,.12,.012,STEEL,.12,.95)
+			p(-.85,1.18,.12,-.85,1.15,.30,.012,STEEL,.12,.95)
+			s(.62,1.0,.22,.26,.17,.17,.02,STEEL*.8,.3,0.)
+			p(1.18,.92,.24,1.18,1.14,.24,.055,WHITE,.3,0.)
+			for i in 3: ball(.95+i*.06,.96,.44+.03*(i%2),Vector3.ONE*.075,[Color(.7,.12,.08),Color(.75,.5,.1),Color(.3,.5,.12)][i],.4)
+		"basin_more":
+			b(0,1.50,.02,.66,.85,.025,STEEL*.8,.3,0.,.7)
+			b(0,1.50,.036,.62,.81,.004,Color(.55,.62,.66),.02,0.,.97)
+			b(0,1.98,.06,.5,.07,.08,Color(1.,.95,.86),.4,18.)
+			b(.52,1.25,.05,.05,.42,.02,Color(.60,.64,.62),.95,11.)
+		"coffee_more":
+			var y=.30
+			books(-.18,y+.0,.45,.24,.05,.18)
+			cup(.22,y+.0,.42)
+		"tub_more":
+			b(0,1.05,.008,1.9,2.1,.012,Color(.70,.76,.76),.12,12.)
+			p(-.55,0,.10,-.55,.86,.10,.014,STEEL,.1,.95)
+			p(-.55,.86,.10,-.55,.80,.32,.012,STEEL,.1,.95)
 		"sofa":
 			s(0,.24,.47,2.05,.28,.84,.05,c)
 			s(0,.55,.15,2.05,.62,.24,.08,c)

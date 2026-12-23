@@ -8,6 +8,9 @@ uniform float drift=0.;
 // 0 clear, .35 fair, 1 fully overcast.
 uniform float cloudy=.3;
 uniform float flash=0.;
+// Where the moon stands, and how much of it is lit (-1 thin crescent, 1 full).
+uniform vec3 moon=vec3(.45,.55,-.7);
+uniform float phase=.7;
 uniform sampler3D puff : repeat_enable,filter_linear_mipmap;
 // Moves every frame without making the reflections start over.
 global uniform float cloud_shift;
@@ -95,13 +98,44 @@ void sky(){
 			float star=step(.9965,pick)*smoothstep(.42,.0,length(fract(g)-.5))*(.15+1.3*pow(h(floor(g)+3.),4.));
 			vec3 tone=mix(vec3(1.,.82,.66),vec3(.72,.83,1.),h(floor(g)+9.));
 			c+=tone*star*dark*smoothstep(.01,.25,EYEDIR.y);
-			vec3 m=normalize(vec3(.45,.55,-.7));
-			float md=dot(EYEDIR,m);
-			float disc=smoothstep(.99994,.99996,md);
-			vec3 mx=normalize(cross(m,vec3(0.,1.,0.)));
-			vec2 face=vec2(dot(EYEDIR,mx),dot(EYEDIR,cross(mx,m)))*110.;
-			float seas=textureLod(puff,vec3(face*.45,.4),0.).r;
-			c+=(vec3(1.5,1.46,1.34)*disc*(.55+.75*smoothstep(.35,.65,seas))+vec3(.05,.06,.085)*pow(max(md,0.),420.))*dark;
+			float md=dot(EYEDIR,moon);
+			if(md>.9){
+				vec3 mx=normalize(cross(moon,vec3(0.,1.,0.)));
+				vec3 my=cross(mx,moon);
+				// A little larger than life, as it seems to the eye.
+				vec2 f=vec2(dot(EYEDIR,mx),dot(EYEDIR,my))/.037;
+				float rr=dot(f,f);
+				float edge=cube?.2:.045;
+				float disc=smoothstep(1.+edge,1.-edge,sqrt(rr));
+				vec3 b=vec3(f,sqrt(max(1.-rr,0.)));
+				// Dark seas, bright highlands, and craters with a lit and a shaded wall.
+				vec2 q=b.xy*(1.+.35*(1.-b.z));
+				float seas=smoothstep(.40,.62,textureLod(puff,vec3(q*.21+.13,.4),0.).r*.65+textureLod(puff,vec3(q*.55+.4,.7),0.).r*.35+.10*(q.y*.6-q.x*.5));
+				float rock=textureLod(puff,vec3(q*1.7,.2),0.).r*.6+textureLod(puff,vec3(q*3.9,.6),0.).r*.4;
+				vec3 lightdir=normalize(vec3(sqrt(max(1.-phase*phase,0.)),.18,phase));
+				float pit=0.;
+				vec2 lean=vec2(0.);
+				for(int i=0;i<3;i++){
+					float z=3.2*pow(1.9,float(i));
+					vec2 g=q*z+float(i)*7.3;
+					vec2 id=floor(g);
+					vec2 o=fract(g)-.3-.4*vec2(h(id+1.),h(id+5.));
+					float size=.10+.20*h(id+9.);
+					float d=length(o)/size;
+					float on=step(.45,h(id+13.));
+					lean+=on*normalize(o+.0001)*(smoothstep(.55,.95,d)-smoothstep(.95,1.35,d))*(d<1.?-1.:1.)*.55;
+					pit+=on*smoothstep(1.4,1.,d)*smoothstep(.6,1.,d)*.16;
+				}
+				vec2 ray=q-vec2(-.12,-.62);
+				float rays=exp(-length(ray)*2.6)*(.55+.45*sin(atan(ray.y,ray.x)*11.));
+				vec3 n=normalize(b+vec3(lean*.42,0.));
+				float lit=smoothstep(-.04,.30,dot(n,lightdir));
+				vec3 tone=mix(vec3(.98,.95,.88),vec3(.44,.445,.46),seas*.86)*(.72+.42*rock)+pit+rays*.22;
+				vec3 face=tone*lit*1.25+vec3(.018,.021,.030);
+				c=mix(c,mix(c,face,dark),disc);
+				c+=vec3(.16,.18,.23)*exp(-max(sqrt(rr)-1.,0.)*.55)*(1.-disc)*dark*(.4+.6*max(phase,0.));
+				c+=vec3(.045,.055,.080)*pow(max(md,0.),60.)*dark;
+			}
 		}
 		if(LIGHT0_ENABLED&&!cube&&EYEDIR.y>-.01){
 			// Real apparent size, slightly enlarged by glare; darker towards the rim.

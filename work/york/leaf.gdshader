@@ -11,6 +11,10 @@ uniform float still=1.;
 global uniform vec3 eye;
 global uniform float rain_wet;
 global uniform float snow_cover;
+// Spring, summer, autumn, winter.
+global uniform vec4 seasons;
+varying flat vec3 whim;
+varying flat float small;
 varying float lit_top;
 varying vec3 crown;
 #include "res://relief.gdshaderinc"
@@ -20,8 +24,15 @@ void vertex(){
 	VERTEX.x+=sin(TIME*1.15+world.x*.21+world.z*.13)*sway;
 	VERTEX.z+=cos(TIME*.93+world.z*.24)*sway;
 	VERTEX+=COLOR.a*sin(TIME*2.7+world.yzx*1.9)*.0022;
+	// Every tree has its own idea of when to turn, which colour, and whether it flowers.
+	vec3 stem=MODEL_MATRIX[3].xyz-vec3(0.,0.,0.);
+	whim=fract(sin(vec3(MODEL_MATRIX[0].x*91.7+MODEL_MATRIX[0].z*57.3+MODEL_MATRIX[1].y*7.1)*vec3(1.,1.7,2.3)+vec3(0.,2.1,4.4))*vec3(4375.85,2917.31,7163.27));
+	bool broad=COLOR.a>.9&&UV.x<.5;
+	small=length(MODEL_MATRIX[1].xyz)<9.?1.:0.;
 	float away=distance(MODEL_MATRIX[3].xyz,eye);
 	if(away<span.x||away>=span.y)VERTEX=vec3(0.);
+	// Bare in winter: the leaves of broad-leaved trees fall, tree after tree.
+	if(broad&&still>.5&&seasons.w>.12+whim.y*.8)VERTEX=vec3(0.);
 	crown=MODELVIEW_NORMAL_MATRIX*NORMAL;
 	lit_top=NORMAL.y;
 }
@@ -31,10 +42,23 @@ void fragment(){
 	SPECULAR=.08;
 	vec3 hue=pow(COLOR.rgb,vec3(1.55))*vec3(.96,1.0,.80);
 	if(COLOR.a>.5){
+		if(UV.x<.5&&COLOR.a>.9){
+			float n=rnd(floor(COLOR.rg*61.)+whim.xy*9.);
+			vec3 turn=whim.z<.30?mix(vec3(.74,.36,.045),vec3(.80,.55,.07),n):(whim.z<.55?mix(vec3(.60,.075,.03),vec3(.76,.24,.05),n):(whim.z<.80?mix(vec3(.72,.52,.10),vec3(.52,.50,.12),n):mix(vec3(.36,.19,.07),vec3(.50,.31,.10),n)));
+			float light=dot(COLOR.rgb,vec3(.3,.59,.11))/.42;
+			hue=mix(hue,pow(turn*light,vec3(1.25)),smoothstep(whim.x*.7,whim.x*.7+.3,seasons.z)*(.80+.20*n));
+			// Fresh green, and blossom on about one tree in five.
+			hue=mix(hue,hue*vec3(1.22,1.24,.90),seasons.x);
+			if(small*whim.y>.45)hue=mix(hue,mix(vec3(.80,.72,.70),vec3(.80,.42,.52),step(.5,whim.x))*(.75+.4*n),seasons.x*step(.22,n)*.95);
+		}
 		vec4 t=texture(leaves,UV);
 		vec2 px=fwidth(UV)*vec2(2048.,1024.);
 		float lod=clamp(log2(max(px.x,px.y)),0.,7.);
-		ALPHA=t.a*(1.+max(lod-3.,0.)*.10);
+		// From further off single leaves melt together in the picture: keep the edges ragged and the inside broken up.
+		float rag=soft(UV*vec2(58.,29.)+COLOR.rg*40.)*.58+soft(UV*vec2(121.,61.)+COLOR.gr*70.)*.42;
+		float loose=clamp((lod-.6)*.8,0.,1.)*(1.-.6*clamp((lod-5.5)*.6,0.,1.));
+		ALPHA=t.a*(1.+max(lod-3.,0.)*.10)*mix(1.,smoothstep(mix(.42,.32,clamp(lod-3.,0.,1.)),.54,rag),loose);
+		hue*=mix(1.,.45+1.05*rag,loose);
 		ALPHA_SCISSOR_THRESHOLD=.5;
 		ALPHA_ANTIALIASING_EDGE=.3;
 		ALPHA_TEXTURE_COORDINATE=UV*vec2(2048.,1024.);
@@ -47,7 +71,7 @@ void fragment(){
 		// Leaves deep in the crown and on its underside get less sky.
 		AO=clamp(.74+lit_top*.36,.42,1.);
 		AO_LIGHT_AFFECT=.25;
-		ALBEDO=mix(ALBEDO*mix(1.,.8,rain_wet),vec3(.76,.81,.88)*(.4+t.rgb*.6),snow_cover*smoothstep(-.1,.55,lit_top)*.8);
+		ALBEDO=mix(ALBEDO*mix(1.,.8,rain_wet),vec3(.46,.49,.54)*(.4+t.rgb*.6),snow_cover*smoothstep(-.1,.55,lit_top)*.8);
 		// Sunlight glowing through thin leaves.
 		BACKLIGHT=ALBEDO*vec3(.70,.95,.26);
 	}else{

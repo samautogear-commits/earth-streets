@@ -22,6 +22,7 @@ var uv=PackedVector2Array()
 var norms=PackedVector3Array()
 var color=PackedColorArray()
 var routes=[]
+var lanes=[]
 var homes=[]
 var blocks=[]
 var home_cells={}
@@ -69,6 +70,27 @@ var cells={}
 # Bridges
 var decks=[]
 var deck_cells={}
+var piers=[]
+var pier_cells={}
+func bridge_at(p:Vector3,grow=0.)->Variant:
+	# The part of a bridge at this very spot: [underside, top], or nothing. grow widens it to whole blocks.
+	var q=Vector2(p.x,p.z)
+	var cell=Vector2i(floori(q.x/40.),floori(q.y/40.))
+	for k in deck_cells.get(cell,[]):
+		var d=decks[k]
+		var ab=d[1]-d[0]
+		var t=(q-d[0]).dot(ab)/maxf(.0001,ab.length_squared())
+		if t<-.12 or t>1.12: continue
+		var off=absf((q-d[0]).cross(ab.normalized()))
+		if off>d[2]+grow: continue
+		var y=lerpf(d[3],d[4],clampf(t,0.,1.))
+		var low=y-(1.15 if d[2]>=3. else .45)
+		var high=y+(1.0 if off>d[2]-.32-grow else 0.)
+		if p.y>=low-grow and p.y<=high+grow: return [low,high]
+	for k in pier_cells.get(cell,[]):
+		var d=piers[k]
+		if absf((q-d[0]).dot(d[1]))<=d[2]+grow and absf((q-d[0]).dot(d[1].orthogonal()))<=d[3]+grow and p.y>=d[4]-grow and p.y<=d[5]+grow: return [d[4],d[5]]
+	return null
 var span_v=PackedVector3Array()
 var span_n=PackedVector3Array()
 var span_c=PackedColorArray()
@@ -520,6 +542,9 @@ func house(poly,props,known):
 	var plain=tint
 	# The walls go up last, once it is known where the doors and shop windows are.
 	var wall=[poly,low,roof,lip,ys,cellw,reverse,plain,null]
+	# How high the wall is above the ground travels in the see-through channel, for mud and moss at its foot.
+	plain.a=1. if roof-high>50. or lower>.1 else clampf((roof-high)/51.,.01,.985)
+	wall[7]=plain
 	walls.append(wall)
 	if ridged:
 		var over=.38 if home else .16
@@ -859,6 +884,7 @@ func make(id,w,b,img,where=Vector3.ZERO,deep=false):
 		if river[1]==0: polygon(river[0],water)
 		else:
 			for j in range(1,river[0].size()): line(river[0][j-1],river[0][j],river[1],stream if river[1]<5 else water)
+	lanes=streets
 	for pass1 in 2:
 		for s in streets+runways:
 			if s.size()>4 and s[4]: continue

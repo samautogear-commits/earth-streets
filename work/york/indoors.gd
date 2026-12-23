@@ -139,6 +139,28 @@ func attach(j,made):
 		m.mesh=made.get_meta("mesh")
 		a.root.add_child(m)
 		a.mesh=m.mesh
+	a.pieces={}
+	a.models=[]
+	for slug in made.models:
+		for row in made.models[slug]:
+			# One node for each piece, so that every piece is as detailed as its own distance needs.
+			var m=MeshInstance3D.new()
+			m.mesh=Interior.Pieces.get_mesh(slug)
+			m.transform=row[0]
+			m.lod_bias=.5
+			m.visibility_range_end=38.
+			m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			a.root.add_child(m)
+			# A rough copy throws the shadow: the lamp redraws it six times over.
+			var veil=MeshInstance3D.new()
+			veil.mesh=Interior.Pieces.get_rough(slug)
+			veil.visibility_range_end=16.
+			veil.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			veil.visible=false
+			m.add_child(veil)
+			a.models.append(veil)
+			if not a.pieces.has(row[1]): a.pieces[row[1]]=[]
+			a.pieces[row[1]].append(m)
 	if made.has_meta("glass"):
 		var m=MeshInstance3D.new()
 		m.mesh=made.get_meta("glass")
@@ -162,7 +184,9 @@ func attach(j,made):
 		# Broken by somebody while the rooms were being made.
 		var row=made.items[k] if k<made.items.size() else made.walls[k-made.items.size()]
 		var foot=row[5] if k<made.items.size() else row[4]
-		if foot!=null and town.mine.air.has(foot): wipe(a,row[-2],row[-1])
+		if foot!=null and town.mine.air.has(foot):
+			wipe(a,row[-2],row[-1])
+			lose(a,foot)
 func door_foot(a): return town.breaks.foot(a.at+town.relative(a.id))
 func door_shown(a,yes):
 	# The closed door belongs to the street; while the rooms are open it is swapped for one that moves.
@@ -212,6 +236,12 @@ func light():
 		for v in a.it.lamps: if absf(v.y-p.y)<4.: list.append([(v+base).distance_to(p),v+base])
 	list.sort_custom(func(x,y): return x[0]<y[0])
 	var home1=at(p)!=null
+	# Furniture throws shadows only in the building the player is in.
+	for a in on:
+		var mine1=home1 and is_same(a,at(p))
+		if a.get("throws",false)==mine1 or not a.has("models"): continue
+		a.throws=mine1
+		for m in a.models: m.visible=mine1
 	for i in bulbs.size():
 		var l=bulbs[i]
 		l.visible=i<list.size() and list[i][0]<16.
@@ -219,7 +249,7 @@ func light():
 		l.shadow_enabled=i==0 and home1
 		if l.visible:
 			l.position=list[i][1]
-			l.light_energy=lerpf(.55,1.25,clampf(town.dark_now(),0.,1.))
+			l.light_energy=lerpf(1.0,1.6,clampf(town.dark_now(),0.,1.))
 	if show==null: RenderingServer.global_shader_parameter_set("room_b",Vector4.ZERO)
 	else:
 		var i=show.info
@@ -416,7 +446,11 @@ func gone(c):
 	# This piece was broken, here or by another player.
 	for a in on:
 		for t in things(a):
-			if t[0]==c: wipe(a,t[6],t[7])
+			if t[0]==c:
+				wipe(a,t[6],t[7])
+				lose(a,c)
+func lose(a,foot):
+	for n in a.get("pieces",{}).get(foot,[]): n.visible=false
 func wipe(a,from,to):
 	if to<=from or not a.has("mesh"): return
 	var none=PackedByteArray()

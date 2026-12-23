@@ -40,6 +40,9 @@ var people=[]
 var traffic=[]
 var elapsed=0.0
 var hour=8.5
+# Time chosen on the menu: this computer keeps its own clock, or stops it.
+var own_clock=false
+var still_clock=false
 var pin=""
 var framed
 var photo=false
@@ -201,8 +204,14 @@ func vehicle(p,k,c,a=0.0,npc=false,kind=""):
 	if k==0:
 		if Rigs.has(kind): rig(n,kind,c)
 		else: sedan(n,c,npc,kind)
-	elif k==1: Planes.fit(self,n,rotor,c,kind if kind!="" else "plane trainer")
-	else: Copters.fit(self,n,rotor,c,kind)
+	elif k==1:
+		Planes.fit(self,n,rotor,c,kind if kind!="" else "plane trainer")
+		Kit.fly(self,n,rotor,kind if kind!="" else "plane trainer",maxi(0,Planes.variant))
+	else:
+		Copters.fit(self,n,rotor,c,kind)
+		var fam1="heli utility"
+		for f1 in fleet: if f1[0]==kind: fam1=f1[1]
+		Kit.fly(self,n,rotor,fam1,absi(kind.hash()))
 	if not npc:
 		# What it takes to build the same one in another player's game.
 		n.set_meta("made",[k,str(c),str(n.get_meta("model",kind))])
@@ -224,6 +233,8 @@ var worlds_ready=false
 var frame_path="user://earth-postcard.png"
 var last_save=0.0
 var lamps=[]
+var moon=DirectionalLight3D.new()
+var lamps_lit=0.
 var street_lights=[]
 var hand=Node3D.new()
 var mixer=preload("res://mixer.gd").new()
@@ -233,6 +244,7 @@ var garage=preload("res://garage.gd").new()
 # The pages Esc steps back through.
 var trail=[]
 var gore=preload("res://gore.gd").new()
+var warps=preload("res://warps.gd").new()
 var action1=preload("res://action.gd").new()
 var drv=preload("res://drv.gd").new()
 var arms=preload("res://arms.gd").new()
@@ -319,11 +331,18 @@ func _ready():
 	beam.spot_range=48
 	beam.spot_angle=34
 	beam.light_color=Color("fff1dc")
-	for i in 16:
+	moon.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	moon.light_color=Color(.62,.72,1.)
+	moon.shadow_enabled=true
+	moon.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
+	moon.directional_shadow_max_distance=70.
+	moon.visible=false
+	add_child(moon)
+	for i in 40:
 		var lamp=OmniLight3D.new()
 		add_child(lamp)
 		lamp.light_color=Color("ffce8e")
-		lamp.omni_range=27
+		lamp.omni_range=34
 		lamp.omni_attenuation=1.35
 		lamp.light_specular=.25
 		lamp.visible=false
@@ -331,6 +350,8 @@ func _ready():
 	add_child(gfx)
 	gfx.setup(self)
 	add_child(gore)
+	add_child(warps)
+	warps.setup(self)
 	gore.setup(self)
 	add_child(action1)
 	action1.setup(self)
@@ -712,11 +733,19 @@ func thrown_out():
 	hurt_flash=1.
 	note("Your "+(Real.short(fleet[n.get_meta("catalog",0)][0]) if n.get_meta("catalog",-1)>=0 else "car")+" is wrecked")
 var hurt_flash=0.
+func reach_to(n):
+	var gap=pos-n.position
+	if gap.length_squared()>1600. or absf(gap.y)>6.: return 999.
+	var h=gore.hull(n)
+	var q=n.global_transform.basis.orthonormalized().inverse()*gap
+	var out=Vector2(maxf(0.,absf(q.x)-h.wide),maxf(0.,maxf(h.z0-q.z,q.z-h.z1))).length()
+	return minf(gap.length(),out+2.4)
 func nearest():
 	var best=-1
 	var dist=5.0
 	for j in cars.size():
-		var d=pos.distance_to(cars[j].position)
+		# Measured to the bodywork, not the middle: a bus or an airliner can be boarded anywhere along its side.
+		var d=reach_to(cars[j])
 		if d<dist:
 			dist=d
 			best=j
@@ -730,7 +759,7 @@ func action():
 	if life.train_near(pos)!=null: return "board train"
 	var j=nearest()
 	if j>=0: return ["drive","fly","hover"][types[j]]
-	if parked_at(pos,1.5)!=null: return "drive"
+	if parked_at(pos,1.5)!=null or driver_at()!=null: return "drive"
 	for t in people:
 		if t[0].position.distance_to(pos)<2.6: return "talk"
 	return ""
@@ -756,13 +785,11 @@ func interact():
 			if types[ride]>0 and pos.y>support(pos)+26:
 				play.jump()
 				return
-			if pos.y>support(pos)+1 or (types[ride]==1 and speed>3):
-				note("Land before getting out")
-				return
 			var side=forward().cross(Vector3.UP)
 			var old=ride
 			ride=-1
-			cars[old].rotation=Vector3(0,yaw,0)
+			var high=types[old]>0 and pos.y>support(pos)+1.
+			if not high: cars[old].rotation=Vector3(0,yaw,0)
 			# Beside the driver's door if there is room, further out for a wide plane or a lorry.
 			action1.close=[]
 			for e in action1.around(pos,40.): action1.close.append([e.n,action1.outline(e.n)])
@@ -776,13 +803,20 @@ func interact():
 						out=true
 						break
 				if out: break
+			if not out:
+				# Boxed in, or in the air: climb out over the roof, or step off beside it.
+				if high: pos+=side*-3.
+				else: pos.y+=gore.hull(cars[old]).tall+.15
+				vy=0.
 			yaw+=look
 			look=0
 			speed=0
 			third=avatar.walk_third
 		"drive","fly","hover":
 			ride=nearest()
-			if ride<0: ride=borrow(parked_at(pos,1.5))
+			if ride<0:
+				var spot1=parked_at(pos,1.5)
+				ride=borrow(spot1) if spot1!=null else take_over(driver_at())
 			pos=cars[ride].position
 			yaw=cars[ride].rotation.y
 			look=0
@@ -974,6 +1008,7 @@ func aim_cam():
 	avatar.blow(get_process_delta_time())
 	rider.visible=deck.visible or (ride<0 and third) or (ride>=0 and third and types[ride]==0 and avatar.sit(cars[ride]))
 	pilot_view()
+	driver_view()
 	if deck.visible:
 		deck.position=pos+Vector3.UP*.08
 		deck.rotation=Vector3(0,yaw,TAU*clampf((elapsed-start_jump)/.74,0,1) if pos.y>ground(pos)+.1 else 0.0)
@@ -1006,6 +1041,8 @@ func aim_cam():
 	hand.visible=gun>=0 and not skateboard and ride<0 and page=="" and not third and not flying.on and not swim.on
 func _process(delta):
 	var dt=minf(delta,.05)
+	# The short pause after choosing something from a menu, whatever you are doing.
+	input_delay=maxf(0.,input_delay-dt)
 	if not shutting_down: stream_step()
 	if not shutting_down:
 		plant_near()
@@ -1018,7 +1055,7 @@ func _process(delta):
 		map_notice="Waiting for map data   •   T  Travel   /   Backspace  Recover"
 	if page=="" and not shutting_down and not pending_landing:
 		elapsed+=dt
-		hour=fmod(hour+dt/130,24)
+		if not still_clock: hour=fmod(hour+dt/130,24)
 		motion(dt)
 		life.update(dt)
 		if not play.drone: drive(dt)
@@ -1045,7 +1082,18 @@ func _process(delta):
 	var light=clampf(sin((hour-6)*PI/12),0,1)
 	var dusk=smoothstep(.30,.02,light)
 	dusk_now=dusk
+	# Street lamps have a light switch: on for the whole night, off for the whole day.
+	lamps_lit=move_toward(lamps_lit,1. if light<.17 else 0.,dt*.9)
+	if light>.25: lamps_lit=0.
+	RenderingServer.global_shader_parameter_set("lamps_on",lamps_lit)
 	light_lamps(dusk)
+	# The moon crosses the sky from dusk to dawn.
+	var past=fposmod(hour-17.6,24.)/12.8
+	var up=Vector3(cos(past*PI)*.86,sin(past*PI)*.70+.02,-.42).normalized()
+	moon.visible=dusk>.02 and light<=.001 and past<1. and room==null
+	if moon.visible:
+		moon.look_at_from_position(Vector3.ZERO,-up,Vector3.UP)
+		moon.light_energy=.34*dusk*smoothstep(.0,.16,up.y)*lerpf(1.,.12,smoothstep(.5,.95,life.cloud))
 	if not shutting_down:
 		for n in cars:
 			if n.has_meta("vic"): n.get_meta("vic").update(dt)
@@ -1074,6 +1122,8 @@ func _process(delta):
 		env.sdfgi_enabled=rich
 		env.volumetric_fog_enabled=rich
 	var sky1=env.sky.sky_material
+	sky1.set_shader_parameter("moon",up.snapped(Vector3.ONE*.0005).normalized())
+	sky1.set_shader_parameter("phase",.93-.75*absf(fmod(Time.get_unix_time_from_system()/86400./29.53,1.)*2.-1.))
 	sky1.set_shader_parameter("day",smoothstep(0.,.4,light))
 	sky1.set_shader_parameter("cloudy",snappedf(life.cloud,.02))
 	sky1.set_shader_parameter("flash",snappedf(life.flash,.1))
@@ -1187,7 +1237,7 @@ func customize(i,p,a):
 	if k!=0 or bike or f=="tank": n.set_meta("top",[20 if f=="tank" else 41,155 if jet else 78,55][k]+i%9)
 	var r=rotors.back()
 	if k==0:
-		if n.has_meta("rig"): pass
+		if n.has_meta("rig") or n.has_meta("real"): pass
 		elif bike:
 			n.remove_meta("eye")
 			for a1 in n.get_children(): a1.visible=false
@@ -1264,7 +1314,7 @@ func save_game():
 	for b in (outside_objects if room!=null else builds): made.append([b[0].position,b[1],record_spot(b[0])])
 	var f=FileAccess.open(savefile,FileAccess.WRITE)
 	if not f: push_error("Save failed: ",FileAccess.get_open_error())
-	if f: f.store_var([outside_pos if room!=null else pos,outside_yaw if room!=null else yaw,ride,speed,data,made,hour,photo,elapsed,muted,gun,selection,places,pin,[attitude,air_velocity,rates,throttle,flap,level,on_ground,wheel_mode,wheel_angle,auto_launch],quick,active_slot,output,db,room_items,anchor,play.pack(),mixer.pack(),gfx.pack(),mine.regions,mine.stock,mine.pick])
+	if f: f.store_var([outside_pos if room!=null else pos,outside_yaw if room!=null else yaw,ride,speed,data,made,hour,photo,elapsed,muted,gun,selection,places,pin,[attitude,air_velocity,rates,throttle,flap,level,on_ground,wheel_mode,wheel_angle,auto_launch],quick,active_slot,output,db,room_items,anchor,play.pack(),mixer.pack(),gfx.pack(),mine.regions,mine.stock,mine.pick,warps.pack()])
 func resume_game():
 	var path=savefile
 	# First start: carry on from the older game, whose own save is only read, never written.
@@ -1306,6 +1356,7 @@ func resume_game():
 		mine.regions=v[24]
 		if v[25] is Dictionary: mine.stock=v[25]
 		if v.size()>26: mine.pick=v[26]
+		if v.size()>27: warps.unpack(v[27])
 		mine.switch_region()
 	if v.size()>18:
 		output=v[17]
@@ -1544,7 +1595,7 @@ func tool(i):
 					if ride>=0: travel(pos+forward()*2.8,yaw)
 					equip(-1)
 					skateboard=i==1
-				2,3,4,5: hour=[7.5,12,17.3,23][i-2]
+				2,3,4,5: warps.time([7.5,12.,17.3,23.][i-2])
 				6: snapshot()
 				7: menu("map")
 				8: pin=""
@@ -1703,6 +1754,7 @@ func _input(e):
 		"undo": undo()
 		"vehicles","inventory","travel","weapons","map","controls","audio","pause": menus.open(act,false)
 		"use": interact()
+		"command": warps.open_line()
 		"camera":
 			third=not third
 			if ride<0: avatar.walk_third=third
@@ -1950,9 +2002,18 @@ func spin_props(dt):
 	rotors[ride].rotation.z+=dt*(7.+throttle*38.)
 	for p in n.get_meta("props",[]): p.rotation.z=rotors[ride].rotation.z
 	for p in n.get_meta("discs",[]): p.visible=throttle>.12
+var seen_inside=null
+func driver_view():
+	var n=cars[ride] if ride>=0 and types[ride]==0 and cars[ride].has_meta("real") else null
+	if seen_inside!=null and is_instance_valid(seen_inside) and seen_inside!=n: Kit.look(self,seen_inside,false)
+	seen_inside=n
+	if n!=null: Kit.look(self,n,not third and not play.drone and page!="photo")
 func pilot_view():
 	# From the pilot's seat the cabin walls give way to the instrument panel.
 	for i in cars.size():
+		if cars[i].has_meta("outer"):
+			Kit.air_look(cars[i],i==ride and not third and not play.drone and page!="photo")
+			continue
 		if types[i]!=1 or not cars[i].has_meta("plane"): continue
 		var parts1=cars[i].get_meta("plane")
 		var inside1=i==ride and not third and not play.drone and page!="photo"
@@ -2821,6 +2882,7 @@ func mount(n,m):
 	part.mesh=m
 	return part
 const Autos=preload("res://autos.gd")
+const Kit=preload("res://fleet_kit.gd")
 const Rigs=preload("res://rigs.gd")
 const Copters=preload("res://copters.gd")
 const Keys=preload("res://keys.gd")
@@ -2965,6 +3027,15 @@ func sedan(n,c,npc,kind=""):
 	n.set_meta("kind",kind)
 	if npc: kind=Real.street(kind,hash([n.get_instance_id(),c]))
 	n.set_meta("model",kind)
+	n.set_meta("tint",c)
+	if Kit.fit(self,n,kind,c,npc):
+		var s1=Autos.spec(kind)
+		if not npc:
+			n.set_meta("base",s1.d.base)
+			n.set_meta("eye",Vector3(s1.eye[0],s1.eye[1],s1.eye[2]))
+			n.set_meta("top",s1.top_speed)
+		else: n.remove_meta("wheels")
+		return
 	var plan=Autos.spec(kind).d
 	gfx.ground(n,plan.W*1.16,plan.L*1.06)
 	var near=dress(mount(n,car_model(kind,true,npc)),c)
@@ -3003,19 +3074,19 @@ func light_lamps(dusk):
 		var b=cars[ride].basis.orthonormalized()
 		beam.transform=Transform3D(b*Basis(Vector3.RIGHT,-.07),pos+b.y*.75-b.z*2.3)
 		beam.light_energy=beams_now()*lerpf(5.,22.,dusk)
-	for l in lamps: l.visible=l.visible and dusk>.05 and room==null
-	if dusk<=.05 or room!=null or Time.get_ticks_msec()<lamp_time: return
+	for l in lamps: l.visible=l.visible and lamps_lit>0. and room==null
+	if lamps_lit<=0. or room!=null or Time.get_ticks_msec()<lamp_time: return
 	lamp_time=Time.get_ticks_msec()+400
 	var spots=[]
 	for row in details.values():
 		for v in row[4]:
 			var gap=v.distance_squared_to(pos)
-			if gap<22000: spots.append([gap,v])
+			if gap<44000: spots.append([gap,v])
 	spots.sort_custom(func(a,b): return a[0]<b[0])
 	for j in lamps.size():
 		lamps[j].visible=j<spots.size()
 		if j<spots.size(): lamps[j].position=spots[j][1]
-		lamps[j].light_energy=dusk*30.
+		lamps[j].light_energy=lamps_lit*62.*(1.-smoothstep(130.,205.,sqrt(spots[j][0]) if j<spots.size() else 999.))
 var beam=SpotLight3D.new()
 # 0 automatic after dark or in rain, 1 on, 2 off
 var beams_mode=0
@@ -3056,6 +3127,12 @@ func roll_wheels(n,dt,turn):
 		if w[3]==0: w[0].rotation.y=lerp_angle(w[0].rotation.y,turn*.46/(1.+absf(speed)*.03),1.-exp(-dt*9.))
 func rig(n,name1,c):
 	# Motorcycles, quads, buggies, lorries and the tank.
+	if Kit.has(name1):
+		n.set_meta("kind",name1)
+		n.set_meta("model",name1)
+		n.set_meta("tint",c)
+		n.set_meta("base","rig")
+		if Kit.fit(self,n,name1,c,false): return
 	var key="rig:"+name1
 	if not car_models.has(key):
 		car_models[key]=Rigs.new().build(name1)
@@ -3259,6 +3336,7 @@ func aim_build():
 		ghost.material_override=mat
 		ghost.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ghost.visible=false
+	target=-1
 	if not building and builds.is_empty(): return
 	var origin=pos+Vector3.UP*1.56
 	var ray=-Basis.from_euler(Vector3(pitch,yaw,0)).z
@@ -3592,7 +3670,10 @@ func road_y(p,below):
 	var c=chunks.get(tile_coord(p))
 	if c==null or c[0].decks.is_empty(): return y
 	var v=p-relative(tile_coord(p))
-	return maxf(y,c[0].deck(Vector2(v.x,v.z),below))
+	var d=c[0].deck(Vector2(v.x,v.z),below)
+	if d<=y: return y
+	# Not where the bridge has been broken away.
+	return y if mine!=null and mine.open.has(mine.cell(Vector3(p.x,d-.5,p.z))) else d
 func water_y(p):
 	# The surface of the water here, or -9999 where the ground is dry.
 	var c=chunks.get(tile_coord(p))
@@ -3683,6 +3764,8 @@ func attach_part(chunk):
 		for key in chunk.tree_far:
 			var inst=many(root,far_trees[key.z],chunk.tree_far[key],false)
 			inst.visibility_range_end=1800
+			inst.set_meta("far_kind",key.z)
+			if tile_gap(id)>LIGHT_AT: inst.multimesh.mesh=light_trees[key.z]
 			inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		chunk.tree_far.clear()
 		if chunk.beacons.size() and worlds_ready:
@@ -3971,7 +4054,11 @@ func planet_start():
 	york_prev=york
 	create_trees()
 	props=preload("res://props.gd").new().make()
+	preload("res://piece_plan.gd").ask()
+	# The models that drive about in traffic are ready before the first car turns the corner.
+	for name1 in ["bus","family","suv","supermini","electric","pickup","van","interceptor"]: Kit.ask(Kit.Plan.slug(name1))
 	for k in TREES: far_trees.append(meshes["far"+str(k)])
+	for k in TREES: light_trees.append(thinned(far_trees[k]))
 	kerb_mat.shader=preload("res://marks.gdshader")
 	water_mat.shader=preload("res://water.gdshader")
 	load_local(origin_id)
@@ -4014,6 +4101,9 @@ var traffic1=preload("res://traffic.gd").new()
 var props
 var kerb_mat=ShaderMaterial.new()
 var far_trees=[]
+var light_trees=[]
+var veil_trees=[]
+var tree_look_at=0.
 var details={}
 var detail_worker=Thread.new()
 var detail_key
@@ -4043,6 +4133,10 @@ func drop_detail(key):
 	details.erase(key)
 func detail_step():
 	indoors.step(get_process_delta_time())
+	tree_look_at-=get_process_delta_time()
+	if tree_look_at<=0.:
+		tree_look_at=.5
+		ease_trees()
 	# Small things exist only close to the player; one cell is built at a time.
 	if detail_worker.is_started() and not detail_worker.is_alive():
 		var made=detail_worker.wait_to_finish()
@@ -4109,7 +4203,69 @@ func fill_trees(key,root):
 		var k=c.tree_k[i]
 		if not data.has(k): data[k]=PackedFloat32Array()
 		data[k].append_array(PackedFloat32Array([b.x.x,b.y.x,b.z.x,p.x,b.x.y,b.y.y,b.z.y,p.y,b.x.z,b.y.z,b.z.z,p.z]))
-	for k in data: many(root,meshes["tree"+str(k)],data[k],false).set_meta("trees",1)
+	for k in data:
+		var full=many(root,meshes["tree"+str(k)],data[k],false)
+		full.set_meta("trees",1)
+		full.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# The shadow comes from the simple shape of the same tree.
+		var veil=many(root,veil_trees[k],data[k],false)
+		veil.set_meta("trees",1)
+		veil.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+const LIGHT_AT=230.
+func tile_gap(id):
+	# Distance from the player to the nearest edge of a tile, 0 inside it.
+	var q=pos-relative(id)
+	return Vector2(maxf(0.,maxf(-q.x,q.x-side)),maxf(0.,maxf(-q.z,q.z-side))).length()
+func ease_trees():
+	# Tiles further off draw their trees with a third of the leaves, each a little larger.
+	var limit=LIGHT_AT if indoors.at(pos)==null else 1.
+	for id in chunks:
+		var root=chunks[id][1]
+		var gap=tile_gap(id)
+		var was=root.get_meta("light_trees",gap>LIGHT_AT)
+		var now=gap>(limit-40. if was and limit>40. else limit)
+		root.set_meta("light_trees",now)
+		if now==was: continue
+		for n in root.get_children():
+			if n.has_meta("far_kind"): n.multimesh.mesh=(light_trees if now else far_trees)[n.get_meta("far_kind")]
+func thinned(m):
+	var a=m.surface_get_arrays(0)
+	var v=a[Mesh.ARRAY_VERTEX]
+	var c=a[Mesh.ARRAY_COLOR]
+	var u=a[Mesh.ARRAY_TEX_UV]
+	var nn=a[Mesh.ARRAY_NORMAL]
+	var idx=a[Mesh.ARRAY_INDEX]
+	if idx==null or idx.is_empty(): idx=PackedInt32Array(range(v.size()))
+	var out=[PackedVector3Array(),PackedVector3Array(),PackedColorArray(),PackedVector2Array()]
+	var i=0
+	var card=0
+	while i<idx.size():
+		var leaf=c[idx[i]].a>.5 and i+5<idx.size()
+		var n=6 if leaf else 3
+		var keep=true
+		var mid=Vector3.ZERO
+		if leaf:
+			keep=card%3==0
+			card+=1
+			mid=(v[idx[i]]+v[idx[i+2]])*.5
+		if keep:
+			for j in n:
+				var q=idx[i+j]
+				out[0].append(mid+(v[q]-mid)*1.6 if leaf else v[q])
+				out[1].append(nn[q])
+				out[2].append(c[q])
+				out[3].append(u[q])
+		i+=n
+	var b=[]
+	b.resize(Mesh.ARRAY_MAX)
+	b[Mesh.ARRAY_VERTEX]=out[0]
+	b[Mesh.ARRAY_NORMAL]=out[1]
+	b[Mesh.ARRAY_COLOR]=out[2]
+	b[Mesh.ARRAY_TEX_UV]=out[3]
+	var mesh=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,b)
+	mesh.surface_set_material(0,m.surface_get_material(0))
+	return mesh
 const reach={"mast":430,"arm":430,"head":430,"pole":400,"polelamp":330,"lamp":380,"wires":260,"transformer":260,"stop":260,"shelter":300,"panel":240,"picket":240,"iron":220,"hedge":240}
 func attach_detail(key,made):
 	var row=details[key]
@@ -4174,6 +4330,27 @@ func parked_at(p,radius):
 			var q=d.rotated(Vector3.UP,-car[1])
 			if absf(q.x)<.92+radius and absf(q.z)<2.35+radius: return cell+Vector2i(i,j)
 	return null
+func driver_at():
+	# Somebody else's car, slow enough to pull open the door.
+	for d in traffic1.drivers:
+		if d.on and not d.get("wreck",false) and d.n.visible and d.n.position.distance_squared_to(pos)<200. and reach_to(d.n)<3.9 and action1.speed_of({"n":d.n,"kind":"driver","d":d}).length()<7.: return d
+	return null
+func take_over(d):
+	var at1=d.n.position
+	var turn1=d.n.rotation.y
+	var model=d.n.get_meta("model","Family sedan")
+	var n=vehicle(at1,0,d.n.get_meta("tint","8b9097"),turn1,false,model)
+	n.set_meta("bare",true)
+	for i in fleet.size():
+		if fleet[i][0]==model:
+			n.set_meta("catalog",i)
+			break
+	# Its driver comes back later in another car.
+	d.on=false
+	d.land=""
+	d.n.visible=false
+	gore.scare(at1,14.)
+	return cars.size()-1
 func borrow(spot):
 	# Turns a parked car into one that can be driven.
 	var car=kerbside[spot]
@@ -4284,13 +4461,11 @@ func add_leaves(st,p,facing,up,size,c,pine,normal):
 		st.set_normal((normal+(across*x+along*y)*.9).normalized())
 		st.add_vertex(p+across*x+along*y)
 
-const TREES=15
-const PINES=[4,10,11]
+const TreePlan=preload("res://tree_plan.gd")
+const TREES=65
 func create_trees():
-	# Unit-height trees. The base mesh is what you see everywhere; the second mesh
-	# adds finer foliage and twigs to the trees closest to the player.
-	var random=RandomNumberGenerator.new()
-	random.seed=900721
+	# Grown once by work/bake_trees.gd. The first shape is what you see everywhere, the second adds finer
+	# foliage and twigs to the trees closest to the player, the third is the light one for the distance.
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://leaf.gdshader")
 	mat.set_shader_parameter("bark",preload("res://surf_bark.webp"))
@@ -4299,139 +4474,19 @@ func create_trees():
 	mat.set_shader_parameter("span",Vector2(0,115))
 	var far_mat=mat.duplicate()
 	far_mat.set_shader_parameter("span",Vector2(115,99999))
-	var spin=func(): return Vector3(random.randfn(),random.randfn(),random.randfn()).normalized()
-	var species=[[.635,.36,.335,"55812f","5b4a3d"],[.6,.44,.33,"47702b","4d4239"],[.665,.33,.31,"6a8a3a","5d5046"],[.63,.255,.345,"7c9748","8d877b"],[],
-		# birch, weeping willow, poplar, red maple, cherry in flower
-		[.62,.20,.36,"86a648","efeae0",.017],[.62,.40,.30,"8aa24a","6a5a45",.040],[.55,.115,.44,"5f8436","7a7264",.022],[.62,.37,.335,"9a3a22","5a4d44",.030],[.58,.45,.31,"e9a7bd","4a3630",.034],[],[],
-		# honey locust, small dark-leaved plum, an old spreading oak
-		[.66,.42,.27,"a3b23e","4f463c",.026],[.60,.40,.36,"5a2434","3a2c28",.034],[.56,.56,.33,"4c6b26","4c4238",.052]]
+	var veil_mat=mat.duplicate()
 	for k in TREES:
-		var st=SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var fine=SurfaceTool.new()
-		fine.begin(Mesh.PRIMITIVE_TRIANGLES)
-		if not k in PINES:
-			var kind=species[k]
-			var thick=kind[5]/.036 if kind.size()>5 else 1.
-			var mid=Vector3(.012*(k%4-1.5),kind[0],0)
-			var radii=Vector3(kind[1],kind[2],kind[1])
-			var col=Color(kind[3])
-			var bark=Color(kind[4])
-			var fork=Vector3(mid.x*.6,mid.y-radii.y*.72,0)
-			add_limb(st,Vector3(0,-.04,0),Vector3(fork.x*.3,.05,0),.036*thick,bark,.68)
-			add_limb(st,Vector3(fork.x*.3,.05,0),fork,.0245*thick,bark,.8)
-			add_limb(st,fork,mid+Vector3(.01,radii.y*.45,.01),.0196*thick,bark,.3,5)
-			if k==14:
-				# Heavy boughs reaching out low.
-				for j in 6:
-					var a=j*TAU/6.+.4
-					var knee=fork+Vector3(cos(a)*.20,.05,sin(a)*.20)
-					add_limb(st,fork-Vector3(0,.03,0),knee,.026,bark,.75,6)
-					add_limb(st,knee,knee+Vector3(cos(a+.3)*.24,.10,sin(a+.3)*.24),.019,bark,.4,5)
-			for j in 17:
-				var dir=Vector3(0,1.-2.*(j+.5)/17.,0)
-				var ring=sqrt(1.-dir.y*dir.y)
-				dir.x=cos(j*2.39996+k)*ring
-				dir.z=sin(j*2.39996+k)*ring
-				var centre=mid+dir*radii*random.randf_range(.56,.74)
-				var root=fork.lerp(mid,clampf(.1+(centre.y-fork.y)*.9,.05,.95))
-				if dir.y<.75: add_limb(st,root,root.lerp(centre,.86),.0098,bark,.36,4)
-				for z in 2: add_limb(fine,root.lerp(centre,.55),centre+spin.call()*.07,.0036,bark,.4,3)
-				for i in 29:
-					var out=spin.call()
-					var p=centre+out*random.randf_range(.035,.135)
-					var rel=(p-mid)/radii
-					var shade=clampf(.5+.52*rel.length(),.55,1.04)*lerpf(.8,1.1,clampf(rel.y*.5+.5,0,1))*random.randf_range(.74,1.16)
-					var tint=Color(col.r*shade,col.g*shade,col.b*shade).lerp(Color("a3b04e") if not k in [8,9,13] else Color(["d8702a","fbe4ec","8a3448"][[8,9,13].find(k)]),random.randf()*(.13 if k<8 else .42))
-					var normal=(rel.normalized()+Vector3.UP*.32).normalized()
-					var facing=(out+spin.call()*.8).normalized()
-					if i<9: add_leaves(st,p,facing,spin.call(),random.randf_range(.074,.104),tint,false,normal)
-					else: add_leaves(fine,centre+out*random.randf_range(.07,.165),facing,spin.call(),random.randf_range(.042,.062),tint,false,normal)
-				if k==6 and dir.y<.55:
-					# Curtains of thin twigs hanging almost to the ground.
-					for i in 7:
-						var a=random.randf()*TAU
-						var o=centre+Vector3(cos(a)*.10,-.05,sin(a)*.10)+dir*Vector3(1,0,1)*.05
-						var far=random.randf_range(.20,.44)
-						add_limb(fine,o,o-Vector3(0,far,0),.0022,bark,.3,3)
-						for h in 7:
-							var shade=random.randf_range(.62,1.12)
-							add_leaves(st if h%2 else fine,o-Vector3(0,far*(h+.5)/7.,0),(dir*Vector3(1,.1,1)+spin.call()*.4).normalized(),Vector3.UP,.040,Color(col.r*shade,col.g*shade,col.b*shade),false,(dir+Vector3.UP*.2).normalized())
-		elif k==10:
-			# White pine: a bare trunk, then flat layers of long needles.
-			var bark=Color("6a4f3f")
-			add_limb(st,Vector3(0,-.04,0),Vector3(.01,.96,0),.024,bark,.15)
-			for tier in 9:
-				var t=tier/8.
-				var level=lerpf(.42,.95,t)
-				var reach=lerpf(.30,.07,pow(t,1.3))
-				for j in 5:
-					var a=j*TAU/5.+tier*1.9+random.randf()*.5
-					var out=Vector3(cos(a),0,sin(a))
-					var far=reach*random.randf_range(.72,1.1)
-					var tip=Vector3(0,level+far*.18,0)+out*far
-					add_limb(st,Vector3(0,level-.02,0),tip,.0065,bark,.3,4)
-					for i in 6:
-						var p=Vector3(0,level,0).lerp(tip,.45+i*.11)+spin.call()*.035
-						var shade=random.randf_range(.70,1.08)
-						var tint=Color(.30*shade,.44*shade,.28*shade)
-						add_leaves(st,p,(Vector3.UP+out*.35+spin.call()*.35).normalized(),out,.070,tint,true,(out*.6+Vector3.UP).normalized())
-						for z in 2: add_leaves(fine,p+spin.call()*.04,(Vector3.UP*.7+spin.call()).normalized(),out,.045,tint,true,(out*.6+Vector3.UP).normalized())
-		else:
-			var blue=k==11
-			var bark=Color("54443a")
-			add_limb(st,Vector3(0,-.04,0),Vector3(0,.97,0),.021,bark,.08)
-			for tier in 15:
-				var t=tier/14.
-				var reach=lerpf(.27 if blue else .225,.028,pow(t,.86))
-				var level=lerpf(.07 if blue else .17,.965,t)
-				var count=maxi(4,8-int(t*5))
-				for j in count*3:
-					var a=j*TAU/count+tier*1.31+random.randf()*.3
-					var out=Vector3(cos(a),0,sin(a))
-					var far=random.randf_range(.42,.62)
-					var p=Vector3(0,level-reach*far*.42,0)+out*reach*far
-					var shade=random.randf_range(.72,1.04)*lerpf(.82,1.1,t)
-					var tint=Color(.36*shade,.50*shade,.50*shade) if blue else Color(.20*shade,.36*shade,.21*shade)
-					var tilt=(Vector3.UP+out*.5+spin.call()*.2).normalized()
-					if j<count: add_leaves(st,p,tilt,out,reach*.52+.016,tint,true,(out+Vector3.UP*.7).normalized())
-					else: add_leaves(fine,p+Vector3(0,random.randf_range(-.022,.022),0)+out*reach*.12,tilt+spin.call()*.3,out,reach*.31+.012,tint,true,(out+Vector3.UP*.7).normalized())
-		st.set_material(mat)
-		meshes["tree"+str(k)]=st.commit()
-		fine.set_material(mat)
-		tree_types.append(fine.commit())
-		# Light version for everything past the detailed ring.
-		var low=SurfaceTool.new()
-		low.begin(Mesh.PRIMITIVE_TRIANGLES)
-		if not k in PINES:
-			var kind=species[k]
-			var mid=Vector3(0,kind[0]-(.10 if k==6 else 0.),0)
-			var radii=Vector3(kind[1],kind[2],kind[1])
-			add_limb(low,Vector3(0,-.04,0),mid,.026,Color(kind[4]),.4,3)
-			for j in 26:
-				var dir=Vector3(0,1.-2.*(j+.5)/26.,0)
-				var ring=sqrt(1.-dir.y*dir.y)
-				dir.x=cos(j*2.39996+k)*ring
-				dir.z=sin(j*2.39996+k)*ring
-				var shade=lerpf(.62,1.02,dir.y*.5+.5)*random.randf_range(.85,1.12)
-				var tint=Color(kind[3])
-				add_leaves(low,mid+dir*radii*random.randf_range(.62,.86),(dir+spin.call()*.35).normalized(),spin.call(),random.randf_range(.16,.215),Color(tint.r*shade,tint.g*shade,tint.b*shade),false,(dir+Vector3.UP*.3).normalized())
-		else:
-			add_limb(low,Vector3(0,-.04,0),Vector3(0,.9,0),.02,Color("54443a"),.1,3)
-			var from=[.16,.44,.06][PINES.find(k)]
-			var wide=[.23,.32,.28][PINES.find(k)]
-			var hue=[Color(.20,.36,.21),Color(.30,.44,.28),Color(.36,.50,.50)][PINES.find(k)]
-			for tier in 8:
-				var t=tier/7.
-				for j in 4:
-					var a=j*TAU/4+tier*.8
-					var out=Vector3(cos(a),0,sin(a))
-					var span=lerpf(wide,.05 if k!=10 else .11,t)
-					var shade=lerpf(.75,1.02,t)
-					add_leaves(low,Vector3(0,lerpf(from,.93,t),0)+out*span*.5,(Vector3.UP+out*.6).normalized(),out,span*.62+.02,Color(hue.r*shade,hue.g*shade,hue.b*shade),true,(out+Vector3.UP*.7).normalized())
-		low.set_material(far_mat)
-		meshes["far"+str(k)]=low.commit()
-
+		var row=[]
+		for i in 3:
+			var m=load("res://trees/%d_%d.res"%[k,i])
+			m.surface_set_material(0,far_mat if i==2 else mat)
+			row.append(m)
+		meshes["tree"+str(k)]=row[0]
+		tree_types.append(row[1])
+		meshes["far"+str(k)]=row[2]
+		var veil=row[2].duplicate()
+		veil.surface_set_material(0,veil_mat)
+		veil_trees.append(veil)
 func destination_search(value):
 	if page!="grid" or tab!=4: return
 	var query=value.strip_edges()

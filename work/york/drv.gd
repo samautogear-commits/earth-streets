@@ -123,8 +123,66 @@ func wall(p,yaw1,h):
 		var z=lerpf(h.z0,h.z1,i/float(rows))
 		for x in ([-1.,1.] if i>0 and i<rows else [-1.,0.,1.]):
 			var q=p-f*z+side1*x*h.wide*.9
+			# On a slope the ground under a bumper is higher than under the middle.
+			var rise=town.land_y(q)-p.y
+			if rise>0. and rise<.9: q.y+=rise
 			if town.solid_at(q,.10) or town.thin_hit(q,.08): return q
 	return null
+var held=0.
+var anchor=Vector3.INF
+var tried=0
+func carried(h):
+	# The height the wheels stand at. A hole smaller than the vehicle is bridged by the other wheels.
+	var p=town.pos
+	var y=town.support(p)
+	if air or h.axle.is_empty(): return y
+	var f=forward()
+	var side1=Vector3(-f.z,0,f.x)*maxf(.05,h.track)
+	var ends=[]
+	for z in [h.axle[0],h.axle[-1]]:
+		var q=p-f*z+Vector3.UP*.35
+		ends.append(maxf(town.support(q-side1),town.support(q+side1)))
+	var mid=(ends[0]+ends[1])*.5
+	return mid if mid>y+.12 and mid<p.y+1.3 else y
+func unstick(dt,gas,h):
+	# Pushing the pedal and going nowhere: wedged in a wall, a pit or the road. Put it back on open ground.
+	if anchor==Vector3.INF or anchor.distance_to(town.pos)>.8:
+		anchor=town.pos
+		held=0.
+		tried=0
+	if absf(gas)<.3 or v.length()>1.5: return false
+	held+=dt
+	tried|=1 if gas>0. else 2
+	if held<1.1: return false
+	var pit=town.pos.y<town.land_y(town.pos)-.35
+	if not pit and tried<3 and wall(town.pos,town.yaw,h)==null: return false
+	held=0.
+	tried=0
+	return rescue(h)
+func rescue(h):
+	var from=town.pos
+	for r1 in [0.,1.,2.,3.,4.5,6.,8.,11.,15.,20.,28.]:
+		for k in (1 if r1==0. else 12):
+			var q=from+Vector3(cos(k*TAU/12.),0,sin(k*TAU/12.))*r1
+			q.y=maxf(town.land_y(q),town.road_y(q,from.y+3.))
+			if town.mine!=null and town.mine.open.has(town.mine.cell(q-Vector3.UP*.4)): continue
+			if absf(q.y-from.y)>9. or town.swim.depth(q)>.6 or town.support(q+Vector3.UP*.2)<q.y-.4: continue
+			for turn1 in [0.,PI*.5]:
+				if wall(q+Vector3.UP*.1,town.yaw+turn1,h)!=null: continue
+				town.pos=q+Vector3.UP*.05
+				town.yaw+=turn1
+				v=Vector3.ZERO
+				town.speed=0.
+				told=0.
+				r=0.
+				vy=0.
+				at=town.pos
+				anchor=town.pos
+				ground_was=q.y
+				town.cars[town.ride].position=town.pos
+				town.note("Back on open ground")
+				return true
+	return false
 func step(dt):
 	var n=town.cars[town.ride]
 	if ride!=town.ride or at==Vector3.INF or at.distance_to(town.pos)>12.: start(n)
@@ -272,7 +330,7 @@ func step(dt):
 			if hard>1.8:
 				town.action1.crunch(spot,hard)
 				town.action1.shake=minf(1.,town.action1.shake+hard*.022)
-				if town.mine!=null and hard>(9. if not d.tank else 1.5): town.mine.ram(touch+Vector3.UP*.8,-normal,hard*(2.4 if d.tank else 1.))
+				if town.mine!=null and hard>(5. if not d.tank else 1.): town.mine.ram(touch+Vector3.UP*.8,-normal,hard*(2.4 if d.tank else 1.))
 			if hard>4. and not d.tank: town.action1.hurt({"n":n,"kind":"mine"},(hard-4.)*4.4,spot,"crash")
 			if town.ride<0: return
 		town.yaw=yaw0
@@ -282,7 +340,8 @@ func step(dt):
 	town.pos.x=next.x
 	town.pos.z=next.z
 	# Up and down: over crests the car leaves the ground.
-	var y=town.support(town.pos)
+	var y=carried(h)
+	if unstick(dt,gas,h): return
 	var fall=vy-G*dt
 	var free=town.pos.y+fall*dt
 	if free>y+(.05 if air else .16) and (air or v.length()>6. or town.pos.y-y>.5):
@@ -305,7 +364,8 @@ func step(dt):
 		if town.pos.y>y+.02: town.pos.y=maxf(y,town.pos.y-dt*maxf(6.,v.length()*.9))
 		else: town.pos.y=y
 		body_v.z-=clampf(rise-vy,-6.,6.)*.10
-		vy=clampf(rise,-14.,14.)
+		# Never thrown up faster than a slope could.
+		vy=clampf(rise,-14.,minf(14.,v.length()*.7))
 	ground_was=y
 	pose(n,d,h,(v-before)/maxf(dt,.001),dt,road1)
 	town.speed=v.dot(f)
@@ -447,7 +507,6 @@ func gun(n,dt,key):
 			g.rotation.x=barrel
 			g.position.z=g.get_meta("z")+.42*maxf(0.,load_t-2.0)*2.
 	if key and load_t<=0. and town.input_delay<=0. and town.Keys.held("car","fire"): shell(n)
-	town.input_delay-=dt
 func muzzle(n):
 	var b=n.global_basis.orthonormalized()*Basis(Vector3.UP,turret)
 	var dir=(b*Basis(Vector3.RIGHT,barrel))*Vector3.FORWARD

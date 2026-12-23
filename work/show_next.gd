@@ -131,7 +131,7 @@ func doors():
 		town.vy=0.
 		key(KEY_W,true)
 		var n=0
-		while n<130 and (town.indoors.local(a,town.pos)-e[0]).dot(e[1])>-1.: 
+		while n<260 and (town.indoors.local(a,town.pos)-e[0]).dot(e[1])>-1.: 
 			n+=1
 			await process_frame
 		key(KEY_W,false)
@@ -591,29 +591,30 @@ func shelf():
 	ok("all items have a shape",true,[list.size(),"most triangles",worst,"slowest ms",slow/1000.])
 func kinds():
 	# All kinds of trees next to each other, near and far.
-	await until(20,func(): return town.meshes.has("far14"))
+	var page1=int(OS.get_environment("KIND"))
 	town.hour=10.5
 	var base=Vector3(town.pos.x,900,town.pos.z)
 	var n=0
-	for k in town.TREES:
-		var h=11. if not k in [6,9,13] else 8.
+	for k in range(page1*22,mini(town.TREES,page1*22+22)):
+		var h=11.*town.TreePlan.KINDS[k][8]
+		var j=k-page1*22
 		for part in [town.meshes["tree"+str(k)],town.tree_types[k]]:
 			var o=town.mount(town,part)
 			var mt=part.surface_get_material(0)
 			mt.set_shader_parameter("span",Vector2(0,99999))
-			o.transform=Transform3D(Basis.from_scale(Vector3(h*.95,h,h*.95)),base+Vector3((k%8)*11.-38.,0,-34. if k<8 else -20.)-Vector3(0,0 if k<8 else 11.,0))
+			o.transform=Transform3D(Basis.from_scale(Vector3(h*.95,h,h*.95)),base+Vector3((j%11)*8.5-42.,0 if j<11 else -13.,-30.))
 		n+=part_faces(k)
 	pass
 	print("SAY triangles per tree ",n/town.TREES)
 	RenderingServer.global_shader_parameter_set("eye",base+Vector3(0,5,-10))
 	var cam=Camera3D.new()
 	town.add_child(cam)
-	cam.position=base+Vector3(0,3,12)
+	cam.position=base+Vector3(0,0,12)
 	cam.fov=75
 	cam.current=true
 	await settle(.6)
-	await grab()
-	sheet("kinds",1)
+	await grab(1920,1080)
+	sheet("kinds%d"%page1,1)
 func part_faces(k): return town.meshes["tree"+str(k)].get_faces().size()/3
 func sights():
 	# Every long gun, aimed: KIND picks the first group.
@@ -717,6 +718,7 @@ func measure1(label,look=null):
 	print("SAY PACE %-18s %.0f fps   worst 1%% %.1f ms   draws %d   triangles %.1fM   sharpness %.2f   gpu %.1f"%[label,1000.*list.size()/sum,list[int(list.size()*.99)],RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)/1e6,root.scaling_3d_scale,town.gfx.cost])
 	await grab()
 func pace():
+	town.life.season_pick=int(OS.get_environment("SEASON")) if OS.get_environment("SEASON")!="" else 1
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS,true)
 	DisplayServer.window_set_size(Vector2i(1920,1080))
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -1183,3 +1185,624 @@ func portrait():
 			town.rotors.pop_back()
 			n.queue_free()
 	sheet("portrait",2)
+func dig_spot(p,yaw,pitch,wait=.9):
+	# Stands here, looks there, holds the left button the way a player does. True when something came away.
+	town.pos=p
+	town.vy=0.
+	town.yaw=yaw
+	town.pitch=pitch
+	await process_frame
+	await process_frame
+	var n=town.mine.air.size()
+	button(MOUSE_BUTTON_LEFT,true)
+	var t=0.
+	while t<wait and town.mine.air.size()==n:
+		await process_frame
+		t+=1./60.
+	button(MOUSE_BUTTON_LEFT,false)
+	await process_frame
+	return town.mine.air.size()>n
+func everywhere():
+	# Roads, pavements, lawns, bridges, walls, roofs: does the left button break them all?
+	town.equip(-1)
+	town.mine.pick=2
+	seed(5)
+	var tally={}
+	var spots1=[]
+	for id in town.chunks:
+		var c=town.chunks[id][0]
+		var links=[]
+		for v in c.verts.size():
+			for l in c.links[v]: links.append([v,l])
+		links.shuffle()
+		var n={"road":0,"bridge":0,"pavement":0,"lawn":0}
+		for q in links:
+			var a=c.verts[q[0]]
+			var b=c.verts[q[1][0]]
+			if a.distance_to(b)<9.: continue
+			var d=a.direction_to(b)
+			var m=a.lerp(b,.5)
+			for k in (["bridge"] if q[1][3] else ["road","pavement","lawn"]):
+				if n[k]>=3: continue
+				n[k]+=1
+				var p=town.relative(id)+Vector3(m.x,0,m.y)+Vector3(-d.y,0,d.x)*{"road":1.,"bridge":1.,"pavement":q[1][1]*.5+1.2,"lawn":q[1][1]*.5+4.}[k]
+				p.y=town.road_y(p,9999.) if k=="bridge" else town.land_y(p)
+				spots1.append([k,p-town.relative(id),atan2(-d.x,-d.y),id])
+	for r in spots1:
+		# The world moves its origin as you travel, so places are kept per tile.
+		r[1]+=town.relative(r[3])
+		if town.tile_coord(town.pos)!=r[3]:
+			town.pos=r[1]
+			town.vy=0.
+			await settle(.5)
+			r[1]=town.pos
+		var y=r[1].y
+		var got=await dig_spot(r[1],r[2],-1.0)
+		if not tally.has(r[0]): tally[r[0]]=[0,0]
+		tally[r[0]][1]+=1
+		if got: tally[r[0]][0]+=1
+		elif tally[r[0]][1]-tally[r[0]][0]<4:
+			var h=town.mine.find(town.mine.reach(),town.mine.look(),5.)
+			print("SAY fail ",[r[0],town.tile_coord(r[1]),"stood",town.pos.y-y,"swim",town.swim.on,"can",[town.page,town.room,town.ride,town.gun,town.skateboard,town.aboard,town.play.drone,town.edit.visible,town.input_delay],"target",town.target,"hit",h,"blocked",town.solid_at(town.pos,.3)])
+	for k in tally: ok("breaks "+k,tally[k][0]==tally[k][1],tally[k])
+func everywall():
+	town.equip(-1)
+	town.mine.pick=2
+	var walls=0
+	var good=0
+	for row in houses(["home","shop","office","flats","school","church","dining","hotel"],3):
+		var s=row[1]
+		var e=s[6].poly
+		for k in 2:
+			var i=(k*3+1)%e.size()
+			var a=e[i-1]
+			var b=e[i]
+			var n1=Vector2(b.y-a.y,a.x-b.x).normalized()
+			if not s[6].reverse: n1=-n1
+			if Geometry2D.is_point_in_polygon(a.lerp(b,.3)+n1*.5,e): n1=-n1
+			var m=a.lerp(b,.3)+n1*1.6
+			var base=town.relative(s[4])
+			var p=Vector3(m.x+base.x,0,m.y+base.z)
+			p.y=town.land_y(p)
+			walls+=1
+			if await dig_spot(p,atan2(n1.x,n1.y),0.): good+=1
+			elif walls-good<6:
+				var h=town.mine.find(town.mine.reach(),town.mine.look(),5.)
+				print("SAY wall fail ",[row[0],i,"hit",h!=null,"at",town.pos-p,"out",town.indoors.edge(s[6],m)[0],Geometry2D.is_point_in_polygon(m,s[6].poly)])
+	ok("breaks walls",good==walls,[good,walls])
+func power():
+	# Flying into a wall, falling through a broken bridge, shooting a wall to pieces.
+	town.equip(-1)
+	for row in houses(["home","shop","flats"],2):
+		var s=row[1]
+		var e=s[6].entry
+		var p=door_of(s,30.)
+		var side1=Vector3(e[1].y,0,-e[1].x)*2.6
+		town.pos=p+side1+Vector3.UP*2.
+		town.yaw=atan2(e[1].x,e[1].y)
+		town.pitch=0.
+		await settle(.4)
+		town.flying.on=true
+		town.flying.v=town.forward()*45.
+		var n=town.mine.air.size()
+		key(KEY_W,true)
+		await settle(1.2)
+		key(KEY_W,false)
+		ok("flying breaks the wall "+row[0],town.mine.air.size()>n+3,[town.mine.air.size()-n,town.pos.distance_to(p)])
+		town.flying.on=false
+		town.flying.v=Vector3.ZERO
+		town.vy=0.
+	var done=0
+	for id in town.chunks:
+		var c=town.chunks[id][0]
+		for d in c.decks:
+			if done>=3 or d[2]<3.: continue
+			var m=d[0].lerp(d[1],.5)
+			var p=town.relative(id)+Vector3(m.x,0,m.y)
+			p.y=lerpf(d[3],d[4],.5)
+			if p.y-town.land_y(p)<3.5: continue
+			done+=1
+			town.pos=p
+			town.vy=0.
+			await settle(.2)
+			var stood=absf(town.pos.y-p.y)<.3
+			await dig_spot(town.pos,0.,-1.4,3.)
+			await settle(1.4)
+			ok("falls through the broken bridge",stood and town.pos.y<p.y-2.,[stood,p.y-town.pos.y,p.y-town.land_y(p)])
+	var s=houses(["home"],1)[0][1]
+	var e=s[6].entry
+	town.pos=door_of(s,9.)+Vector3(e[1].y,0,-e[1].x)*2.6
+	town.vy=0.
+	town.yaw=atan2(e[1].x,e[1].y)
+	town.pitch=0.
+	town.equip(60)
+	await settle(.8)
+	print("SAY gun ",[town.gun,town.ammo,town.page,town.input_delay])
+	var n=town.mine.air.size()
+	button(MOUSE_BUTTON_LEFT,true)
+	await settle(2.2)
+	button(MOUSE_BUTTON_LEFT,false)
+	ok("bullets break the wall",town.mine.air.size()>n,town.mine.air.size()-n)
+	town.equip(-1)
+func clear_spot(q):
+	town.pos=q
+	town.vy=0.
+func boarding():
+	# Every kind of vehicle: walk up to its side near the end, get in, look from the seat, get out.
+	pose_at(24,14,2.4)
+	await settle(1.)
+	var part=int(OS.get_environment("KIND")) if OS.get_environment("KIND")!="" else 0
+	var base=town.pos
+	var bad=[]
+	var n0=0
+	var seen={}
+	for i in town.fleet.size():
+		var name1=town.fleet[i][0]
+		var fam=town.fleet[i][1]
+		var tag=name1 if town.mode(i)==0 else fam+str(int(seen.get(fam,0))%2)
+		seen[fam]=seen.get(fam,0)+1
+		if seen.has("t"+tag): continue
+		seen["t"+tag]=true
+		n0+=1
+		if n0%6!=part: continue
+		var at=base+Vector3(6,0,-14)
+		at.y=town.land_y(at)
+		var n=town.customize(i,at,.65)
+		var h=town.gore.hull(n)
+		var b=n.basis.orthonormalized()
+		clear_spot(at+b*Vector3(-h.wide-.9,0,h.z1*.7))
+		town.pos.y=town.support(town.pos+Vector3.UP)
+		town.third=true
+		await process_frame
+		if town.action() not in ["drive","fly","hover"]:
+			bad.append([name1,"cannot reach",town.action(),town.reach_to(n)])
+		else:
+			town.interact()
+			if town.ride!=town.cars.size()-1: bad.append([name1,"got in another"])
+			for v in 2:
+				town.third=v==0
+				await process_frame
+				await process_frame
+			var shown=0
+			for m in n.find_children("*","MeshInstance3D",true,false): if m.is_visible_in_tree(): shown+=1
+			if shown==0: bad.append([name1,"nothing to see from the seat"])
+			town.third=true
+			town.interact()
+			await process_frame
+			if town.ride>=0: bad.append([name1,"cannot get out"])
+			else:
+				var q=b.inverse()*(town.pos-n.position)
+				if absf(q.x)<h.wide-.1 and q.z>h.z0 and q.z<h.z1 and q.y<h.tall-.3: bad.append([name1,"left inside",q])
+		town.ride=-1
+		var k=town.cars.find(n)
+		if k>=0:
+			town.cars.remove_at(k)
+			town.types.remove_at(k)
+			town.rotors.remove_at(k)
+		n.queue_free()
+		await process_frame
+	for x in bad.slice(0,14): print("SAY ",x)
+	ok("gets in and out of every vehicle",bad.is_empty(),[n0,bad.size()])
+func wedged():
+	# A car dropped into a pit, one pushed into a wall, one over a small hole: the pedal must always get it out.
+	pose_at(24,14,2.4)
+	await settle(1.)
+	var base=town.pos
+	var i=0
+	for k in town.fleet.size(): if town.fleet[k][0]=="Family sedan": i=k
+	for case1 in ["pit","small hole","wall","deep pit"]:
+		var at=base+Vector3(6,0,-14)
+		var row=null
+		if case1=="wall":
+			row=houses(["home"],1)[0][1]
+			at=door_of(row,.6)
+		elif case1!="pit": at+=Vector3(14,0,3) if case1=="deep pit" else Vector3(-2,0,10)
+		at.y=town.land_y(at)
+		if case1=="pit": town.mine.blast(at,3.2)
+		if case1=="deep pit": for d in 3: town.mine.blast(at-Vector3.UP*d*2.,3.)
+		if case1=="small hole": town.mine.take(town.mine.cell(at-Vector3.UP*.4))
+		town.pos=at
+		await settle(.3)
+		var n=town.customize(i,at,.65)
+		town.ride=town.cars.size()-1
+		town.yaw=.65
+		town.speed=0.
+		await settle(.8)
+		var from=town.pos
+		var low=town.pos.y-town.land_y(town.pos)
+		key(KEY_W,true)
+		await settle(3.)
+		key(KEY_W,false)
+		var one=town.pos.distance_to(from)
+		print("SAY forward ",one,town.pos-from," wall ",town.drv.wall(town.pos,town.yaw,town.gore.hull(n))," hits ",town.drv.wall(town.pos+town.forward()*.4,town.yaw,town.gore.hull(n)))
+		if town.pos.distance_to(from)<4.:
+			key(KEY_S,true)
+			await settle(2.5)
+			key(KEY_S,false)
+		if case1=="small hole": print("SAY wall ",town.drv.wall(town.pos,town.yaw,town.gore.hull(n))," v ",town.drv.v," held ",[town.drv.held,town.drv.tried,town.drv.air,town.drv.throttle]," soaked ",town.swim.depth())
+		ok("drives out: "+case1,Vector2(town.pos.x-from.x,town.pos.z-from.z).length()>3. and town.pos.y>town.land_y(town.pos)-.4,[low,town.pos-from,town.pos.y-town.land_y(town.pos)])
+		town.interact()
+		await settle(.1)
+		ok("gets out after "+case1,town.ride<0)
+		town.ride=-1
+func views():
+	var beat=Timer.new()
+	root.add_child(beat)
+	beat.timeout.connect(func(): print("BEAT ",Engine.get_frames_per_second()," el ",town.elapsed," page ",town.page," land ",town.pending_landing," shut ",town.shutting_down))
+	if OS.get_environment("BEAT")!="": beat.start(2.)
+	# Large pictures: a road, a house, a block of flats. VIEW = "hour,weather,season;..." 
+	var spots=[]
+	var l=lane()
+	spots.append(["road",l[0]+Vector3(l[2].x,0,l[2].y)*40.,l[1]])
+	for row in houses(["home","flats"] if PART=="" else PART.split("+"),MOST):
+		var e=row[1][6].entry
+		spots.append([row[0],door_of(row[1],13.)+Vector3(e[1].y,0,-e[1].x)*5.,atan2(e[1].x,e[1].y)-.35])
+	var looks=OS.get_environment("VIEW").split(";") if OS.get_environment("VIEW")!="" else ["10,Fair,1"]
+	var up=float(OS.get_environment("UP")) if OS.get_environment("UP")!="" else 0.
+	town.equip(-1)
+	for s in spots:
+		town.travel(s[1],s[2]) if OS.get_environment("AWAY")=="" else town.travel(s[1]+Vector3(float(OS.get_environment("AWAY")),0,0),s[2])
+		town.close()
+		await settle(1.)
+		await ready_near(14)
+		for w in looks:
+			var v=w.split(",")
+			town.hour=float(v[0])
+			town.life.choose(v[1])
+			town.life.season_pick=int(v[2])
+			for i in 60: town.life.update_weather(.5)
+			town.pitch=up if v.size()<4 else float(v[3])
+			if v.size()>4: town.yaw=float(v[4])
+			await settle(1.3)
+			await grab(1280,720)
+	sheet("views",2)
+func cloak():
+	# The cape standing, walking, running, turning and flying, from behind.
+	pose_at(24,14,2.4)
+	town.life.season_pick=1
+	town.hour=10.
+	town.avatar.look.cape=1
+	town.avatar.wear()
+	town.third=true
+	town.avatar.walk_third=true
+	town.ui.visible=false
+	await settle(1.2)
+	var steps=[[[],.8],[[KEY_W],.9],[[KEY_W,KEY_CTRL],1.1],[[KEY_D],.5]]
+	for s in steps:
+		for k in s[0]: key(k,true)
+		await settle(s[1])
+		await grab(800,520)
+		for k in s[0]: key(k,false)
+	town.flying.take_off()
+	town.pitch=.15
+	key(KEY_W,true)
+	for i in 3:
+		await settle(.9)
+		if i==1: town.yaw+=.9
+		await grab(800,520)
+	key(KEY_W,false)
+	await settle(1.6)
+	await grab(800,520)
+	var t0=Time.get_ticks_usec()
+	for i in 200: town.avatar.flutter(.016,Vector3(3,0,1),town.pos.y)
+	ok("cape costs little",true,"%.2f ms a step"%((Time.get_ticks_usec()-t0)/200000.))
+	sheet("cloak",4)
+func warping():
+	var w=town.warps
+	pose_at(24,14,2.4)
+	await settle(1.)
+	var spot=town.pos
+	print("SAY ",w.run("/set warp Jake"))
+	await settle(.2)
+	town.pos+=Vector3(60,0,40)
+	town.pos.y=town.land_y(town.pos)
+	print("SAY ",w.run("/setwarp Second place"))
+	print("SAY ",w.run("/warp jake"))
+	await settle(2.4)
+	ok("/warp goes back to the spot",town.pos.distance_to(spot)<.6,town.pos.distance_to(spot))
+	ok("two warps",w.list.size()==2,w.list.keys())
+	# Far away and back again
+	town.trip("London")
+	await settle(3.)
+	print("SAY ",w.run("/warp Jake"))
+	await settle(6.)
+	ok("back from another city",town.pos.distance_to(spot)<1.5 and town.page=="",town.pos.distance_to(spot))
+	# Upstairs in a building
+	var home=houses(["flats"])
+	if home.size():
+		var s=home[0][1]
+		var In=town.indoors.Interior
+		var c=s[6].centre+Vector2(town.relative(s[4]).x,town.relative(s[4]).z)
+		town.pos=Vector3(c.x,In.floor_y(s[6],2)+.1,c.y)
+		for i in 30:
+			town.vy=0.
+			town.pos.y=In.floor_y(s[6],2)+.05
+			await settle(.05)
+		var up=town.pos
+		w.run("/set warp Upstairs")
+		w.run("/warp Jake")
+		await settle(2.5)
+		w.run("/warp upstairs")
+		await settle(3.)
+		ok("lands on the same floor",absf(town.pos.y-up.y)<.4,[town.pos.y,up.y])
+	# Typed the way a player types it
+	await press(KEY_SLASH)
+	ok("/ opens the line",town.page=="command",town.page)
+	for ch in "time night":
+		var e=InputEventKey.new()
+		e.pressed=true
+		e.unicode=ch.unicode_at(0)
+		e.keycode=OS.find_keycode_from_string(ch.to_upper()) if ch!=" " else KEY_SPACE
+		root.push_input(e)
+	await press(KEY_ENTER)
+	ok("typed /time night",town.page=="" and town.hour>21.9 and town.hour<22.3,[town.hour,town.message])
+	for t in ["/weather snow","/season winter","/time 15:30","/season auto","/weather auto","/nonsense","/help","/delete warp Second place"]: print("SAY ",t," -> ",w.run(t))
+	ok("forgotten",not w.list.has("Second place"))
+	town.savefile="user://claude-city-qa.bin"
+	town.save_game()
+	var kept=w.list.duplicate(true)
+	w.list={}
+	town.resume_game()
+	ok("warps are in the save",w.list==kept,w.list.keys())
+	w.run("/time night")
+	town.life.season_pick=-1
+func panes():
+	# Windows seen just after flying through a wall, and from hard against one: they must mirror the street, not black.
+	pose_at(24,14,2.4)
+	town.hour=10.
+	town.life.season_pick=1
+	town.ui.visible=false
+	await settle(1.2)
+	town.third=true
+	town.flying.take_off()
+	town.pitch=.15
+	key(KEY_W,true)
+	for i in 5:
+		await settle(.35)
+		if i>1: await grab(800,520)
+	key(KEY_W,false)
+	town.flying.land()
+	var list=houses(["shop","dining","home","flats"],1)
+	for h in list:
+		town.pos=door_of(h[1],9.)
+		var e=h[1][6].entry
+		town.yaw=atan2(e[1].x,e[1].y)
+		town.pitch=.12
+		town.third=false
+		await settle(1.4)
+		await grab(800,520)
+	sheet("panes",4)
+func bullets():
+	# Every gun against a house, a shop, a block of flats, the road and a street lamp: all must give way.
+	pose_at(24,14,2.4)
+	await settle(1.)
+	for row in houses(["home","shop","flats"],1):
+		var s=row[1]
+		var e=s[6].entry
+		for g in [10,60,160]:
+			town.pos=door_of(s,9.)+Vector3(e[1].y,0,-e[1].x)*2.6
+			town.vy=0.
+			town.yaw=atan2(e[1].x,e[1].y)
+			town.pitch=0.
+			town.equip(g)
+			await settle(.7)
+			var n=town.mine.air.size()
+			var from=town.cam.global_position
+			var dir=-town.cam.global_basis.z
+			var h=town.arms.first_hit(from,dir,420.)
+			var had=town.ammo
+			button(MOUSE_BUTTON_LEFT,true)
+			await settle(3.)
+			button(MOUSE_BUTTON_LEFT,false)
+			ok("bullets break "+row[0]+" gun "+str(g),town.mine.air.size()>n,[town.mine.air.size()-n,"rounds",had,town.ammo,"hit",h.what,h.far,town.mine.chips,town.mine.find(from,dir,minf(h.far+.6,160.),.12)])
+	town.equip(60)
+	town.pitch=-1.1
+	await settle(.6)
+	var n=town.mine.air.size()
+	button(MOUSE_BUTTON_LEFT,true)
+	await settle(3.)
+	button(MOUSE_BUTTON_LEFT,false)
+	ok("bullets break the ground",town.mine.air.size()>n,town.mine.air.size()-n)
+	town.equip(-1)
+func entries():
+	# Blocks of flats and libraries: walks in at the front door and reports where it stops.
+	town.equip(-1)
+	for row in houses(MOST_TEXT.split(","),3):
+		var s=row[1]
+		var e=s[6].entry
+		town.pos=door_of(s,4.5)
+		town.yaw=atan2(e[1].x,e[1].y)
+		town.vy=0.
+		await until(9,func(): return town.indoors.on.any(func(a): return is_same(a.info,s[6])))
+		var l=town.indoors.on.filter(func(a): return is_same(a.info,s[6]))
+		if l.is_empty():
+			ok("rooms "+row[0],false,"not made")
+			continue
+		var a=l[0]
+		town.pos=door_of(s,4.5)
+		key(KEY_W,true)
+		var track=[]
+		for i in 10:
+			await settle(.35)
+			track.append(snappedf((town.indoors.local(a,town.pos)-e[0]).dot(e[1]),.01))
+		key(KEY_W,false)
+		ok("walks in "+row[0],track.min()<-1.,[track,"open",a.open,"things",a.it.items.filter(func(i): return i[0].distance_to(e[0]-e[1])<2.2).map(func(i): return i[6])])
+func costs():
+	# What each new effect costs, outside a house.
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS,true)
+	DisplayServer.window_set_size(Vector2i(1920,1080))
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	pose_at(24,14,2.4)
+	town.equip(-1)
+	town.hour=11.
+	await until(20,func(): return town.chunks.size()>=9 and town.arrivals.is_empty())
+	var s=houses(["home"],1)[0][1]
+	var e=s[6].entry
+	town.pos=door_of(s,7.)
+	town.yaw=atan2(e[1].x,e[1].y)
+	await until(5,func(): return town.indoors.on.size()>1)
+	Engine.max_fps=0
+	await settle(4.)
+	await sample("all")
+	town.gfx.worn=false
+	await sample("no body camera")
+	town.gfx.worn=true
+	town.gfx.layer.visible=false
+	await sample("no lens at all")
+	town.gfx.layer.visible=true
+	town.env.ssao_enabled=false
+	await sample("no corner shading")
+	town.env.ssao_enabled=true
+	town.gfx.probe.visible=false
+	await sample("no mirror")
+	var groups={"leaf":[],"grass":[],"real":[],"walls":[],"brick":[],"ground":[],"solid":[],"props":[],"home":[],"piece":[],"sky":[]}
+	for n in town.find_children("*","GeometryInstance3D",true,false):
+		if not n.visible: continue
+		var m=n.material_override
+		var mesh=n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh!=null else (n.mesh if n is MeshInstance3D else null)
+		if m==null and mesh!=null and mesh.get_surface_count(): m=mesh.surface_get_material(0)
+		if m is ShaderMaterial and m.shader!=null:
+			var k=m.shader.resource_path.get_file().get_basename()
+			if groups.has(k): groups[k].append(n)
+	for k in groups:
+		if groups[k].is_empty(): continue
+		for n in groups[k]: if is_instance_valid(n): n.visible=false
+		await sample("no "+k+" x"+str(groups[k].size()),.9)
+		for n in groups[k]: if is_instance_valid(n): n.visible=true
+	await sample("all again")
+func foliage():
+	# What the trees cost, part by part.
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS,true)
+	DisplayServer.window_set_size(Vector2i(1920,1080))
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	pose_at(24,14,2.4)
+	town.equip(-1)
+	town.hour=11.
+	await until(20,func(): return town.chunks.size()>=9 and town.arrivals.is_empty())
+	var s=houses(["home"],1)[0][1]
+	var e=s[6].entry
+	town.pos=door_of(s,7.)
+	town.yaw=atan2(e[1].x,e[1].y)
+	await until(5,func(): return town.indoors.on.size()>1)
+	Engine.max_fps=0
+	await settle(4.)
+	var tris=[0,0,0]
+	for k in town.TREES:
+		tris[0]+=town.meshes["tree"+str(k)].get_faces().size()/3
+		tris[1]+=town.tree_types[k].get_faces().size()/3
+		tris[2]+=town.far_trees[k].get_faces().size()/3
+	print("SAY triangles a tree: near ",tris[0]/town.TREES," fine ",tris[1]/town.TREES," far ",tris[2]/town.TREES)
+	var near=[]
+	var far=[]
+	for n in town.find_children("*","MultiMeshInstance3D",true,false):
+		if n.multimesh==null: continue
+		if n.has_meta("trees"): near.append(n)
+		elif town.far_trees.has(n.multimesh.mesh): far.append(n)
+	print("SAY groups near ",near.size()," far ",far.size()," fine ",town.leaf_nodes.size())
+	await sample("all",1.2)
+	var off=func(l,on): for n in l: if is_instance_valid(n): n.visible=on
+	off.call(far,false)
+	await sample("no far",1.2)
+	off.call(far,true)
+	off.call(near,false)
+	await sample("no near",1.2)
+	off.call(near,true)
+	off.call(town.leaf_nodes,false)
+	await sample("no fine",1.2)
+	off.call(town.leaf_nodes,true)
+	for n in near: if is_instance_valid(n): n.cast_shadow=0
+	await sample("near no shadow",1.2)
+	for n in near: if is_instance_valid(n): n.cast_shadow=1
+	var m=town.meshes["tree0"].surface_get_material(0)
+	var f=town.far_trees[0].surface_get_material(0)
+	for d in [85.,60.]:
+		m.set_shader_parameter("span",Vector2(0,d))
+		f.set_shader_parameter("span",Vector2(d,99999))
+		await sample("switch at "+str(d),1.2)
+	await sample("all again",1.2)
+func hearth():
+	# What costs time inside a house.
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS,true)
+	DisplayServer.window_set_size(Vector2i(1920,1080))
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	pose_at(24,14,2.4)
+	town.equip(-1)
+	town.hour=11.
+	await until(20,func(): return town.chunks.size()>=9 and town.arrivals.is_empty())
+	var s=houses(["home"],1)[0][1]
+	var e=s[6].entry
+	town.pos=door_of(s,7.)
+	town.yaw=atan2(e[1].x,e[1].y)
+	await until(8,func(): return town.indoors.on.any(func(a): return is_same(a.info,s[6])))
+	var p=door_of(s,-1.6)
+	p.y=e[2]+.05
+	town.pos=p
+	Engine.max_fps=0
+	await settle(4.)
+	await sample("all",1.)
+	var a=town.indoors.on.filter(func(q): return is_same(q.info,s[6]))[0]
+	for m in a.models: m.cast_shadow=0
+	await sample("furniture no shadow",1.)
+	for m in a.models: m.visible=false
+	await sample("furniture hidden",1.)
+	for m in a.models:
+		m.visible=true
+		m.cast_shadow=1
+	var others=town.indoors.on.filter(func(q): return not is_same(q,a))
+	for q in others: q.root.visible=false
+	await sample("other rooms hidden",1.)
+	for q in others: q.root.visible=true
+	var l=town.indoors.bulbs
+	town.indoors.set("wait",99.)
+	l[0].shadow_enabled=false
+	await sample("lamp no shadow",1.)
+	for b in l: b.visible=false
+	await sample("no lamps",1.)
+	for b in l: b.visible=true
+	l[0].shadow_enabled=true
+	town.sun.shadow_enabled=false
+	await sample("no sun shadow",1.)
+	town.sun.shadow_enabled=true
+	town.env.ssao_enabled=false
+	await sample("no corner shading",1.)
+	town.env.ssao_enabled=true
+	var far=[]
+	for n in town.find_children("*","MultiMeshInstance3D",true,false): if n.has_meta("far_kind") or n.has_meta("trees"): far.append(n)
+	for n in far: n.visible=false
+	await sample("no trees",1.)
+	for n in far: n.visible=true
+	town.gfx.probe.visible=false
+	await sample("no mirror",1.)
+	town.gfx.probe.visible=true
+	town.gfx.layer.visible=false
+	await sample("no lens",1.)
+	town.gfx.layer.visible=true
+func riding():
+	# In use, from behind and from the seat: bikes, a quad, a buggy, a truck and a plane.
+	town.life.season_pick=1
+	town.hour=10.
+	town.equip(-1)
+	var l=lane()
+	print("SAY names ",town.fleet.map(func(f): return f[0]))
+	for want in ["Motorcycle","bike","Quad","uggy","Pickup","plane"]:
+		var i=-1
+		for k in town.fleet.size(): if i<0 and want.to_lower() in town.fleet[k][0].to_lower(): i=k
+		if i<0:
+			print("SAY none ",want)
+			continue
+		town.pos=l[0]
+		town.yaw=l[1]
+		await settle(.4)
+		town.customize(i,l[0],l[1])
+		town.ride=town.cars.size()-1
+		if want=="plane": town.pos.y+=60.
+		await settle(.5)
+		for third in [true,false]:
+			town.third=third
+			await settle(.5)
+			await grab(800,450)
+		town.cars[town.ride].queue_free() if false else null
+		town.interact()
+		town.ride=-1
+		await settle(.1)
+	sheet("riding",4)

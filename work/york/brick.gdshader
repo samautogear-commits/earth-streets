@@ -6,7 +6,8 @@ uniform sampler2D relief : hint_default_black,filter_linear_mipmap_anisotropic,r
 global uniform float rain_wet;
 varying vec3 facing;
 varying vec3 at;
-void vertex(){facing=MODELVIEW_NORMAL_MATRIX*NORMAL;at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+varying float foot;
+void vertex(){facing=MODELVIEW_NORMAL_MATRIX*NORMAL;at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;foot=99.;}
 #include "res://cuts.gdshaderinc"
 void fragment(){
  if(excavated(at-normalize((INV_VIEW_MATRIX*vec4(facing,0.)).xyz)*.5)) discard;
@@ -27,6 +28,11 @@ void fragment(){
 	// Damp and splashed dirt near the ground, paler lime bloom in patches.
 	float bloom=smoothstep(.70,.92,soft(m*vec2(.23,.31)+19.))*.07;
 	c=mix(c,vec3(.52,.47,.43),bloom);
+	// Single bricks from another batch, burnt dark or replaced pale.
+	vec2 one=vec2(floor(uv.x*4.+.5*mod(floor(uv.y*12.),2.)),floor(uv.y*12.));
+	float odd=rnd(one+3.);
+	c*=mix(1.,step(odd,.07)*-.42+1.+step(.955,odd)*.30,1.-smoothstep(25.,60.,length(VERTEX)));
+	c=aged(c,m,foot,.62);
 	c*=mix(1.,.74,rain_wet);
 	ALBEDO=c*1.02;
 	AO=mix(1.,.55+.45*smoothstep(.15,.6,r.a),.8);

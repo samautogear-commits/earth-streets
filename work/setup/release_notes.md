@@ -2,6 +2,23 @@
 
 New here? Download **Earth-Streets-Setup.exe** and run it. Already have the game? Press **Esc** and click the **Update** button (bottom right, or at the top in versions before 2028.7).
 
+### New in 2028.12
+- **Body camera look.** The picture now has the wide lens, hard light and plain colors of police body camera footage. There is a switch for it under Settings, Graphics.
+- **New vehicles, all of them.** More than 140 detailed models with photographic surfaces replace the old shapes: cars, bikes, quads, buggies, trucks, planes, helicopters and the tank.
+- **You choose the time and the weather.** Press Esc: morning, noon, sunset, night, sun, rain or snow are right there. The World page has the rest.
+- **Four seasons,** a new one every 12 minutes. Leaves turn and fall, snow settles, blossom comes back.
+- **A moon,** and street lights that are always on at night and always off by day, car parks included.
+- **Everything breaks.** Roads, ground, bridges, walls and roofs, everywhere, by hand, by gun or by flying into them.
+- **Warps.** Press / and type /set warp Jake. Later, /warp Jake takes you back. There is also a Warps page.
+- **Old, weathered buildings.** Peeling paint, soot, rain marks, damp and moss.
+- **Real furniture.** 41 detailed pieces in homes, flats and offices.
+- **New menu,** with tabs on every page and large cards on the first one.
+- **Capes made of cloth** that swing, flutter and trail behind you.
+- **Flying like a superhero is twice as fast.**
+- **50 more kinds of trees,** 65 in all.
+- **Fixed:** cars stuck in holes, walls or the road free themselves. You can get in and out of every vehicle. Windows no longer turn black or smeared.
+- The download is bigger than before, because of the new vehicles.
+
 ### New in 2028.11
 - **Traffic stays on the bridges.** Cars and people crossing a bridge used to end up underneath it. Now they drive and walk over it, also on curved ramps and on twin bridges side by side.
 - **Cars look better up close:** open wheels with a dark inside, clearer gaps around the doors and hood, shaded wheel arches, a dark lower bumper lip and bright window trim on family cars.

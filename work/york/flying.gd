@@ -10,7 +10,7 @@ var away=0.
 var boom=false
 var body=Basis.IDENTITY
 # The mouse wheel sets the speed: 0 stops, 10 is flat out.
-const FULL=240.
+const FULL=480.
 var power=4
 var shown=0.
 var wet=false
@@ -60,7 +60,7 @@ func step(dt):
 	if want.length()>1.: want=want.normalized()
 	shown=maxf(0.,shown-dt)
 	var top=FULL if fast else top_speed()
-	want=want*top+Vector3.UP*up*(maxf(8.,minf(top,120.))*(.6 if ahead==0. else .4))
+	want=want*top+Vector3.UP*up*(maxf(8.,minf(top,240.))*(.6 if ahead==0. else .4))
 	v=v.lerp(want,1.-exp(-dt*(1.7 if want.length()>v.length() else 2.3)))
 	var s=v.length()
 	if s>118. and not boom:
@@ -82,17 +82,19 @@ func step(dt):
 		var floor_y=town.support(town.pos)
 		if next.y<=floor_y:
 			next.y=floor_y
-			if v.y<-24.: smash(next,Vector3.UP)
+			if v.y<-13.: smash(next,Vector3.UP,-v.y)
 			elif up<0. or s<9.:
 				town.pos=next
 				land()
 				return
 			v.y=maxf(0.,v.y)
 		if town.solid_at(next,.34) or town.solid_at(next+Vector3.UP*.2,.34):
-			if s>55. and town.mine!=null:
-				# Straight through the wall
-				smash(next+Vector3.UP,-v.normalized())
-				v*=.72
+			if s>13. and town.mine!=null:
+				# Straight through the wall, leaving a hole the size of the hit
+				var n0=town.mine.air.size()
+				smash(next+Vector3.UP+v.normalized()*.5,-v.normalized(),s)
+				if town.mine.air.size()==n0: town.pos=next
+				v*=.80
 				s=v.length()
 				continue
 			var free=false
@@ -122,11 +124,11 @@ func step(dt):
 	if wet: town.swim.wet=1.
 	town.speed=s
 	town.action1.hold("flight",clampf(s/60.,.05,1.),.7+minf(.9,s*.006))
-func smash(at,normal):
+func smash(at,normal,power=40.):
 	town.action1.shake=1.
 	town.action1.play("break",at,4.,.6)
 	town.action1.play("crash",at,-2.,.55)
-	if town.mine!=null: town.mine.blast(at,1.9)
+	if town.mine!=null: town.mine.blast(at,clampf(1.3+power*.012,1.5,4.2))
 	for i in 10: town.action1.puff(4,at,normal*randf_range(1.,5.)+Vector3(randf_range(-3,3),randf_range(0,3),randf_range(-3,3)),.4,2.6,1.6,Color(.5,.47,.43))
 func draw(ui):
 	# The speed meter: full at the bottom, stopped at the top, the way the wheel turns.

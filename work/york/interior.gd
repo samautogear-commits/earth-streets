@@ -3,6 +3,9 @@ extends RefCounted
 # furniture. Runs on a background thread. Everything is in the coordinates of its map tile.
 const Kit=preload("res://kit.gd")
 const Stuff=preload("res://furniture.gd")
+const Pieces=preload("res://piece_plan.gd")
+# Furniture with its own shape and pictures: {model: [[where, which block it belongs to]]}
+var models={}
 const SKIN=.20
 const WALLS=[Color(.74,.70,.62),Color(.70,.72,.72),Color(.76,.74,.70),Color(.62,.68,.63),Color(.72,.66,.58),Color(.60,.66,.72)]
 const WOODS=[Color(.36,.22,.12),Color(.46,.30,.17),Color(.27,.16,.09),Color(.52,.37,.22)]
@@ -489,7 +492,7 @@ func furnish(q,f,y,top):
 func place(stuff,q,name,y,top,placed,how):
 	# Finds a free spot for one thing: against a wall, or out in the room.
 	var s=Stuff.SIZE[name]
-	var tries=26
+	var tries=48
 	for t in tries:
 		var p
 		var out
@@ -555,7 +558,13 @@ func place(stuff,q,name,y,top,placed,how):
 		stuff.r=RandomNumberGenerator.new()
 		stuff.r.seed=hash(foot)+info.seed
 		var from=kit.v.size()
-		stuff.build(name,where)
+		if Pieces.SETS.has(name):
+			var sets=Pieces.SETS[name]
+			for part in sets[stuff.r.randi()%sets.size()]:
+				if not models.has(part[0]): models[part[0]]=[]
+				models[part[0]].append([where*Transform3D(Basis(Vector3.UP,part[4]),Vector3(part[1],part[2],part[3])),foot])
+			if name in ["kitchenrun","basin","coffee","tub"]: stuff.build(name+"_more",where)
+		else: stuff.build(name,where)
 		if s.z>.12: items.append([mid,side1,Vector2(s.x,s.y)*.5,y,y+s.z,foot,name,from,kit.v.size()])
 		if name in ["sofa","armchair","bed","single","officedesk","diningset","cafe","pew","schooldesk","counter","teller"]:
 			spots.append([v3(mid+(out*(s.y*.5+.35) if name!="counter" and name!="teller" else out*.1),y),atan2(-out.x,-out.y),name])

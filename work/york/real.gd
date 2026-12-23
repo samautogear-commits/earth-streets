@@ -123,8 +123,8 @@ const CARS={
 	"Trail quad":["Polaris","Sportsman 570",{}],
 	"Utility quad":["Can-Am","Outlander PRO",{}],
 	"Fighter Jet":["McDonnell Douglas","F/A-18 Hornet",{}],
-	"Helicopter":["Kamov","Ka-226",{}],
-	"Tank":["General Dynamics","M1A2 Abrams",{}],
+	"Helicopter":["Airbus","Tiger",{}],
+	"Tank":["American Car","M5 Light Tank",{}],
 	"Jumbo Airliner":["Boeing","747-400",{}]}
 # Families of five: the ordinary car, the long comfortable one, the sporty one, a rally build and the track car.
 const LINES={
@@ -150,8 +150,8 @@ const LINES={
 	"Summit":["Porsche",["911 Carrera","911 Carrera S","911 GT3","911 Dakar","911 GT3 Cup"],{"L":4.519,"W":1.852,"H":1.298,"wb":2.45}]}
 const TRIM=["Road","Touring","Clubsport","Rally","Track"]
 # Aircraft: ten differently painted and equipped machines of each type.
-const HELIS={"Scout":["Robinson","R44"],"Utility":["Bell","412"],"Medevac":["Airbus","H145"],"Coaxial":["Kamov","Ka-32"],"Tandem":["Boeing","CH-47 Chinook"],"Skycrane":["Sikorsky","S-64 Skycrane"],"Patrol":["MD","500E"],"Executive":["Sikorsky","S-76"],"Mountain":["Airbus","H125"],"Lift":["Mil","Mi-8"]}
-const PLANES={"Trainer":["Cessna","172 Skyhawk"],"Bush":["Cessna","185 Skywagon"],"Sport":["Van's","RV-9A"],"Biplane":["Boeing","Stearman 75"],"Twin":["Beechcraft","Baron 58"],"Commuter":["ATR","42"],"Cargo":["Lockheed","C-130 Hercules"],"Executive Jet":["Learjet","45"],"Regional Jet":["Bombardier","CRJ700"],"Delta Jet":["Dassault","Mirage 2000"],"Ultralight":["Quicksilver","MX Sprint"],"Pocket Trainer":["Cessna","150"],"Taildragger":["Piper","J-3 Cub"],"Short Field":["Zenith","STOL CH 750"],"Parasol":["Pietenpol","Air Camper"],"Legacy Biplane":["de Havilland","Tiger Moth"],"Cabin Twin":["Piper","Seneca"],"Trimotor":["Ford","Trimotor"],"Stretch Commuter":["ATR","72"]}
+const HELIS={"Scout":["Robinson","R44"],"Utility":["Bell","412"],"Medevac":["Airbus","H145"],"Coaxial":["Kamov","Ka-32"],"Tandem":["Boeing","CH-47 Chinook"],"Skycrane":["Airbus","H155 Coast Guard"],"Patrol":["MD","500E"],"Executive":["Sikorsky","S-76"],"Mountain":["Airbus","H125"],"Lift":["Mil","Mi-8"]}
+const PLANES={"Trainer":["Cessna","172 Skyhawk"],"Bush":["Cessna","185 Skywagon"],"Sport":["Van's","RV-9A"],"Biplane":["Boeing","Stearman 75"],"Twin":["Beechcraft","Baron 58"],"Commuter":["ATR","42"],"Cargo":["Lockheed","C-130 Hercules"],"Executive Jet":["Learjet","45"],"Regional Jet":["Bombardier","CRJ700"],"Delta Jet":["Lockheed","F-35"],"Ultralight":["Schleicher","ASK 21 Mi"],"Pocket Trainer":["Cessna","150"],"Taildragger":["Stinson","Reliant"],"Short Field":["Zenith","STOL CH 750"],"Parasol":["Extra","300"],"Legacy Biplane":["de Havilland","Tiger Moth"],"Cabin Twin":["Piper","Seneca"],"Trimotor":["Douglas","DC-3"],"Stretch Commuter":["ATR","72"]}
 static var found={}
 static func row(key):
 	# [maker, model, body changes, livery]
@@ -179,15 +179,15 @@ static func short(key):
 	return (r[0]+" "+r[1]).strip_edges()
 # What really drives past in each part of the world.
 const STREET={
-	"family":["Family sedan","City sedan","Palisade Road"],
-	"suv":["Nissan Rogue","Crossover","Compact SUV","Full-size SUV","Off-road SUV"],
+	"family":["Family sedan","City sedan","Palisade Road","Brookline Touring","Brookline Road","Executive sedan","Hybrid sedan"],
+	"suv":["Nissan Rogue","Crossover","Compact SUV","Full-size SUV","Off-road SUV","Mountain SUV","Glacier Road","Safari SUV"],
 	"hybrid":["Hybrid sedan"],
 	"electric":["Electric sedan","Glacier Road"],
-	"pickup":["Crew-cab pickup","Work pickup","Mountain SUV"],
-	"van":["Panel van","Family van"],
-	"sport":["Cinder Road","Muscle car","Mesa Road","Summit Road"],
-	"supermini":["Honda Fit LX","Three-door hatchback","Highline Road"],
-	"estate":["Estate wagon","Cross hatch"],
+	"pickup":["Crew-cab pickup","Work pickup","Mini pickup","Fleetside pickup"],
+	"van":["Panel van","Family van","Compact van"],
+	"sport":["Cinder Touring","Muscle car","Sports coupe","Summit Road","Sport saloon","Driftwood Road"],
+	"supermini":["Honda Fit LX","Urban EV","Highline Road"],
+	"estate":["Estate wagon","Cross hatch","Estate tourer","Trail wagon"],
 	"city":["Microcar","Retro hatchback"],
 	"kei":["Kei hatchback"],
 	"cab":["Town cab"]}

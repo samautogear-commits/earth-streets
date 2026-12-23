@@ -18,7 +18,7 @@ An open world you can walk, drive, fly and ride through, built on real map data.
 
 Windows may say "Windows protected your PC", because the installer is not signed with a paid certificate. If you downloaded it from the page above, choose *More info*, then *Run anyway*.
 
-Prefer no installer? **Earth.Streets.2028.11.exe** on the same page is the whole game in one file.
+Prefer no installer? **Earth.Streets.2028.12.exe** on the same page is the whole game in one file.
 
 ## Controls
 
@@ -38,6 +38,7 @@ Prefer no installer? **Earth.Streets.2028.11.exe** on the same page is the whole
 | Esc | Pause; press again to go back, then resume |
 | I | Inventory |
 | Tab | Vehicles |
+| / | Commands: `/set warp Jake`, `/warp Jake`, `/time`, `/weather`, `/season`, `/help` |
 | H | Every control, by group |
 | C | In a car: headlights automatic, on or off |
 | **L / Z / Q** | In the undercover car: police lights / siren / air horn |
@@ -52,7 +53,7 @@ The game joins the shared world by itself when the server is on. **Esc**, then *
 
 ## Mining, vehicles and your character
 
-Everything can be dug away, from lawns and roads to the walls of buildings, with caves, coal, copper, iron, gold and diamonds below ground. The vehicles are real makes and models built from their published sizes. Crashes dent, wreck and blow them up. The Character page has builds, faces, hair, clothes, capes, masks, glasses and more.
+Everything can be dug away, from lawns and roads to the walls of buildings, with caves, coal, copper, iron, gold and diamonds below ground. The vehicles are detailed models at real sizes, made to resemble real types.  Crashes dent, wreck and blow them up. The Character page has builds, faces, hair, clothes, capes, masks, glasses and more.
 
 ## People, and the Blood setting
 
@@ -76,6 +77,6 @@ The game has a real-looking sky with sunlight that changes through the day, clou
 - `work/*.gd` - test and picture tools.
 - `outputs` - pictures and older project downloads.
 
-Map, terrain and weather credits: `work/york/Map credits.txt`.
+Map, terrain, weather and model credits: `work/york/Map credits.txt`.
 
 Ford, Crown Victoria and Police Interceptor are trademarks of Ford Motor Company. All other vehicle names and emblems belong to their owners too. This is a fan-made game with no connection to any car maker or police department.

@@ -779,6 +779,7 @@ func bullet(dir,k,harm):
 		if hit.e.kind=="driver" and not gone: hit.e.d.scared=6.
 	else:
 		act.mark(hit.at,hit.normal,.055 if k!=9 else .11,0)
+		if town.mine!=null and town.room==null: town.mine.chip(from,dir,far,[1.1,1.2,.9,.8,2.4,1.8,1.2,1.5,.9,4.5][k])
 		if randf()<.5: act.play("dig_"+("stone" if hit.what in ["brick","road","stone"] else ("wood" if hit.what=="wood" else "dirt")),hit.at,-13.,randf_range(1.3,1.9))
 	town.gore.scare(end,16.)
 func marker(dead):
@@ -858,7 +859,6 @@ func update(dt):
 	t.hand.rotation=turn
 	t.hand.visible=t.hand.visible and not inside
 	glow.visible=glow.visible and t.rate(t.gun)-t.cooldown<.035
-	t.input_delay-=dt
 	if t.reload_time>0.:
 		t.reload_time-=dt
 		if t.reload_time<=0.: t.ammo=t.capacity(t.gun)

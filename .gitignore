@@ -12,3 +12,6 @@
 *.bin.tmp
 /work/york-probe/# Same files as the tag v2027.1
 /work/york-backup-2027-v1/
+
+# Downloaded originals; the game uses the finished files in work/york
+/work/models/

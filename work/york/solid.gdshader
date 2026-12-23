@@ -10,6 +10,7 @@ uniform vec4 glow : source_color=vec4(0.);
 varying vec3 at;
 varying vec3 wn;
 varying flat float span;
+#include "res://relief.gdshaderinc"
 #include "res://cuts.gdshaderinc"
 void vertex(){
 	at=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
@@ -25,5 +26,6 @@ void fragment(){
 		vec3 q=at*grain;
 		c*=texture(skin,q.zy*vec2(1.,-1.)).rgb*w.x+texture(skin,q.xz).rgb*w.y+texture(skin,q.xy*vec2(1.,-1.)).rgb*w.z;
 	}
+	if(glow.a<=0.&&metal<.4)c=aged(c,abs(n.y)>.7?at.xz:vec2(at.x+at.z,at.y),99.,.55);
 	ALBEDO=c; ROUGHNESS=gloss; METALLIC=metal; EMISSION=glow.rgb*glow.a;
 }

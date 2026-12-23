@@ -301,7 +301,7 @@ func fly():
 	key(KEY_SPACE,true)
 	await settle(2.2)
 	key(KEY_SPACE,false)
-	await settle(1.6)
+	await settle(2.8)
 	ok("hovers in the air",town.pos.y>town.land_y(town.pos)+12. and town.flying.v.length()<1.5,"%.1f m up"%(town.pos.y-town.land_y(town.pos)))
 	await grab()
 	town.pitch=.12

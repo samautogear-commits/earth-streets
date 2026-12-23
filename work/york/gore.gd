@@ -395,7 +395,27 @@ func hull(n):
 	var top=[]
 	var last=ROW-1.
 	var spec=Autos.spec("family" if kind=="interceptor" or kind=="" else kind)
-	if n.has_meta("plane"):
+	if n.has_meta("real") and not n.has_meta("plane") and not n.has_meta("shell"):
+		# Measured on the finished model.
+		var o=n.get_meta("real")
+		var L=o.L
+		var fam1=fam if fam!="" else ("bike" if o.bike else "")
+		var two=fam1 in ["bike","scooter","touring","quad"]
+		h.merge({"z0":-L*.5,"z1":L*.5,"wide":o.size.x*.47,"low":.12 if two else .2,"bike":two},true)
+		if two: h.wide=minf(h.wide,.62 if fam1=="quad" else .38)
+		h.heavy=.3 if two else (4. if fam1=="tank" else (3. if L>6.4 else (1.5 if L>5.35 else 1.)))
+		h.track=0.
+		h.axle=[]
+		var hubs=Array(o.model.hubs)
+		hubs.sort_custom(func(a,b): return a.z<b.z)
+		for p in hubs:
+			if not h.axle.any(func(a): return absf(a-p.z*L)<.25): h.axle.append(p.z*L)
+			h.track=maxf(h.track,absf(p.x)*L)
+		if hubs.size(): h.r=o.model.radii[0]*L
+		else: h.merge({"track":o.size.x*.38,"axle":[-L*.3,-L*.15,0.,L*.15,L*.3],"r":.5},true)
+		if two and fam1!="quad": h.track=0.
+		for k in ROW: top.append(o.model.top[clampi(int((k+.5)/ROW*24.),0,23)]*L)
+	elif n.has_meta("plane"):
 		var box=n.get_meta("plane").skin.get_aabb()
 		h.z0=maxf(box.position.z,-9.)
 		h.z1=minf(box.end.z,9.)

@@ -17,6 +17,7 @@ var dome=MeshInstance3D.new()
 var probe_at=Vector3.INF
 var probe_wait=0.
 var probe_hour=-9.
+var probe_home=false
 var cabin=false
 var patch
 # Heavy views drop the drawing size a little, so movement stays at 60 pictures a second.
@@ -27,6 +28,8 @@ var cost=12.
 var blur=true
 var grain=true
 var counter=false
+# The look of a camera worn on the body, as in police footage.
+var worn=true
 var focus=0.
 func setup(owner):
 	town=owner
@@ -103,13 +106,14 @@ func cycle():
 	level=(level+1)%LEVELS.size()
 	apply()
 	return LEVELS[level]
-func pack(): return {"level":level,"blood":town.gore.blood,"told":town.gore.told,"blur":blur,"grain":grain,"counter":counter}
+func pack(): return {"worn":worn,"level":level,"blood":town.gore.blood,"told":town.gore.told,"blur":blur,"grain":grain,"counter":counter}
 func unpack(d):
 	if d is Dictionary:
 		level=clampi(int(d.get("level",2)),0,LEVELS.size()-1)
 		town.gore.set_blood(clampi(int(d.get("blood",0)),0,2))
 		town.gore.told=bool(d.get("told",false))
 		blur=bool(d.get("blur",true))
+		worn=bool(d.get("worn",true))
 		grain=bool(d.get("grain",true))
 		counter=bool(d.get("counter",false))
 	apply()
@@ -161,6 +165,7 @@ func film(dt):
 	m.set_shader_parameter("swing",swing)
 func update(dt):
 	film(dt)
+	pane.material.set_shader_parameter("worn",1. if worn and not town.page in ["garage","vehicles","character"] else 0.)
 	var out=1. if town.page in ["pause","help","world","sound","map","credits"] or town.page=="grid" else 0.
 	focus=move_toward(focus,out,dt*7.)
 	pane.material.set_shader_parameter("soft",focus)
@@ -171,9 +176,22 @@ func update(dt):
 	probe_wait-=dt
 	var on=row[6]>0. and town.room==null and town.pos.y<town.land_y(town.pos)+90.
 	probe.visible=on and probe_at!=Vector3.INF
-	if not on or probe_wait>0.: return
+	if not on: return
 	var here=town.cam.global_position+Vector3.UP*1.2
 	var fast=absf(town.speed)
+	# A picture taken inside a wall is black, and every window on the street would mirror it.
+	var home=town.indoors.at(here)!=null or town.indoors.at(town.pos)!=null
+	if not home and (town.solid_at(here,.9) or town.blocked(here)):
+		if here.distance_to(probe_at)>70.: probe.visible=false
+		return
+	if home!=probe_home:
+		probe_home=home
+		probe_at=Vector3.INF
+		probe_wait=0.
+		# What is mirrored indoors stays indoors.
+		probe.size=Vector3(16,7,16) if home else Vector3(420,260,420)
+		probe.blend_distance=2. if home else 40.
+	if probe_wait>0.: return
 	if here.distance_to(probe_at)<maxf(5.,fast*.5) and absf(town.hour-probe_hour)<.12: return
 	probe_wait=row[6]
 	probe_at=here

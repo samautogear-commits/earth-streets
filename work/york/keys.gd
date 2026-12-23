@@ -98,6 +98,7 @@ const LIST=[
 	["any","drone",[KEY_F3],"Drone camera"],
 	["any","photo",[KEY_F2],"Take a photo"],
 	["any","hud",[KEY_F1],"Hide or show the display"],
+	["any","command",[KEY_SLASH],"Type a command: /warp Jake"],
 	["menu","pause",[KEY_ESCAPE],"Pause, back, resume"],
 	["menu","inventory",[KEY_I],"Open or close the inventory"],
 	["menu","vehicles",[KEY_TAB,KEY_G],"Vehicles"],
@@ -113,16 +114,18 @@ const LIST=[
 	["page","after",[KEY_DOWN],"Move down"],
 	["page","flip_back",[KEY_LEFT,UP],"Previous page"],
 	["page","flip_on",[KEY_RIGHT,DOWN],"Next page"],
+	["page","tab_back",[KEY_Q],"Page to the left"],
+	["page","tab_on",[KEY_E],"Page to the right"],
 	["page","mute",[KEY_M],"Sound off or on, in Audio"],
 	["page","tap",[LMB],"Select or drag"],
 	["page","tap2",[RMB],"Pin, or fill a slot"]]
 const PAGES=[
-	["On Foot",[["","foot"],["With a weapon","gun"],["Flying","fly"]]],
+	["On Foot",[["","foot"],["With a weapon","gun"]]],
 	["Driving",[["","car"],["Anywhere","any"]]],
-	["Planes",[["","plane"]]],
+	["Planes",[["","plane"],["Flying like a superhero","fly"]]],
 	["Helicopters",[["","heli"],["Drone camera","drone"]]],
 	["Menus",[["","menu"],["Inside a menu","page"]]]]
-const NAMES={LMB:"Left click",RMB:"Right click",MMB:"Middle click",UP:"Wheel up",DOWN:"Wheel down",KEY_ESCAPE:"Esc",KEY_BACKSPACE:"Backspace",KEY_UP:"↑",KEY_DOWN:"↓",KEY_LEFT:"←",KEY_RIGHT:"→",KEY_CTRL:"Ctrl",KEY_TAB:"Tab",KEY_ENTER:"Enter"}
+const NAMES={LMB:"Left click",RMB:"Right click",MMB:"Middle click",UP:"Wheel up",DOWN:"Wheel down",KEY_ESCAPE:"Esc",KEY_SLASH:"/",KEY_BACKSPACE:"Backspace",KEY_UP:"↑",KEY_DOWN:"↓",KEY_LEFT:"←",KEY_RIGHT:"→",KEY_CTRL:"Ctrl",KEY_TAB:"Tab",KEY_ENTER:"Enter"}
 static func of(e):
 	# The number of the key or mouse button that has just gone down; 0 for anything else.
 	if e is InputEventKey and e.pressed and not e.echo: return e.keycode

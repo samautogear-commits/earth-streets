@@ -289,7 +289,7 @@ func backup():
 	if FileAccess.file_exists(town.savefile) and not FileAccess.file_exists(to): DirAccess.copy_absolute(from,to)
 func clock(hour,weather):
 	if not town.life.live:
-		town.hour=hour
+		if not town.own_clock: town.hour=hour
 		if town.life.mode=="Auto":
 			town.life.weather=weather
 			town.life.change_at=60.
@@ -447,7 +447,7 @@ func move(o,dt):
 				o.phase=fmod(o.phase+dt*(13. if fast>6. else 9.),TAU*50.)
 				o.swing=lerpf(o.swing,(.72 if fast>6. else .5) if fast>.5 else 0.,1.-exp(-dt*10.))
 				P.gait(b,o.phase,o.swing)
-		if is_instance_valid(o.avatar.cape): o.avatar.cape.set_instance_shader_parameter("wind",clampf(.06+s[12].length()*.02,0.,1.))
+		o.avatar.flutter(dt,s[12],o.pos.y)
 	arm(o,s,show1 and mode1==0 and flags&1==0)
 	o.tag.visible=near1 and outside and mode1!=4 and town.page=="" and not town.hidden_ui
 	o.tag.position=o.pos+Vector3.UP*(2.15 if mode1!=1 else 2.7)

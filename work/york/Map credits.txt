@@ -28,5 +28,6 @@ Surface scans by Poly Haven https://polyhaven.com/ under CC0 1.0 (public domain)
 Tree Bark 03, and the leaves of Tree Small 02 and Fir Sapling Medium.
 Letters on plates, blinds and aircraft are drawn from Open Sans, SIL Open Font License 1.1.
 Real vehicles: names, emblems and measurements identify the real makes and models. All vehicle names, logos and brands are trademarks
-of their owners. This fan-made game is not made, approved or sponsored by any of them. The models were built by hand in code from
-published measurements. No photographs from Google or from the makers are used in the game.
+of their owners. This fan-made game is not made, approved or sponsored by any of them. Most vehicle and
+furniture models are from mint.gg under CC0 1.0 (public domain), resized to published measurements; they resemble types of vehicle and
+are not exact copies. The police Crown Victoria was built by hand in code. No photographs from Google or from the makers are used in the game.

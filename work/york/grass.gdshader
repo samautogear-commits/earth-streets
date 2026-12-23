@@ -5,6 +5,7 @@ render_mode cull_disabled;
 global uniform vec3 eye;
 global uniform float rain_wet;
 global uniform float snow_cover;
+global uniform vec4 seasons;
 uniform float reach=27.;
 varying vec3 up_normal;
 varying vec3 place;
@@ -31,7 +32,12 @@ void fragment(){
 	vec3 low=mix(vec3(.030,.046,.014),vec3(.042,.058,.018),patches);
 	vec3 high=mix(vec3(.082,.128,.034),vec3(.150,.176,.058),COLOR.g*.75);
 	high=mix(high,vec3(.215,.180,.088),smoothstep(.42,.80,dry)*.45+step(.93,COLOR.g)*.5);
-	ALBEDO=mix(mix(vec3(dot(mix(low,high,COLOR.r),vec3(.3,.59,.11))),mix(low,high,COLOR.r),.78)*mix(1.,.8,rain_wet),vec3(.78,.82,.88),snow_cover*COLOR.r);
+	high*=mix(vec3(1.),vec3(.98,1.18,.78),seasons.x);
+	high=mix(high,vec3(.235,.175,.070),seasons.z*(.35+.4*COLOR.g));
+	high=mix(high,vec3(.190,.150,.085),seasons.w*.8);
+	low=mix(low,vec3(.060,.046,.024),max(seasons.z*.5,seasons.w*.8));
+	if(COLOR.g>.955&&COLOR.r>.75)high=mix(high,mix(vec3(.75,.66,.08),vec3(.72,.70,.74),step(.978,COLOR.g)),seasons.x);
+	ALBEDO=mix(mix(vec3(dot(mix(low,high,COLOR.r),vec3(.3,.59,.11))),mix(low,high,COLOR.r),.78)*mix(1.,.8,rain_wet),vec3(.40,.43,.48),snow_cover*COLOR.r);
 	// Blades low in the sward stand in each other's shade.
 	AO=.35+.65*COLOR.r;
 	AO_LIGHT_AFFECT=.5;

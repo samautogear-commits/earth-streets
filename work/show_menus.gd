@@ -135,10 +135,10 @@ func keys():
 	# Graphics choices
 	m.open("graphics",false)
 	for j in 4:
-		m.mouse=m.chip(140,j,4).get_center()
+		m.mouse=m.chip(136,j,4).get_center()
 		tap(m.mouse)
 		ok("quality "+town.gfx.LEVELS[j],town.gfx.level==j)
-	m.mouse=m.chip(140,2,4).get_center()
+	m.mouse=m.chip(136,2,4).get_center()
 	tap(m.mouse)
 	town.close()
 func pictures():
@@ -146,7 +146,7 @@ func pictures():
 	await frames(30)
 	town.ui.visible=true
 	await keep("play")
-	for p in ["pause","controls","graphics","world","audio","travel","weapons","inventory","character","map","credits"]:
+	for p in ["pause","controls","graphics","world","audio","travel","weapons","inventory","character","map","credits","warps","command"]:
 		m.open(p,false)
 		await frames(8)
 		await keep(p)

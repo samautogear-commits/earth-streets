@@ -139,13 +139,18 @@ func fill(n):
 	if look.cape:
 		var back=on_bone(n,2)
 		var m=MeshInstance3D.new()
-		m.mesh=cape_mesh(slim)
+		slender=slim
+		m.mesh=cape_mesh()
 		var mat=ShaderMaterial.new()
 		mat.shader=preload("res://cape.gdshader")
 		mat.set_shader_parameter("tint",Color(EXTRA[look.cape]))
+		var still=PackedVector3Array()
+		for i in 27: still.append(hang(int(i/9)-1,(i%9)/8.))
+		mat.set_shader_parameter("cord",still)
 		m.mesh.surface_set_material(0,mat)
 		back.add_child(m)
-		m.extra_cull_margin=1.
+		m.extra_cull_margin=2.
+		cords=[]
 		if n!=shown: cape=m
 		var k=Kit.new()
 		for f in [-1.,1.]: k.ball(Transform3D(Basis(),Vector3(f*.108,1.452,-.062)),Vector3(.030,.030,.014),Color(.80,.56,.16))
@@ -175,26 +180,103 @@ func fill(n):
 				k.ball(Transform3D(Basis(),p),Vector3.ONE*.031,dark)
 				last=p
 		add(at,k,cloth1)
-func cape_mesh(slim):
+var slender=false
+func hang(x,t):
+	# Where the cloth hangs when nothing moves: over the shoulders at the top, then straight down the back.
+	var w=lerpf(.150 if slender else .172,.40,pow(t,.6))
+	var z=lerpf(.118,.222,smoothstep(0.,.10,t))+.03*smoothstep(.2,.8,t)-x*x*lerpf(.150,.035,smoothstep(0.,.28,t))
+	return Vector3(x*w,1.492-x*x*.035*(1.-t)-t*1.14,z)
+func cape_mesh():
+	# A plain sheet; cape.gdshader lays it over the moving cords.
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var wide=.150 if slim else .172
-	for j in 25:
-		for i in 17:
-			var u=i/16.
-			var t=j/24.
-			var x=(u-.5)*2.
-			var w=lerpf(wide,.40,pow(t,.6))
-			# Over the shoulders at the top, then straight down the back
-			var z=lerpf(.118,.222,smoothstep(0.,.10,t))+.03*smoothstep(.2,.8,t)-absf(x)*absf(x)*lerpf(.150,.035,smoothstep(0.,.28,t))
-			st.set_uv(Vector2(u,t))
+	for j in 33:
+		for i in 33:
+			st.set_uv(Vector2(i/32.,j/32.))
 			st.set_normal(Vector3(0,0,1))
-			st.add_vertex(Vector3(x*w,1.492-absf(x)*absf(x)*.035*(1.-t)-t*1.14,z))
-	for j in 24:
-		for i in 16:
-			var a=j*17+i
-			for q in [a,a+17,a+1,a+1,a+17,a+18]: st.add_index(q)
+			st.add_vertex(hang(i/16.-1.,j/32.))
+	for j in 32:
+		for i in 32:
+			var a=j*33+i
+			for q in [a,a+33,a+1,a+1,a+33,a+34]: st.add_index(q)
 	return st.commit()
+# The cape as cloth: three cords of nine joints, kept as offsets from the shoulders so that long jumps cannot tear them.
+var cords=[]
+var cords_was=[]
+var pace_was=Vector3.ZERO
+var gust=0.
+func flutter(dt,pace,floor_y=-INF):
+	if not is_instance_valid(cape): return
+	if not cape.is_visible_in_tree():
+		cords=[]
+		return
+	var T=cape.global_transform
+	var back=T.affine_inverse()
+	var B=T.basis.orthonormalized()
+	var size=T.basis.get_scale().y
+	var pivot=T*Vector3(0,1.45,.1)
+	dt=clampf(dt,.002,1./30.)
+	gust+=dt
+	pace=pace.limit_length(48.)
+	if cords.is_empty():
+		for i in 27: cords.append(T*hang(int(i/9)-1,(i%9)/8.)-pivot)
+		cords_was=cords.duplicate()
+		pace_was=pace
+	var push=((pace-pace_was)/dt).limit_length(45.)
+	pace_was=pace
+	var speed=pace.length()
+	var air=-pace+Vector3(sin(gust*.7)+.5*sin(gust*1.9),0,cos(gust*.53))*.22
+	var next=[]
+	next.resize(27)
+	for i in 27:
+		var j=i%9
+		var v=(cords[i]-cords_was[i])/dt
+		var beat=B.z*sin(gust*(5.+minf(speed,30.)*.55)-j*.95+int(i/9)*.8)*minf(speed,34.)*.95*(j/8.)
+		var a=Vector3(0,-9.8,0)+(air-v)*2.1-push*.55+beat
+		next[i]=cords[i]+(v*.985+a*dt)*dt
+	cords_was=cords
+	var long=1.145/8.*size
+	for turn in 7:
+		for i in 3:
+			var o=i*9
+			next[o]=T*hang(i-1,0.)-pivot
+			for j in 8:
+				var d=next[o+j+1]-next[o+j]
+				var l=d.length()
+				if l<.0001: continue
+				var fix=d*((l-long)/l)
+				if j==0: next[o+1]-=fix
+				else:
+					next[o+j]+=fix*.5
+					next[o+j+1]-=fix*.5
+		for j in range(1,9):
+			# Sideways the cloth may gather, but it does not stretch and does not close up altogether.
+			var most=lerpf(.17,.42,pow(j/8.,.6))*size
+			for i in 2:
+				var d=next[i*9+9+j]-next[i*9+j]
+				var l=d.length()
+				if l<.0001: continue
+				var want=clampf(l,most*.74,most)
+				var fix=d*((l-want)/l)*.5
+				next[i*9+j]+=fix
+				next[i*9+9+j]-=fix
+	var out=PackedVector3Array()
+	out.resize(27)
+	for i in 27:
+		if i%9>0:
+			var q=back*(next[i]+pivot)
+			# Never through the back or the legs, nor through the ground.
+			if q.y<1.56:
+				var skin1=.150 if q.y>.86 else .125
+				if q.z<skin1: q.z=skin1
+			var p=T*q
+			if B.y.y>.8 and p.y<floor_y+.03: p.y=floor_y+.03
+			next[i]=p-pivot
+		out[i]=back*(next[i]+pivot)
+	cords=next
+	cape.mesh.surface_get_material(0).set_shader_parameter("cord",out)
+	var w=cape.get_instance_shader_parameter("wind")
+	cape.set_instance_shader_parameter("wind",lerpf(w if w!=null else .1,clampf(.05+speed*.022,0.,1.),1.-exp(-dt*3.)))
 func spectacles(head):
 	var k=Kit.new()
 	var dark=Color(.012,.012,.014)
@@ -243,14 +325,13 @@ func sit(n):
 	return true
 var was=Vector3.ZERO
 func blow(dt):
-	# Wind in the cape
-	var speed=minf(80.,was.distance_to(town.pos)/maxf(dt,.001))
+	# The cape moves with the wind of walking, driving and flying.
+	var pace=(town.pos-was)/maxf(dt,.001)
+	if pace.length()>600.: pace=Vector3.ZERO
 	was=town.pos
 	if not is_instance_valid(cape): return
 	if town.ride<0: cape.visible=true
-	var w=cape.get_instance_shader_parameter("wind")
-	cape.set_instance_shader_parameter("wind",lerpf(w if w!=null else .1,clampf(.06+speed*.02,0.,1.),1.-exp(-dt*3.)))
-# ---- The Avatar page of the menu ----
+	flutter(dt,pace,town.pos.y)
 func open():
 	for n in town.display_models.get_children(): n.free()
 	shown=Node3D.new()

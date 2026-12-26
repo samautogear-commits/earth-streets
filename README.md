@@ -18,7 +18,7 @@ An open world you can walk, drive, fly and ride through, built on real map data.
 
 Windows may say "Windows protected your PC", because the installer is not signed with a paid certificate. If you downloaded it from the page above, choose *More info*, then *Run anyway*.
 
-Prefer no installer? **Earth.Streets.2028.12.exe** on the same page is the whole game in one file.
+Prefer no installer? **Earth.Streets.2028.13.exe** on the same page is the whole game in one file.
 
 ## Controls
 

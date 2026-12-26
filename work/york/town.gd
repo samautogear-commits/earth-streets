@@ -592,7 +592,7 @@ func snapshot():
 func build(p,i):
 	var n=node(p)
 	if i>=6: prop(n,i)
-	if i==3 or (i>=6 and bag[i-6][0] in ["Torch","Lantern","Soul Torch","Glowstone","Campfire"]):
+	if i==3 or (i>=6 and bag[i-6][0] in ["Torch","Lantern","Ghost Torch","Glimmerstone","Campfire"]):
 		# Light for caves and dark rooms
 		var glow1=OmniLight3D.new()
 		n.add_child(glow1)
@@ -1433,7 +1433,7 @@ func lane_clear(p,way):
 		if c.position.distance_to(p)<5.2: return false
 	return true
 const tools_list=["Walk","Skateboard","Sunrise","Noon","Sunset","Midnight","Photo","Map","Clear GPS","Save spot","Undo build","Sound","Fullscreen","Save game","Controls","Save & quit","Test sound  /  U","Change output","Volume down","Volume up","Check for updates","Taxi job","Delivery job","Race","Weather  /  O","Live weather","Radio  /  N","Drone camera  /  F3","Stop job","Undercover Crown Vic","Sound settings  /  U","Graphics","Blood"]
-const filters=[["All","Cars","Bikes","Trucks","Other"],["All","Planes","Helicopters","Jets"],["All","Pistol","Carbine","Scattergun","SMG","Marksman","Revolver","Burst","Heavy","Compact","Longshot"],["All","Build","Items","Blocks","Mobs","Other"],["All","Cities","Airfields","Local"],["All"],[],[]]
+const filters=[["All","Cars","Bikes","Trucks","Other"],["All","Planes","Helicopters","Jets"],["All","Pistol","Carbine","Scattergun","SMG","Marksman","Revolver","Burst","Heavy","Compact","Longshot"],["All","Build","Items","Blocks","Creatures","Other"],["All","Cities","Airfields","Local"],["All"],[],[]]
 var deck
 var rider
 var start_jump=0.0
@@ -2295,7 +2295,7 @@ func armadillo(n):
 	for j in 6: shape(Vector3(-.52-.09*j,.36-.04*j,0),Vector3(.17,.18-j*.021,.17-j*.019),"83523e",n,1)
 func animal(n,i,c):
 	var kind=bag[i-6][0].to_lower()
-	if kind in ["dolphin","cod","salmon","fish","pufferfish","tropical fish","squid","glow squid","axolotl","tadpole","guardian","turtle"]:
+	if kind in ["dolphin","cod","salmon","fish","pufferfish","tropical fish","squid","glow squid","axolotl","tadpole","spikefish","turtle"]:
 		var skin={"dolphin":"6dacc5","salmon":"dc7356","axolotl":"f7b1ad","turtle":"72ad5a"}.get(kind,c)
 		shape(Vector3(0,.44,0),Vector3(1.45,.59,.65),skin,n,1)
 		shape(Vector3(-.71,.4,0),Vector3(.43,.14,.73),skin,n,1)
@@ -2304,8 +2304,8 @@ func animal(n,i,c):
 			shape(Vector3(.48,.5,f*.23),Vector3(.081,.082,.084),dark,n,1)
 			shape(Vector3(.12,.38,.38*f),Vector3(.28,.12,.53),skin,n,1)
 		return
-	if kind in ["bee","bat","chicken","parrot","allay","phantom","vex","ender dragon"]:
-		var skin={"bee":gold,"chicken":white,"bat":dark,"allay":"74e6ec"}.get(kind,c)
+	if kind in ["bee","bat","chicken","parrot","helper sprite","nightwing","imp","gloam dragon"]:
+		var skin={"bee":gold,"chicken":white,"bat":dark,"helper sprite":"74e6ec"}.get(kind,c)
 		shape(Vector3(0,.65,0),Vector3(.98,.68,.71),skin,n,1)
 		for f in [-1,1]:
 			shape(Vector3(.37,.73,.16*f),Vector3(.11,.12,.13),dark,n,1)
@@ -2313,13 +2313,13 @@ func animal(n,i,c):
 			if kind=="bee": shape(Vector3(f*.16,.65,0),Vector3(.11,.69,.72),dark,n,1)
 			if kind=="chicken": shape(Vector3(.13,.2,f*.17),Vector3(.07,.42,.07),gold,n)
 		return
-	if "spider" in kind or kind in ["silverfish","endermite","crab"]:
+	if "spider" in kind or kind in ["silverfish","gloamtick","crab"]:
 		shape(Vector3(0,.32,0),Vector3(.68,.52,.89),dark,n,1)
 		for f in [-1,1]:
 			for j in 4: shape(Vector3(.43*f,.24,-.42+j*.28),Vector3(.79,.103,.12),c,n,0,Vector3(0,.35*f,-.45*f))
 			shape(Vector3(.13*f,.4,-.4),Vector3(.09,.09,.11),red,n,1)
 		return
-	if kind in ["villager","player","witch","zombie","skeleton","husk","creeper","pillager","enderman","iron golem","vindicator","blaze","drowned","evoker","stray","snow golem"]:
+	if kind in ["settler","player","witch","zombie","skeleton","duner","fizzler","marauder","gloamwalker","iron colossus","axeman","flamekin","sunken","conjurer","rimebone","snow colossus"]:
 		shape(Vector3(0,1,0),Vector3(.66,.85,.46),c,n)
 		shape(Vector3(0,1.65,0),Vector3(.53,.59,.48),"ae8864",n,1)
 		for f in [-1,1]:

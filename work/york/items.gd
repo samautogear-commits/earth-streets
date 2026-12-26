@@ -1,16 +1,16 @@
 extends RefCounted
 # Models for everything in the inventory. Each is one mesh, made the first time it is needed.
-const WOOD=[["dark oak","4a3018","3a2a1c"],["pale oak","ddd2cc","6d6560"],["oak","b08a52","5c4a30"],["spruce","74532f","3b2718"],["birch","d3c08a","d8d6cd"],["jungle","a87a55","5a4a22"],["acacia","b0623a","67605a"],["mangrove","7a3432","54442c"],["cherry","e0a8a2","3b2430"],["bamboo","d0b650","8a9a3c"],["crimson","78354c","5c2030"],["warped","2f7a78","1d5a5c"],["poplar","c9ba8c","8f8a74"]]
+const WOOD=[["dark oak","4a3018","3a2a1c"],["ashen oak","ddd2cc","6d6560"],["oak","b08a52","5c4a30"],["spruce","74532f","3b2718"],["birch","d3c08a","d8d6cd"],["jungle","a87a55","5a4a22"],["acacia","b0623a","67605a"],["mangrove","7a3432","54442c"],["cherry","e0a8a2","3b2430"],["bamboo","d0b650","8a9a3c"],["scarlet","78354c","5c2030"],["teal","2f7a78","1d5a5c"],["poplar","c9ba8c","8f8a74"]]
 const DYES=[["light blue","5aa9d6"],["light gray","a3a39c"],["white","e9ecec"],["orange","e2701c"],["magenta","b845ae"],["yellow","efbf2c"],["lime","76b722"],["pink","e58aa8"],["gray","4a5054"],["cyan","168a94"],["purple","7631a4"],["blue","323a9c"],["brown","6e4526"],["green","51691c"],["red","9e2822"],["black","1b1b20"]]
 # name, colour, second colour, surface, roughness, light (-1 metal)
 const STUFF=[
-	["netherite","45403f","2c2829",12,.42,-1],["chainmail","8b9096","4a4d52",12,.5,-1],["diamond","4fd8d0","a8fff4",16,.12,0],["emerald","1fbf58","8cf7a8",16,.12,0],["lapis","2549a8","5a7fe0",16,.4,0],["amethyst","8d62c9","cfa8f2",16,.15,0],["redstone","b01508","5e0b05",10,.8,.25],["golden","f0b93a","b47a18",12,.25,-1],["gold","f0b93a","b47a18",12,.25,-1],["iron","cfd0ce","8a8c8e",12,.35,-1],
+	["darksteel","45403f","2c2829",12,.42,-1],["chainmail","8b9096","4a4d52",12,.5,-1],["diamond","4fd8d0","a8fff4",16,.12,0],["emerald","1fbf58","8cf7a8",16,.12,0],["lapis","2549a8","5a7fe0",16,.4,0],["amethyst","8d62c9","cfa8f2",16,.15,0],["sparkstone","b01508","5e0b05",10,.8,.25],["golden","f0b93a","b47a18",12,.25,-1],["gold","f0b93a","b47a18",12,.25,-1],["iron","cfd0ce","8a8c8e",12,.35,-1],
 	["oxidized","4f9a82","63b79a",24,.8,0],["weathered","6c9a72","4f9a82",24,.75,0],["exposed","a87a5c","6f9a7c",24,.6,0],["copper","c56c49","8f4a30",12,.38,-1],["coal","1f2022","3a3b3e",16,.55,0],["quartz","ebe4da","cfc3b6",17,.4,0],
-	["sculk","0a2830","1a8f98",19,.7,.15],["obsidian","150f22","3d2b63",16,.12,0],["prismarine","5fa394","3c7d78",5,.5,0],["purpur","a97ba9","7c567d",17,.6,0],["end stone","dbdd9f","b0b276",5,.85,0],["nether brick","34181d","180a0d",6,.8,0],["netherrack","7a2f2f","4c1b1c",5,.95,0],["blackstone","2c2730","15131a",4,.8,0],["basalt","4e4e52","2f2f34",2,.85,0],["deepslate","4c4c52","2f2f35",4,.8,0],["tuff","6b6d65","4b4e47",4,.9,0],["calcite","e0e1db","c0c2bb",4,.8,0],["dripstone","86695a","5f483d",2,.9,0],
-	["cinnabar","a5352b","6c1f1b",4,.7,0],["sulfur","d3c93d","96902a",4,.85,0],["soulshale","4a5a60","2c373c",4,.85,0],["resin","e8741c","a4460c",17,.3,0],["andesite","8a8d8b","6b6e6d",21,.7,0],["diorite","cfcfd0","8d8d90",21,.6,0],["granite","9c6a56","c49a86",21,.65,0],["red sandstone","b9622a","8f4718",17,.9,0],["sandstone","dccf9f","b4a472",17,.9,0],
-	["mossy","7f8a68","4f6a33",5,.95,0],["cobble","8b8a88","55534f",5,.9,0],["bedrock","4b4b4b","1f1f1f",5,.9,0],["packed mud","8e6b4f","6b4d38",10,.95,0],["mud","3c3a3f","2a2629",10,.6,0],["soul s","503d32","2e211b",10,.95,0],["red sand","bf6a24","9a4f16",10,.95,0],["sand","dccfa0","b9a878",10,.95,0],["gravel","85807d","5a5552",10,.95,0],["clay","a0a6b2","878d99",0,.7,0],["snow","f3f8fa","dfe9ef",0,.8,0],
+	["murk","0a2830","1a8f98",19,.7,.15],["obsidian","150f22","3d2b63",16,.12,0],["tidemarble","5fa394","3c7d78",5,.5,0],["violet tile","a97ba9","7c567d",17,.6,0],["far stone","dbdd9f","b0b276",5,.85,0],["cinder brick","34181d","180a0d",6,.8,0],["cinderrock","7a2f2f","4c1b1c",5,.95,0],["blackstone","2c2730","15131a",4,.8,0],["basalt","4e4e52","2f2f34",2,.85,0],["underslate","4c4c52","2f2f35",4,.8,0],["tuff","6b6d65","4b4e47",4,.9,0],["calcite","e0e1db","c0c2bb",4,.8,0],["dripstone","86695a","5f483d",2,.9,0],
+	["cinnabar","a5352b","6c1f1b",4,.7,0],["sulfur","d3c93d","96902a",4,.85,0],["ghostshale","4a5a60","2c373c",4,.85,0],["resin","e8741c","a4460c",17,.3,0],["andesite","8a8d8b","6b6e6d",21,.7,0],["diorite","cfcfd0","8d8d90",21,.6,0],["granite","9c6a56","c49a86",21,.65,0],["red sandstone","b9622a","8f4718",17,.9,0],["sandstone","dccf9f","b4a472",17,.9,0],
+	["mossy","7f8a68","4f6a33",5,.95,0],["cobble","8b8a88","55534f",5,.9,0],["bedrock","4b4b4b","1f1f1f",5,.9,0],["packed mud","8e6b4f","6b4d38",10,.95,0],["mud","3c3a3f","2a2629",10,.6,0],["ghost s","503d32","2e211b",10,.95,0],["red sand","bf6a24","9a4f16",10,.95,0],["sand","dccfa0","b9a878",10,.95,0],["gravel","85807d","5a5552",10,.95,0],["clay","a0a6b2","878d99",0,.7,0],["snow","f3f8fa","dfe9ef",0,.8,0],
 	["blue ice","6ea4f2","a8caff",13,.08,0],["ice","93b8f2","d0e2ff",13,.08,0],["terracotta","985e43","7b4833",0,.85,0],["brick","9b5341","b8aea2",6,.85,0],["stone","868686","5e5e5e",4,.85,0],["dirt","7d573a","593c27",10,.95,0],["farmland","5a3a22","3c2516",10,.95,0],["podzol","6b4a22","6b4a2e",18,.95,0],["mycelium","75666c","6b4a2e",18,.95,0],["grass","5c8f36","74502f",18,.95,0],["path","96804a","74502f",18,.95,0],
-	["moss","5a7030","3f5220",7,.95,0],["honey","eda11f","c06a0c",0,.15,0],["slime","72c05c","4a9a3a",0,.15,0],["hay","c8a01e","8e2d1a",15,.95,0],["kelp","34421e","22301a",15,.9,0],["sponge","c6bd46","8d8a2a",5,.95,0],["bone","e3dfc8","bdb696",2,.8,0],["wart","7a0e10","4a0709",22,.9,0],["glowstone","f2c069","7a4d22",19,.6,1.],["shroomlight","f3964a","c25a1c",19,.7,1.],["froglight","f6ebc2","d8c58a",19,.5,1.],["lantern","dbe9e0","8fb8b4",19,.4,1.],["magma","c4511a","2a1410",19,.8,.7],["crying","1c0f35","8a2be6",19,.2,.5],["leather","9a5c36","6a3c20",20,.7,0],["wooden","a17a48","5c4a30",1,.8,0],["flint","3b3b3d","1f1f21",16,.4,0],["turtle","4fae4a","2f7a33",17,.6,0]]
+	["moss","5a7030","3f5220",7,.95,0],["honey","eda11f","c06a0c",0,.15,0],["slime","72c05c","4a9a3a",0,.15,0],["hay","c8a01e","8e2d1a",15,.95,0],["kelp","34421e","22301a",15,.9,0],["sponge","c6bd46","8d8a2a",5,.95,0],["bone","e3dfc8","bdb696",2,.8,0],["wart","7a0e10","4a0709",22,.9,0],["glimmerstone","f2c069","7a4d22",19,.6,1.],["gladelight","f3964a","c25a1c",19,.7,1.],["toadlight","f6ebc2","d8c58a",19,.5,1.],["lantern","dbe9e0","8fb8b4",19,.4,1.],["magma","c4511a","2a1410",19,.8,.7],["tearful","1c0f35","8a2be6",19,.2,.5],["leather","9a5c36","6a3c20",20,.7,0],["wooden","a17a48","5c4a30",1,.8,0],["flint","3b3b3d","1f1f21",16,.4,0],["turtle","4fae4a","2f7a33",17,.6,0]]
 static var cache={}
 static var solid
 static var clear
@@ -191,7 +191,7 @@ func make(q,group,i):
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	gl=SurfaceTool.new()
 	gl.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if group=="Mobs": creature(q,i)
+	if group=="Creatures": creature(q,i)
 	else: thing(q,i)
 	if solid==null:
 		solid=ShaderMaterial.new()
@@ -216,7 +216,7 @@ func paint(q,i):
 	elif "powder" in q and "concrete" in q: pen(dye,10,dye.darkened(.25),.97)
 	elif "concrete" in q: pen(dye,0,null,.6)
 	elif "terracotta" in q and dye!=null: pen(dye.lerp(Color("985e43"),.42),0,null,.85)
-	elif "shulker" in q: pen(dye if dye!=null else Color("8f6690"),17,null,.6)
+	elif "huddler" in q: pen(dye if dye!=null else Color("8f6690"),17,null,.6)
 	elif "candle" in q: pen(dye if dye!=null else Color("e6cfa0"),0,null,.45)
 	elif dye!=null and not has_word(q,["ice","sandstone","sand","stone","orchid","mushroom","tulip","brick"]): pen(dye,0,null,.55)
 	elif timber(q)!=null and not use_first(q):
@@ -240,17 +240,17 @@ func thing(q,i):
 	var hard=func(): pen("6b4a2a",1,"4a3018",.75)
 	if w in ["egg"] and "dragon" not in q:
 		var h=absi(q.hash())
-		pen(Color.from_hsv((h%89)/89.,.45,.72) if "spawn" in q else Color("e6d9bd"),0,null,.4)
+		pen(Color.from_hsv((h%89)/89.,.45,.72) if "hatching" in q else Color("e6d9bd"),0,null,.4)
 		lathe(Vector3.ZERO,[[0,0],[.17,.02],[.30,.14],[.37,.36],[.34,.58],[.25,.80],[.13,.95],[0,1.]])
-		if "spawn" in q:
+		if "hatching" in q:
 			pen(Color.from_hsv(fmod((h%89)/89.+.42,1.),.6,.42),0,null,.4)
 			for j in 13:
 				var a=j*2.4
 				var y=.12+j*.062
 				var r=.375*sqrt(maxf(0.,1.-pow((y-.38)/(.40 if y<.38 else .64),2)))
 				ball(Vector3(cos(a)*r,y,sin(a)*r),Vector3(.13,.13,.13)*(.6+.5*fmod(j*.37,1.)),Vector3.ZERO,10)
-	elif has.call(["pickaxe","sword","shovel","spear","mace","trident"]) or w in ["axe","hoe","stick","rod"] and "lightning" not in q and "end" not in q: tool(q,w)
-	elif w in ["log","wood","stem","hyphae"] and not has.call(["dripleaf","melon","pumpkin","mushroom"]) or "block of bamboo" in q:
+	elif has.call(["pickaxe","sword","shovel","spear","mace","trident"]) or w in ["axe","hoe","stick","rod"] and "lightning" not in q and "far" not in q: tool(q,w)
+	elif w in ["log","wood","stem","bark"] and not has.call(["dripleaf","melon","pumpkin","mushroom"]) or "block of bamboo" in q:
 		var strip="stripped" in q
 		var wide=.98
 		if strip: pen(t[1],15,t[1],.8)
@@ -260,7 +260,7 @@ func thing(q,i):
 		for y in [.0,1.]: box(Vector3(0,.5+(y-.5)*.985,0),Vector3(.965,.02,.965),Vector3.ZERO,.004)
 	elif "leaves" in q or w=="azalea":
 		var g="4f7d2c"
-		for e in [["cherry","efb3cf"],["spruce","3c5e3a"],["birch","74904a"],["dark oak","3f6a22"],["jungle","3f8a22"],["acacia","6d8f2c"],["mangrove","5a8a30"],["azalea","5f7f34"],["pale","8a948a"],["poplar","a4a83a"]]: if e[0] in q: g=e[1]
+		for e in [["cherry","efb3cf"],["spruce","3c5e3a"],["birch","74904a"],["dark oak","3f6a22"],["jungle","3f8a22"],["acacia","6d8f2c"],["mangrove","5a8a30"],["azalea","5f7f34"],["ashen","8a948a"],["poplar","a4a83a"]]: if e[0] in q: g=e[1]
 		foliage(Vector3(0,.5,0),Vector3(.98,.98,.98),g,"flowering" in q or "cherry" in q)
 	elif "slab" in q:
 		paint(q,i)
@@ -390,8 +390,8 @@ func thing(q,i):
 		rod(Vector3(0,y+.43,0),Vector3(.01,y+.51,0),.012)
 		flame(Vector3(.01,y+.50,0),.16)
 	elif w=="cake": cake()
-	elif "chest" in q.split(" ") and "boat" not in q and "raft" not in q and "minecart" not in q:
-		if "ender" in q: pen("1a2b2e",17,"0b1214",.4)
+	elif "chest" in q.split(" ") and "boat" not in q and "raft" not in q and "rail cart" not in q:
+		if "gloam" in q: pen("1a2b2e",17,"0b1214",.4)
 		elif "copper" in q: use(q)
 		else: pen("9a6a30",1,"5c3c18",.7)
 		box(Vector3(0,.32,0),Vector3(.88,.62,.88))
@@ -402,14 +402,14 @@ func thing(q,i):
 		pen("d8b04a",12,null,.25,-1)
 		box(Vector3(0,.62,-.47),Vector3(.13,.2,.05))
 	elif has.call(["boat","raft"]): boat(q,t)
-	elif "minecart" in q:
+	elif "rail cart" in q:
 		pen("6d7176",12,null,.45,-1)
 		box(Vector3(0,.26,0),Vector3(.86,.1,1.16))
 		for x in [-.42,.42]: box(Vector3(x,.52,0),Vector3(.07,.5,1.2))
 		for z in [-.57,.57]: box(Vector3(0,.52,z),Vector3(.86,.5,.07))
 		pen("33363a",12,null,.4,-1)
 		for x in [-.36,.36]: for z in [-.36,.36]: rod(Vector3(x-.04,.13,z),Vector3(x+.04,.13,z),.13,.13,16)
-		if "tnt" in q or "chest" in q or "furnace" in q or "hopper" in q or "spawner" in q or "command" in q:
+		if "tnt" in q or "chest" in q or "furnace" in q or "hopper" in q or "nest cage" in q or "order" in q:
 			pen("b3301f" if "tnt" in q else ("9a6a30" if "chest" in q else "5d5f62"),1 if "chest" in q else 0,null,.7)
 			box(Vector3(0,.72,0),Vector3(.68,.68,.68))
 	elif has.call(["bucket"]):
@@ -432,13 +432,13 @@ func thing(q,i):
 		lathe(Vector3.ZERO,[[0,0],[.22,.0],[.32,.14],[.33,.32],[.25,.50],[.11,.60],[.10,.80],[.14,.82],[.14,.87],[.09,.87]],Vector3.ZERO,24)
 		pen("a5784a",22,"7c5530",.9)
 		lathe(Vector3.ZERO,[[.085,.76],[.09,.94],[0,.95]])
-	elif has.call(["chestplate","tunic","leggings","pants","helmet","boots","cap","elytra","horse armor","nautilus armor"]): armour(q)
+	elif has.call(["chestplate","tunic","leggings","pants","helmet","boots","cap","glider wings","horse armor","nautilus armor"]): armour(q)
 	elif has.call(["torch"]) and "flower" not in q:
 		pen("8a6238",15,"6b4a2a",.85)
 		box(Vector3(0,.32,0),Vector3(.12,.64,.12))
 		pen("2a2320",22,"120d0b",.95)
 		box(Vector3(0,.66,0),Vector3(.15,.14,.15),Vector3.ZERO,.04)
-		flame(Vector3(0,.68,0),.40,"5ad8ff" if "soul" in q else ("7dff6a" if "copper" in q else ("ff3a1a" if "redstone" in q else "ffc65a")))
+		flame(Vector3(0,.68,0),.40,"5ad8ff" if "ghost" in q else ("7dff6a" if "copper" in q else ("ff3a1a" if "sparkstone" in q else "ffc65a")))
 	elif w=="lantern" and "sea" not in q:
 		pen("3d4348",12,null,.4,-1)
 		if "copper" in q: use(q)
@@ -447,7 +447,7 @@ func thing(q,i):
 		box(Vector3(0,.66,0),Vector3(.28,.1,.28))
 		for x in [-.19,.19]: for z in [-.19,.19]: box(Vector3(x,.31,z),Vector3(.035,.5,.035),Vector3.ZERO,.006)
 		for j in 8: rod(Vector3(cos(j*TAU/8)*.09,.79+sin(j*TAU/8)*.09,0),Vector3(cos((j+1)*TAU/8)*.09,.79+sin((j+1)*TAU/8)*.09,0),.016,-1,6)
-		flame(Vector3(0,.12,0),.36,"5ad8ff" if "soul" in q else "ffc65a")
+		flame(Vector3(0,.12,0),.36,"5ad8ff" if "ghost" in q else "ffc65a")
 		pen("ffeec8",0,null,.05)
 		glass=true
 		box(Vector3(0,.31,0),Vector3(.36,.46,.36),Vector3.ZERO,.01)
@@ -457,7 +457,7 @@ func thing(q,i):
 				pen("5c4128",2,"2c1d12",.95)
 				rod(Vector3(-.46,.10+.12*(j%2),-.24+.24*j if j%2==0 else 0.),Vector3(.46,.10,-.24+.24*j if j%2==0 else 0.),.09)
 				rod(Vector3(-.24+.16*j,.24,-.44),Vector3(-.24+.16*j,.24,.44),.075)
-		for j in 7: flame(Vector3(.22*cos(j*2.4)*(1. if j>0 else 0.),.18,.22*sin(j*2.4)*(1. if j>0 else 0.)),.55+.3*fmod(j*.61,1.),"5ad8ff" if "soul" in q else "ffb347")
+		for j in 7: flame(Vector3(.22*cos(j*2.4)*(1. if j>0 else 0.),.18,.22*sin(j*2.4)*(1. if j>0 else 0.)),.55+.3*fmod(j*.61,1.),"5ad8ff" if "ghost" in q else "ffb347")
 	elif has.call(["rail"]):
 		pen("6b4a2a",1,"4a3018",.8)
 		for j in 5: box(Vector3(0,.04,-.4+j*.2),Vector3(.92,.07,.1))
@@ -474,8 +474,8 @@ func thing(q,i):
 			for y in [.08,.9]: box(Vector3(0,y,0),Vector3(1,.12,.7))
 			for x in [-.45,.45]: box(Vector3(x,.5,0),Vector3(.1,.8,.6))
 		else: box(Vector3(0,.5,0),Vector3(.99,.99,.99))
-	elif has.call(["enchanted book","book"]) or w in ["quill"]:
-		pen("6d2f8a" if "enchanted" in q else ("7a2a22" if "written" in q else "7b4a26"),20,null,.6,.12 if "enchanted" in q else 0.)
+	elif has.call(["runed book","book"]) or w in ["quill"]:
+		pen("6d2f8a" if "runed" in q else ("7a2a22" if "written" in q else "7b4a26"),20,null,.6,.12 if "runed" in q else 0.)
 		for z in [-.10,.10]: box(Vector3(0,.45,z),Vector3(.64,.88,.035),Vector3.ZERO,.012)
 		box(Vector3(-.32,.45,0),Vector3(.05,.88,.23),Vector3.ZERO,.02)
 		pen("ece2c6",15,"ece2c6",.9)
@@ -492,7 +492,7 @@ func thing(q,i):
 		rod(Vector3(0,.45,-.02),Vector3(0,.45,.02),.15,.15,30)
 		pen("0c0c0d",0)
 		rod(Vector3(0,.45,-.023),Vector3(0,.45,.023),.022)
-	elif has.call(["ingot"]) or q in ["brick","nether brick","resin brick"]:
+	elif has.call(["ingot"]) or q in ["brick","cinder brick","resin brick"]:
 		if not use(q): paint(q,i)
 		if w=="brick": k=22
 		for f in [1.]:
@@ -500,22 +500,22 @@ func thing(q,i):
 			at=Transform3D(Basis.from_euler(Vector3(0,.35,0)),Vector3(0,.12,0))
 			prism(.92,.44,.72,.30,.24)
 			at=keep
-	elif w in ["nugget","scrap","debris"] and "ancient" not in q:
+	elif w in ["nugget","scrap","wreckage"] and "ancient" not in q:
 		if not use(q): paint(q,i)
 		for j in 3: ball(Vector3([-.16,.16,.0][j],[.14,.13,.33][j],[0,.05,.02][j]),Vector3(.34,.25,.28),Vector3(j,j*2,0),7)
-	elif q in ["diamond","emerald","amethyst shard","nether quartz","quartz","lapis lazuli","echo shard","prismarine shard","prismarine crystals","flint","nether star","end crystal","heart of the sea","coal","charcoal","ice crystal"] or has.call(["cluster"," bud"]) or w in ["crystal","icicle","spike"]: gem(q)
-	elif has.call(["dye","redstone dust","powder","sugar","gunpowder","glowstone dust","bone meal","dust"]) and "concrete" not in q and "snow" not in q:
-		if "blaze" in q: pen("f0a01c",10,"c05a0c",.9,.4)
+	elif q in ["diamond","emerald","amethyst shard","cinder quartz","quartz","lapis lazuli","chime shard","tidemarble shard","tidemarble crystals","flint","cinder star","far crystal","jewel of the sea","coal","charcoal","ice crystal"] or has.call(["cluster"," bud"]) or w in ["crystal","icicle","spike"]: gem(q)
+	elif has.call(["dye","sparkstone dust","powder","sugar","gunpowder","glimmerstone dust","bone meal","dust"]) and "concrete" not in q and "snow" not in q:
+		if "flamekin" in q: pen("f0a01c",10,"c05a0c",.9,.4)
 		elif "gun" in q: pen("6a6a6c",10,"3c3c3e",.95)
 		elif has.call(["sugar","bone"]): pen("f2f2ee",10,"dcdcd6",.95)
 		else: paint(q,i)
 		k=10
 		lathe(Vector3.ZERO,[[0,0],[.44,0],[.40,.06],[.26,.20],[.10,.33],[0,.35]],Vector3.ZERO,18,Vector3(1,1,.8))
 		for j in 9: ball(Vector3(cos(j*2.4)*(.36+.02*j),.03,sin(j*2.4)*(.32+.01*j)),Vector3.ONE*(.05+.02*(j%3)),Vector3.ZERO,6)
-	elif has.call(["apple","melon slice","potato","carrot","beetroot","berries","chorus fruit","melon seeds","pumpkin pie","bread","cookie","steak","porkchop","beef","mutton","chicken","rabbit","cod","salmon","pufferfish","tropical fish","stew","soup","flesh","spider eye","honeycomb","golden carrot"]) and not has.call(["stick","boots","carrots","potatoes","beetroots","seeds","hide","foot","honeycomb block","waxed"]): food(q)
+	elif has.call(["apple","melon slice","potato","carrot","beetroot","berries","hollowbloom fruit","melon seeds","pumpkin pie","bread","cookie","steak","porkchop","beef","mutton","chicken","rabbit","cod","salmon","pufferfish","tropical fish","stew","soup","flesh","spider eye","honeycomb","golden carrot"]) and not has.call(["stick","boots","carrots","potatoes","beetroots","seeds","hide","foot","honeycomb block","waxed"]): food(q)
 	elif has.call(["ore"]) and w=="ore":
-		var base="4c4c52" if "deepslate" in q else ("7a2f2f" if "nether" in q else "868686")
-		use(q.replace("deepslate","").replace("nether gold","gold").replace("nether quartz","quartz"))
+		var base="4c4c52" if "underslate" in q else ("7a2f2f" if "cinder" in q else "868686")
+		use(q.replace("underslate","").replace("cinder gold","gold").replace("cinder quartz","quartz"))
 		pen(c.linear_to_srgb(),9,base,.75)
 		box(Vector3(0,.5,0),Vector3(.995,.995,.995))
 	elif has.call(["pot","sherd"]) and not has.call(["potato","spotted"]):
@@ -532,7 +532,7 @@ func thing(q,i):
 				lathe(Vector3.ZERO,[[0,0],[.21,0],[.30,.42],[.35,.42],[.36,.55],[.30,.55],[.28,.48],[0,.48]],Vector3.ZERO,24)
 				pen("4a3222",10,"2f1f14",.98)
 				lathe(Vector3.ZERO,[[.29,.50],[0,.51]])
-	elif has.call(["wheat","seeds","crop","beans","sugar cane","bamboo","kelp","seagrass","vines","roots","lichen","sprouts","grass","fern","bush","sapling","propagule","tulip","orchid","allium","bluet","daisy","cornflower","dandelion","poppy","lily","rose","peony","lilac","sunflower","torchflower","eyeblossom","petals","wildflowers","pitcher","plant","flower","blossom","dripleaf","mushroom","fungus","wart","carrots","potatoes","beetroots","cactus","coral","pickle","stem","cane","shoot","litter","shrub","spore","pad"]) and not has.call(["block","coral block","warped wart","nether wart block"]) and not (w=="grass" and "tall" not in q and "short" not in q and "sea" not in q and "dry" not in q): plant(q,w)
+	elif has.call(["wheat","seeds","crop","beans","sugar cane","bamboo","kelp","seagrass","vines","roots","lichen","sprouts","grass","fern","bush","sapling","pod sprout","tulip","orchid","allium","bluet","daisy","cornflower","dandelion","poppy","lily","rose","peony","lilac","sunflower","flameflower","eyeflower","petals","wildflowers","pitcher","plant","flower","blossom","dripleaf","mushroom","fungus","wart","carrots","potatoes","beetroots","cactus","coral","pickle","stem","cane","shoot","litter","shrub","cavern","pad"]) and not has.call(["block","coral block","teal wart","cinder wart block"]) and not (w=="grass" and "tall" not in q and "short" not in q and "sea" not in q and "dry" not in q): plant(q,w)
 	elif has.call(["anvil"]):
 		pen("44474b",12,null,.5,-1)
 		box(Vector3(0,.10,0),Vector3(.72,.2,.76))
@@ -592,8 +592,8 @@ func thing(q,i):
 				for j in 6:
 					pen(["5c8f3c","3f7fb8","8c6b3c","b0432e","3a6e34","5f7fa0"][j],0,null,.9)
 					ball(Vector3(-.26+.13*((h>>j)%5),.24+.10*j,-.008),Vector3(.30,.17,.016),Vector3(0,0,j),10)
-	elif has.call(["snowball","slimeball","pearl","eye of ender","fireball","charge","clay ball","magma cream","wind charge","orb"]):
-		pen({"snow":"f4f8fa","slim":"78c860","ende":"1f7a68","eye ":"5fae5a","clay":"a0a6b2","magm":"d0701c"}.get(q.substr(0,4),"e8702a"),19 if has.call(["fire","magma"]) else 0,null,.2 if "pearl" in q or "eye" in q else .7,.6 if has.call(["fire","orb"]) else 0.)
+	elif has.call(["snowball","slimeball","pearl","eye of gloam","fireball","charge","clay ball","magma cream","gust charge","orb"]):
+		pen({"snow":"f4f8fa","slim":"78c860","gloa":"1f7a68","eye ":"5fae5a","clay":"a0a6b2","magm":"d0701c"}.get(q.substr(0,4),"e8702a"),19 if has.call(["fire","magma"]) else 0,null,.2 if "pearl" in q or "eye" in q else .7,.6 if has.call(["fire","orb"]) else 0.)
 		ball(Vector3(0,.42,0),Vector3(.72,.72,.72),Vector3.ZERO,26)
 		if "eye" in q:
 			pen("12301f",0,null,.1)
@@ -629,11 +629,11 @@ func thing(q,i):
 				var g=a*TAU/10
 				var h=(a+1)*TAU/10
 				rod(f.call(g)+Vector3.UP*(.13+j*.24+sin(g)*.15),f.call(h)+Vector3.UP*(.13+j*.24+sin(h)*.15),.024,-1,6)
-	elif has.call(["end rod","lightning rod","lever","tripwire hook"]):
+	elif has.call(["far rod","lightning rod","lever","tripwire hook"]):
 		if "lightning" in q: use("copper")
 		else: pen("8a8a88",4,"5e5e5e",.8)
 		box(Vector3(0,.05,0),Vector3(.3,.1,.3))
-		if "end rod" in q: pen("fff6ea",0,null,.3,1.)
+		if "far rod" in q: pen("fff6ea",0,null,.3,1.)
 		elif "lever" in q: hard.call()
 		rod(Vector3(0,.08,0),Vector3(.28 if "lever" in q else 0.,.95,0),.045)
 	elif has.call(["cauldron","hopper","composter","barrel"]):
@@ -655,7 +655,7 @@ func thing(q,i):
 			if q!="cauldron" and "composter" not in q:
 				pen("ff7a18" if "lava" in q else ("f2f6f8" if "snow" in q else "3a70c0"),19 if "lava" in q else 0,"c03208",.06,1. if "lava" in q else 0.)
 				box(Vector3(0,.82,0),Vector3(.77,.04,.77))
-	elif has.call(["furnace","smoker","dispenser","dropper","observer","crafter","jukebox","note block","table","loom","lectern","stonecutter","grindstone","brewing stand","beacon","spawner","vault","piston","tnt","pumpkin","o'lantern","melon","nest","beehive","lamp","bulb","target","lodestone","anchor","respawn","jigsaw","command","structure","light","conduit","core","scaffolding","daylight","sensor","shrieker","repeater","comparator","frame","enchanting","grate","statue","trial"]): machine(q,w,i)
+	elif has.call(["furnace","smoker","dispenser","dropper","observer","auto maker","jukebox","note block","table","loom","lectern","stonecutter","grindstone","brewing stand","beacon","nest cage","vault","piston","tnt","pumpkin","o'lantern","melon","nest","beehive","lamp","bulb","target","waystone","anchor","homing","puzzle","order","layout","light","tide core","core","scaffolding","daylight","sensor","wailing horn","repeater","comparator","frame","rune","grate","statue","challenge"]): machine(q,w,i)
 	elif w in ["air","void","barrier","light","marker","interaction","display"]:
 		pen("cfe4ee",0,null,.1)
 		glass=true
@@ -664,14 +664,14 @@ func thing(q,i):
 		pen("f0f2f3",0,null,.6)
 		for j in 8: rod(Vector3(0,.5,0),Vector3(cos(j*TAU/8)*.5,.5+sin(j*TAU/8)*.5,0),.008,-1,4)
 		for r in [.14,.26,.38]: for j in 8: rod(Vector3(cos(j*TAU/8)*r,.5+sin(j*TAU/8)*r,0),Vector3(cos((j+1)*TAU/8)*r,.5+sin((j+1)*TAU/8)*r,0),.007,-1,4)
-	elif w in ["feather","bone","fragment","key","tear","membrane","scute","shell","horn","rocket","star","totem","undying","saddle","lead","brush","spyglass","bowl","leather","hide","foot","wheat","cloth","steel"] or has.call(["rabbit hide"]): trinket(q,w,i)
+	elif w in ["feather","bone","fragment","key","tear","membrane","scute","shell","horn","rocket","star","charm","undying","saddle","lead","brush","spyglass","bowl","leather","hide","foot","wheat","cloth","steel"] or has.call(["rabbit hide"]): trinket(q,w,i)
 	else:
 		paint(q,i)
 		if hue(q)==null and timber(q)==null and "block" not in q and not solid_name(q): lump(q)
 		else: box(Vector3(0,.5,0),Vector3(.995,.995,.995))
 func solid_name(q):
 	for r in STUFF: if r[0] in q: return true
-	return has_word(q,["planks","concrete","terracotta","wool","tiles","mosaic","nylium","soil","tnt"])
+	return has_word(q,["planks","concrete","terracotta","wool","tiles","mosaic","moss crust","soil","tnt"])
 func lathe_square(w): box(Vector3(0,.5,0),Vector3(w,.99,w),Vector3.ZERO,.05)
 func prism(l,w,l2,w2,h):
 	# A bar with sloping sides.
@@ -716,7 +716,7 @@ func tool(q,w):
 		c=head[0];d=head[1];k=head[2];rough=head[3];light=head[4]
 	var wood1=func(): pen("7c5630",15,"4a3018",.75)
 	if w in ["stick","rod"]:
-		if "blaze" in q or "breeze" in q: pen("f2a81c" if "blaze" in q else "9ab0dd",19,"b8500c",.6,.8)
+		if "flamekin" in q or "gustling" in q: pen("f2a81c" if "flamekin" in q else "9ab0dd",19,"b8500c",.6,.8)
 		else: wood1.call()
 		rod(Vector3(0,0,0),Vector3(0,1.15,0),.045)
 		if "fishing" in q or "on a stick" in q or "fungus on" in q:
@@ -816,14 +816,14 @@ func boat(q,t):
 		box(Vector3(0,.55,.52),Vector3(.5,.42,.42))
 func gem(q):
 	if "lapis" in q: pen("2549a8",16,"5a7fe0",.35)
-	elif "echo" in q: pen("0c3a44",16,"2fc0c8",.15,.1)
+	elif "chime" in q: pen("0c3a44",16,"2fc0c8",.15,.1)
 	elif "star" in q: pen("f6ffff",16,null,.1,.6)
 	elif "sea" in q: pen("3aa8d8",16,null,.08,.4)
-	elif "end crystal" in q: pen("e07af0",16,null,.1,.6)
+	elif "far crystal" in q: pen("e07af0",16,null,.1,.6)
 	elif "coal" in q: pen("26262a",16,null,.6)
 	elif has_word(q,["ice","icicle"]): pen("b8dcff",13,null,.05)
 	elif not use(q): pen("d8d0c8",16,null,.2)
-	if "diamond" in q or "emerald" in q or "star" in q or "end crystal" in q:
+	if "diamond" in q or "emerald" in q or "star" in q or "far crystal" in q:
 		# Cut: a flat table, a wide girdle and a point below.
 		var n=8 if "diamond" in q else 6
 		k=0
@@ -963,9 +963,9 @@ func food(q):
 func plant(q,w):
 	var green="4a7d2c"
 	if has_word(q,["dead","dry"]): green="9a7a44"
-	elif "warped" in q or "twisting" in q: green="1f8a80"
-	elif "crimson" in q or "weeping" in q: green="8a1c24"
-	elif "pale" in q: green="8f9a8c"
+	elif "teal" in q or "twisting" in q: green="1f8a80"
+	elif "scarlet" in q or "weeping" in q: green="8a1c24"
+	elif "ashen" in q: green="8f9a8c"
 	if "cactus" in q and "flower" not in q:
 		pen("4f7d34",15,"2f5a22",.75)
 		lathe(Vector3.ZERO,[[0,0],[.40,0],[.42,.5],[.40,.94],[0,1.]],Vector3.ZERO,12)
@@ -988,7 +988,7 @@ func plant(q,w):
 	elif "mushroom" in q or "fungus" in q:
 		pen("e8dcc4",15,"cdbf9f",.85)
 		lathe(Vector3.ZERO,[[0,0],[.13,0],[.10,.2],[.11,.44],[0,.44]])
-		pen("b8241c" if "red" in q else ("2a8a84" if "warped" in q else ("9a1c20" if "crimson" in q else "8a6242")),22,null,.35)
+		pen("b8241c" if "red" in q else ("2a8a84" if "teal" in q else ("9a1c20" if "scarlet" in q else "8a6242")),22,null,.35)
 		lathe(Vector3.ZERO,[[.12,.40],[.42,.38],[.44,.46],[.36,.64],[.18,.76],[0,.79]],Vector3.ZERO,26)
 		pen("f4eee0" if "red" in q else ("f08a2c" if "fung" in q or "warp" in q or "crim" in q else "a07a56"),0,null,.6)
 		for j in 9: ball(Vector3(cos(j*2.4)*(.12+.028*j),.76-.028*j-.006*j*j*.5,sin(j*2.4)*(.12+.028*j)),Vector3(.13,.06,.13),Vector3.ZERO,10)
@@ -996,9 +996,9 @@ func plant(q,w):
 		pen("4f8f34",0,"6fae4a",.4)
 		if "pad" not in q: rod(Vector3(0,0,0),Vector3(0,.8,.2),.04)
 		lathe(Vector3(0,.82 if "pad" not in q else .03,0),[[0,0],[.48,.0],[.50,.03],[0,.05]],Vector3.ZERO,22)
-	elif "sunflower" in q or has_word(q,["rose bush","lilac","peony"]) or has_word(q,["tulip","orchid","allium","bluet","daisy","cornflower","dandelion","poppy","lily","rose","torchflower","eyeblossom","petals","wildflowers","blossom","flower","pitcher"]):
+	elif "sunflower" in q or has_word(q,["rose bush","lilac","peony"]) or has_word(q,["tulip","orchid","allium","bluet","daisy","cornflower","dandelion","poppy","lily","rose","flameflower","eyeflower","petals","wildflowers","blossom","flower","pitcher"]):
 		var dye=hue(q)
-		var col=dye if dye!=null else Color({"alli":"b070d8","azur":"eef0f2","oxey":"f2f4f4","corn":"3a5fd0","dand":"f4cc1c","gold":"f0c030","popp":"c81e1e","lily":"fbfbf6","with":"1c1a1c","rose":"c01c2a","lila":"c890d0","peon":"efb0d4","sunf":"f2c01c","torc":"f08a1c","clos":"8a8f96","open":"e8902c","pink":"f2a0c4","wild":"f4e080","spor":"e06ab0","cact":"f06aa8","chor":"b088b8","pitc":"5a78c8"}.get(q.substr(0,4),"f0e0e8"))
+		var col=dye if dye!=null else Color({"alli":"b070d8","azur":"eef0f2","oxey":"f2f4f4","corn":"3a5fd0","dand":"f4cc1c","gold":"f0c030","popp":"c81e1e","lily":"fbfbf6","blig":"1c1a1c","rose":"c01c2a","lila":"c890d0","peon":"efb0d4","sunf":"f2c01c","flam":"f08a1c","clos":"8a8f96","open":"e8902c","pink":"f2a0c4","wild":"f4e080","cave":"e06ab0","cact":"f06aa8","holl":"b088b8","pitc":"5a78c8"}.get(q.substr(0,4),"f0e0e8"))
 		var big="sunflower" in q
 		var many=has_word(q,["petals","wildflowers","bush","lilac","peony","bluet"])
 		for s in (6 if many else 1):
@@ -1031,7 +1031,7 @@ func plant(q,w):
 					leaf(top,(Vector3.RIGHT*cos(t)+u*sin(t)+face*.25).normalized(),r*1.25,.34 if n1==18 else .72,.1)
 				pen("5a3a1c" if big else "e8b41c",5,null,.8)
 				ball(top+face*.02,Vector3.ONE*(r*1.05 if big else r*.55))
-	elif has_word(q,["sapling","propagule","bush","shrub","fern"]):
+	elif has_word(q,["sapling","pod sprout","bush","shrub","fern"]):
 		pen("6b4a2c",2,null,.9)
 		rod(Vector3.ZERO,Vector3(0,.55,0),.035,.02)
 		for j in 26:
@@ -1069,9 +1069,9 @@ func plant(q,w):
 			for j in 4: ball(Vector3(cos(j*TAU/4)*.2,.05,sin(j*TAU/4)*.2),Vector3(.16,.2,.16))
 func armour(q):
 	if "leather" in q or has_word(q,["tunic","pants","cap"]): pen("8f5a34",20,"5c3820",.7)
-	elif "elytra" in q: pen("8d8aa0",8,null,.7)
+	elif "glider wings" in q: pen("8d8aa0",8,null,.7)
 	elif not use(q): pen("b8bcc0",12,null,.4,-1)
-	if "elytra" in q:
+	if "glider wings" in q:
 		for f in [-1.,1.]: plate([Vector2(f*.02,1.05),Vector2(f*.24,1.10),Vector2(f*.50,.70),Vector2(f*.44,.10),Vector2(f*.20,.25),Vector2(f*.05,.6)],f*.02,.045)
 	elif has_word(q,["helmet","cap","shell"]):
 		lathe(Vector3.ZERO,[[.38,.10],[.41,.12],[.42,.40],[.36,.66],[.22,.82],[0,.88]],Vector3.ZERO,24)
@@ -1149,7 +1149,7 @@ func machine(q,w,i):
 				box(Vector3(0,.495,-.503),Vector3(.04,.21,.012),Vector3(0,0,-.6),.003)
 		pen("d8d0b8",0)
 		rod(Vector3(0,1,0),Vector3(.06,1.14,.03),.016)
-	elif has_word(q,["crafting","cartography","fletching","smithing","loom","lectern","jukebox","note block","table"]) and "enchant" not in q:
+	elif has_word(q,["working","cartography","fletching","smith","loom","lectern","jukebox","note block","table"]) and "rune" not in q:
 		wood1.call()
 		if "lectern" in q:
 			box(Vector3(0,.07,0),Vector3(.9,.14,.9))
@@ -1176,10 +1176,10 @@ func machine(q,w,i):
 				pen("4a3018",1)
 				box(Vector3(-.13+j*.26,1.02,0),Vector3(.02,.012,.78),Vector3.ZERO,.003)
 				box(Vector3(0,1.02,-.13+j*.26),Vector3(.78,.012,.02),Vector3.ZERO,.003)
-	elif "enchanting" in q or "beacon" in q or "end portal frame" in q or "conduit" in q or "lodestone" in q or "anchor" in q:
-		pen("150f22" if "ench" in q or "anchor" in q else ("cfcfa0" if "end" in q else ("6d7074" if "lode" in q else "30313c")),16 if "ench" in q else 17,null,.25)
+	elif "rune" in q or "beacon" in q or "far portal frame" in q or "tide core" in q or "waystone" in q or "anchor" in q:
+		pen("150f22" if "rune" in q or "anchor" in q else ("cfcfa0" if "far" in q else ("6d7074" if "wayst" in q else "30313c")),16 if "rune" in q else 17,null,.25)
 		box(Vector3(0,.36 if "beacon" not in q else .1,0),Vector3(.995,.72 if "beacon" not in q else .2,.995))
-		if "ench" in q:
+		if "rune" in q:
 			pen("a81c24",8,null,.95)
 			box(Vector3(0,.735,0),Vector3(1.,.05,1.))
 			pen("52d2cf",16,null,.1)
@@ -1195,7 +1195,7 @@ func machine(q,w,i):
 			glass=true
 			box(mid,Vector3(.99,.99,.99))
 		else:
-			pen("3ae0b0" if "end" in q else "8a40e0",19,null,.1,.7)
+			pen("3ae0b0" if "far" in q else "8a40e0",19,null,.1,.7)
 			ball(Vector3(0,.74,0),Vector3(.5,.32,.5))
 	elif has_word(q,["brewing"]):
 		stone1.call()
@@ -1217,9 +1217,9 @@ func machine(q,w,i):
 			var o=[]
 			for j in 32: o.append(Vector2.from_angle(j*TAU/32)*(.40 if j%2 else .34)+Vector2(0,.56))
 			plate(o,0,.025)
-	elif has_word(q,["repeater","comparator","daylight","sensor","shrieker"]):
+	elif has_word(q,["repeater","comparator","daylight","sensor","wailing horn"]):
 		if "daylight" in q: wood1.call()
-		elif "sculk" in q: use("sculk")
+		elif "murk" in q: use("murk")
 		else: stone1.call()
 		var h=.14 if has_word(q,["repeater","comparator"]) else .45
 		box(Vector3(0,h/2,0),Vector3(.995,h,.995))
@@ -1234,7 +1234,7 @@ func machine(q,w,i):
 		else:
 			pen("1fa8b0",0,null,.4,.5)
 			for x in [-.34,.34]: for z in [-.34,.34]: leaf(Vector3(x,h,z),Vector3(x,1.6,z).normalized(),.5,.3)
-	elif has_word(q,["spawner","vault","grate","scaffolding"]):
+	elif has_word(q,["nest cage","vault","grate","scaffolding"]):
 		if "scaff" in q: pen("d0b650",15,"8a7a2c",.8)
 		elif "grate" in q: use(q)
 		else: pen("2c3a44",12,null,.45,-1)
@@ -1247,7 +1247,7 @@ func machine(q,w,i):
 				box(Vector3(j,.5,f*.46),Vector3(.045,.84,.045))
 				box(Vector3(0,.5+j,f*.46),Vector3(.84,.045,.045))
 				box(Vector3(f*.46,.5,j),Vector3(.045,.84,.045))
-			if "grate" not in q: flame(Vector3(0,.25,0),.5,"ff8a3a" if "ominous" not in q else "5ad8ff")
+			if "grate" not in q: flame(Vector3(0,.25,0),.5,"ff8a3a" if "grim" not in q else "5ad8ff")
 	elif "piston" in q:
 		stone1.call()
 		k=5
@@ -1292,7 +1292,7 @@ func machine(q,w,i):
 			use(q)
 	else:
 		if "target" in q: pen("ece4d0",15,"ece4d0",.9)
-		elif has_word(q,["command","jigsaw","structure"]): pen(["b8743c","5a4a9a","4a9a7a"][i%3],17,null,.6)
+		elif has_word(q,["order","puzzle","layout"]): pen(["b8743c","5a4a9a","4a9a7a"][i%3],17,null,.6)
 		else: stone1.call()
 		box(mid,full)
 		if "target" in q:
@@ -1316,7 +1316,7 @@ func trinket(q,w,i):
 			rod(Vector3(0,.14,0),Vector3(0,.86,0),.055)
 			for y in [.10,.90]: for f in [-1.,1.]: ball(Vector3(f*.075,y,0),Vector3(.17,.17,.15))
 		"key":
-			pen("d8b04a" if "ominous" not in q else "3a6a78",12,null,.25,-1)
+			pen("d8b04a" if "grim" not in q else "3a6a78",12,null,.25,-1)
 			rod(Vector3(0,.05,0),Vector3(0,.7,0),.04)
 			for j in 12: rod(Vector3(cos(j*TAU/12)*.17,.86+sin(j*TAU/12)*.17,0),Vector3(cos((j+1)*TAU/12)*.17,.86+sin((j+1)*TAU/12)*.17,0),.04,-1,8)
 			for y in [.08,.2]: box(Vector3(.12,y,0),Vector3(.2,.07,.05))
@@ -1343,7 +1343,7 @@ func trinket(q,w,i):
 			rod(Vector3(0,.85,0),Vector3(0,1.08,0),.15,0.,16)
 			pen("9a7848",1)
 			rod(Vector3(.10,0,0),Vector3(.10,.75,0),.018)
-		"totem","undying":
+		"charm","undying":
 			use("gold")
 			box(Vector3(0,.34,0),Vector3(.30,.46,.2),Vector3.ZERO,.05)
 			box(Vector3(0,.78,0),Vector3(.44,.36,.28),Vector3.ZERO,.06)
@@ -1384,11 +1384,11 @@ func eyes(p,gap,s,col="101012"):
 		ball(p+Vector3(f*gap,0,-s*.2),Vector3(s*.6,s*.62,s*.4))
 func creature_head(q,i):
 	var skin="d8d4c8"
-	if "wither" in q: skin="2c2c2e"
+	if "blight" in q: skin="2c2c2e"
 	elif "zombie" in q: skin="5a8a48"
-	elif "creeper" in q: skin="58a83c"
+	elif "fizzler" in q: skin="58a83c"
 	elif "dragon" in q: skin="1c1a20"
-	elif "piglin" in q: skin="e8a48c"
+	elif "boarkin" in q: skin="e8a48c"
 	elif "player" in q: skin="c08a68"
 	pen(skin,20 if "skel" not in q else 22,null,.7)
 	box(Vector3(0,.42,0),Vector3(.72,.72,.72),Vector3.ZERO,.14)
@@ -1411,7 +1411,7 @@ func creature(q,i):
 		rod(Vector3(0,.34,.40),Vector3(0,.12,.80),.07,.02)
 		eyes(Vector3(0,.42,-.68),.10,.06)
 		return
-	if has_word(q,["dolphin","cod","salmon","fish","squid","axolotl","tadpole","guardian","turtle","nautilus"]) and "silver" not in q:
+	if has_word(q,["dolphin","cod","salmon","fish","squid","axolotl","tadpole","spikefish","turtle","nautilus"]) and "silver" not in q:
 		if "squid" in q:
 			pen("2f4a60" if "glow" not in q else "3ab0a0",20,null,.3,.0 if "glow" not in q else .4)
 			lathe(Vector3(0,.55,0),[[0,.75],[.18,.68],[.30,.40],[.28,.10],[.20,0],[0,0]])
@@ -1429,7 +1429,7 @@ func creature(q,i):
 				ball(Vector3(f*.56,.14,-.34),Vector3(.62,.08,.28),Vector3(0,f*.5,0))
 				ball(Vector3(f*.40,.12,.52),Vector3(.32,.07,.22),Vector3(0,-f*.5,0))
 			eyes(Vector3(0,.38,-.88),.09,.07)
-		elif "guardian" in q:
+		elif "spikefish" in q:
 			pen("6a9a88" if "elder" not in q else "b0ac9a",20,"d08a3a",.5)
 			box(Vector3(0,.6,0),Vector3(.8,.8,.8),Vector3.ZERO,.18)
 			pen("d0803a",0)
@@ -1454,7 +1454,7 @@ func creature(q,i):
 				pen("d8607a",0)
 				for f in [-1.,1.]: for j in 3: leaf(Vector3(-.45,.58,f*.10),Vector3(.25+.2*j,.7-.3*j,f).normalized(),.26,.3)
 		return
-	if has_word(q,["bee","bat","chicken","parrot","allay","phantom","vex","dragon"]) and "beetle" not in q:
+	if has_word(q,["bee","bat","chicken","parrot","helper sprite","nightwing","imp","dragon"]) and "beetle" not in q:
 		if "bee" in q:
 			for j in 6:
 				pen("eab02c" if j%2==0 else "2c1c14",23,null,.9)
@@ -1466,7 +1466,7 @@ func creature(q,i):
 			glass=true
 			for f in [-1.,1.]: ball(Vector3(f*.36,.96,.02),Vector3(.58,.03,.32),Vector3(0,f*.4,f*.4))
 			return
-		var skin={"chic":"f2efe8","parr":"c8281c","bat":"4a382c","alla":"5ac8e8","phan":"4a5a90","vex":"8fa4b8","ende":"17151b"}.get(q.substr(0,4),"8a8a90")
+		var skin={"chic":"f2efe8","parr":"c8281c","bat":"4a382c","help":"5ac8e8","nigh":"4a5a90","imp":"8fa4b8","gloa":"17151b"}.get(q.substr(0,4),"8a8a90")
 		pen(skin,23,null,.85)
 		ball(Vector3(0,.50,.04),Vector3(.50,.52,.72),Vector3(-.2,0,0))
 		ball(Vector3(0,.88,-.28),Vector3(.32,.36,.32))
@@ -1486,7 +1486,7 @@ func creature(q,i):
 				ball(Vector3(0,.76,-.44),Vector3(.07,.13,.05))
 		eyes(Vector3(0,.93,-.41),.095,.065)
 		return
-	if has_word(q,["spider","silverfish","endermite"]):
+	if has_word(q,["spider","silverfish","gloamtick"]):
 		pen("2a221e" if "cave" not in q else "123a40",23,null,.8)
 		ball(Vector3(0,.42,.38),Vector3(.72,.62,.86))
 		ball(Vector3(0,.38,-.14),Vector3(.44,.38,.42))
@@ -1499,31 +1499,31 @@ func creature(q,i):
 		pen("c01810",0,null,.05,.7)
 		for j in 6: ball(Vector3((j%3-1)*.11,.42+int(j/3)*.09,-.60),Vector3(.07,.07,.05))
 		return
-	if has_word(q,["slime","magma cube","sulfur cube","shulker","ghast"]):
+	if has_word(q,["slime","magma jelly","sulfur jelly","huddler","wailer"]):
 		if "magma" in q: pen("4a1408",19,"ff7a18",.6,.5)
-		elif "ghast" in q: pen("f0f0ee",20,null,.8)
-		elif "shulk" in q: pen("8f6690",17,null,.5)
+		elif "wailer" in q: pen("f0f0ee",20,null,.8)
+		elif "huddl" in q: pen("8f6690",17,null,.5)
 		else: pen("72c05c" if "slime" in q else "d3c93d",0,null,.08)
-		box(Vector3(0,.62 if "ghast" in q else .5,0),Vector3(.95,.95,.95),Vector3.ZERO,.16)
-		if "ghast" in q: for j in 9: rod(Vector3((j%3-1)*.28,.2,(int(j/3)-1)*.28),Vector3((j%3-1)*.3,-.28-.05*(j%4),(int(j/3)-1)*.3),.07,.03)
+		box(Vector3(0,.62 if "wailer" in q else .5,0),Vector3(.95,.95,.95),Vector3.ZERO,.16)
+		if "wailer" in q: for j in 9: rod(Vector3((j%3-1)*.28,.2,(int(j/3)-1)*.28),Vector3((j%3-1)*.3,-.28-.05*(j%4),(int(j/3)-1)*.3),.07,.03)
 		eyes(Vector3(0,.66,-.48),.2,.18)
 		pen("1c1010",0)
 		box(Vector3(0,.36,-.49),Vector3(.26,.06,.03))
 		return
-	if has_word(q,["villager","player","witch","zombie","skeleton","husk","creeper","pillager","enderman","golem","vindicator","blaze","drowned","evoker","stray","illusioner","piglin","wither","warden","giant","bogged","parched","trader","breeze","frostbite","creaking"]) and not has_word(q,["horse","nautilus","llama"]): 
+	if has_word(q,["settler","player","witch","zombie","skeleton","duner","fizzler","marauder","gloamwalker","colossus","axeman","flamekin","sunken","conjurer","rimebone","trickster","boarkin","blight","deep hulk","giant","mirebone","drybone","trader","gustling","chillbite","barkling"]) and not has_word(q,["horse","nautilus","llama"]): 
 		biped(q,i)
 		return
 	beast(q,i)
 func biped(q,i):
-	var bone1=has_word(q,["skeleton","stray","bogged","parched","wither"])
+	var bone1=has_word(q,["skeleton","rimebone","mirebone","drybone","blight"])
 	var skin="b98a6a"
 	var cloth="6b4a34"
-	for e in [["zombi","5a8a48","2c7a80"],["husk","a08a5c","8a6a3c"],["drown","4a9a8a","5a7a5c"],["creep","4fa83a","4fa83a"],["ender","18161c","18161c"],["iron","d0ccc4","d0ccc4"],["copper","c56c49","c56c49"],["snow","f4f8fa","f4f8fa"],["wither","2a2a2c","2a2a2c"],["skel","dcd8cc","dcd8cc"],["stray","b8c4c4","6a7c80"],["bogged","8f9a7a","6a7a4a"],["blaze","f2a81c","c8701c"],["breeze","9ab0dd","6a7ec0"],["warden","0f3038","123c46"],["witch","b98a6a","4a2c5c"],["pillag","9aa4a4","3a3f48"],["vindic","9aa4a4","2c3038"],["evoker","9aa4a4","2c2c34"],["illus","9aa4a4","2c4a9a"],["piglin","e0987c","7a5230"],["trader","b98a6a","2c5aa0"],["creak","6a5a50","4a3e38"],["frost","c4dcec","8ab0cc"],["giant","5a8a48","2c7a80"]]:
+	for e in [["zombi","5a8a48","2c7a80"],["duner","a08a5c","8a6a3c"],["sunk","4a9a8a","5a7a5c"],["fizz","4fa83a","4fa83a"],["gloam","18161c","18161c"],["iron","d0ccc4","d0ccc4"],["copper","c56c49","c56c49"],["snow","f4f8fa","f4f8fa"],["blight","2a2a2c","2a2a2c"],["skel","dcd8cc","dcd8cc"],["rimebone","b8c4c4","6a7c80"],["mirebone","8f9a7a","6a7a4a"],["flamekin","f2a81c","c8701c"],["gustling","9ab0dd","6a7ec0"],["deep hulk","0f3038","123c46"],["witch","b98a6a","4a2c5c"],["maraud","9aa4a4","3a3f48"],["axem","9aa4a4","2c3038"],["conjurer","9aa4a4","2c2c34"],["trick","9aa4a4","2c4a9a"],["boarkin","e0987c","7a5230"],["trader","b98a6a","2c5aa0"],["barkl","6a5a50","4a3e38"],["chill","c4dcec","8ab0cc"],["giant","5a8a48","2c7a80"]]:
 		if e[0] in q:
 			skin=e[1]
 			cloth=e[2]
-	var tall=1.25 if has_word(q,["ender","golem","warden"]) and "copper" not in q and "snow" not in q else (.62 if "copper" in q else 1.)
-	var wide=(1.7 if has_word(q,["iron","warden"]) else (.62 if bone1 or "ender" in q else 1.))
+	var tall=1.25 if has_word(q,["gloam","colossus","deep hulk"]) and "copper" not in q and "snow" not in q else (.62 if "copper" in q else 1.)
+	var wide=(1.7 if has_word(q,["iron","deep hulk"]) else (.62 if bone1 or "gloam" in q else 1.))
 	var limb=.075*wide
 	var keep=at
 	at=at*Transform3D(Basis.from_scale(Vector3(1,tall,1)),Vector3.ZERO)
@@ -1535,7 +1535,7 @@ func biped(q,i):
 		pen("e8751c",0)
 		rod(Vector3(0,1.46,-.2),Vector3(0,1.44,-.48),.05,0.)
 		eyes(Vector3(0,1.55,-.19),.09,.06)
-	elif "creeper" in q:
+	elif "fizzler" in q:
 		flesh.call()
 		k=7
 		box(Vector3(0,.72,0),Vector3(.44,.80,.28),Vector3.ZERO,.10)
@@ -1548,7 +1548,7 @@ func biped(q,i):
 	else:
 		body.call()
 		lathe(Vector3.ZERO,[[0,.78],[.17*wide,.79],[.16*wide,.98],[.22*wide,1.30],[.19*wide,1.44],[.07*wide,1.50],[0,1.50]],Vector3.ZERO,18,Vector3(1,1,.60))
-		if has_word(q,["villager","witch","evoker","illusioner","trader"]): lathe(Vector3.ZERO,[[.33,.08],[.27,.5],[.18,.98],[0,1.]],Vector3.ZERO,18,Vector3(1,1,.7))
+		if has_word(q,["settler","witch","conjurer","trickster","trader"]): lathe(Vector3.ZERO,[[.33,.08],[.27,.5],[.18,.98],[0,1.]],Vector3.ZERO,18,Vector3(1,1,.7))
 		for f in [-1.,1.]:
 			body.call()
 			tint(.7)
@@ -1558,7 +1558,7 @@ func biped(q,i):
 			ball(Vector3(f*.11*wide,.05,-.05),Vector3(.13*wide,.11,.27))
 			body.call()
 			var hand=Vector3(f*.30*wide,.76,-.12)
-			if "zomb" in q or "husk" in q or "drown" in q or "giant" in q: hand=Vector3(f*.22,1.30,-.62)
+			if "zomb" in q or "duner" in q or "sunk" in q or "giant" in q: hand=Vector3(f*.22,1.30,-.62)
 			var elbow=Vector3(f*.28*wide,1.08,-.0).lerp(hand,.25)
 			ball(Vector3(f*.22*wide,1.38,0),Vector3.ONE*limb*2.2)
 			rod(Vector3(f*.22*wide,1.38,0),elbow,limb,limb*.8)
@@ -1573,23 +1573,23 @@ func biped(q,i):
 			pen("16120f",0)
 			for f in [-1.,1.]: ball(Vector3(f*.06,1.71,-.13),Vector3(.075,.08,.05))
 			box(Vector3(0,1.57,-.15),Vector3(.13,.03,.03))
-		else: eyes(Vector3(0,1.72,-.135),.058,.048,"e040e0" if "ender" in q else ("c01810" if has_word(q,["zomb","warden","iron"]) else "101012"))
-		if has_word(q,["villager","witch","pillager","evoker","vindicator","illusioner","iron","trader"]):
+		else: eyes(Vector3(0,1.72,-.135),.058,.048,"e040e0" if "gloam" in q else ("c01810" if has_word(q,["zomb","deep hulk","iron"]) else "101012"))
+		if has_word(q,["settler","witch","marauder","conjurer","axeman","trickster","iron","trader"]):
 			flesh.call()
 			tint(.9)
 			ball(Vector3(0,1.63,-.17),Vector3(.065,.17,.10))
-		if "piglin" in q:
+		if "boarkin" in q:
 			flesh.call()
 			ball(Vector3(0,1.64,-.16),Vector3(.15,.11,.10))
 			for f in [-1.,1.]: leaf(Vector3(f*.12,1.76,0),Vector3(f,-.35,0).normalized(),.22,.6)
 		if "witch" in q:
 			pen("1c1620",8)
 			lathe(Vector3(0,1.80,0),[[.0,.0],[.32,.0],[.31,.03],[.15,.05],[.09,.28],[0,.52]],Vector3(.1,0,.1),18)
-		elif has_word(q,["player","zomb","drown"]) and "vill" not in q:
+		elif has_word(q,["player","zomb","sunk"]) and "settl" not in q:
 			pen("33231a",23,null,.8)
 			lathe(Vector3(0,1.70,.0),[[.143,-.02],[.15,.05],[.12,.13],[0,.18]],Vector3(.15,0,0),16)
-		if "blaze" in q or "breeze" in q:
-			pen("f2a81c" if "blaze" in q else "9ab0dd",19,null,.5,.8)
+		if "flamekin" in q or "gustling" in q:
+			pen("f2a81c" if "flamekin" in q else "9ab0dd",19,null,.5,.8)
 			for j in 10: rod(Vector3(cos(j*TAU/10)*.42,.3+.12*(j%4),sin(j*TAU/10)*.42),Vector3(cos(j*TAU/10)*.42,.75+.12*(j%4),sin(j*TAU/10)*.42),.045)
 	at=keep
 func beast(q,i):
@@ -1600,7 +1600,7 @@ func beast(q,i):
 	var body=Vector3(.46,.46,.95)
 	var neck=.22
 	var head=Vector3(.27,.28,.36)
-	for e in [["pig","eaa49c","d08078",.30,Vector3(.52,.52,.95),.06,Vector3(.36,.36,.36)],["cow","5c4030","e8e4dc",.58,Vector3(.60,.62,1.20),.14,Vector3(.32,.36,.46)],["mooshroom","a02420","e8e4dc",.58,Vector3(.60,.62,1.20),.14,Vector3(.32,.36,.46)],["sheep","ece8de","d8c8b4",.44,Vector3(.66,.62,1.0),.14,Vector3(.24,.28,.36)],["horse","7a4c2a","2a1c12",.86,Vector3(.50,.56,1.25),.62,Vector3(.24,.28,.58)],["donkey","7a6a5c","3a302a",.72,Vector3(.46,.50,1.1),.48,Vector3(.24,.28,.52)],["mule","5c3f2a","2a1c12",.78,Vector3(.46,.50,1.15),.52,Vector3(.24,.28,.54)],["wolf","c4c0ba","8a857e",.46,Vector3(.32,.38,.80),.18,Vector3(.25,.25,.36)],["fox","d8722a","f2eee6",.32,Vector3(.28,.30,.72),.14,Vector3(.24,.24,.34)],["cat","c98a4a","f0e4d0",.30,Vector3(.22,.26,.62),.14,Vector3(.22,.21,.23)],["ocelot","d8a848","6b4a24",.34,Vector3(.24,.28,.70),.14,Vector3(.22,.21,.24)],["rabbit","b89a78","efe6da",.16,Vector3(.24,.28,.42),.10,Vector3(.19,.20,.24)],["panda","f0eee8","1c1c1e",.40,Vector3(.72,.70,1.05),.10,Vector3(.50,.46,.44)],["polar","eeece4","d8d4c8",.58,Vector3(.74,.74,1.35),.18,Vector3(.40,.38,.52)],["llama","d8c49a","8a6a44",.74,Vector3(.48,.52,.95),.68,Vector3(.22,.26,.36)],["camel","c89a5c","9a7038",1.0,Vector3(.56,.62,1.30),.70,Vector3(.24,.28,.50)],["goat","dcd8d0","a8a094",.52,Vector3(.44,.50,.90),.26,Vector3(.24,.28,.40)],["hoglin","c0705c","6a3a2c",.50,Vector3(.74,.80,1.30),.06,Vector3(.48,.46,.66)],["zoglin","c87a6a","5a7a4c",.50,Vector3(.74,.80,1.30),.06,Vector3(.48,.46,.66)],["ravager","5c5a58","3a3836",.72,Vector3(.95,1.0,1.60),.14,Vector3(.56,.60,.66)],["sniffer","9a2f24","3f7a4a",.46,Vector3(1.0,.86,1.50),.06,Vector3(.52,.46,.70)],["frog","c8703c","e0b088",.10,Vector3(.44,.30,.50),.04,Vector3(.42,.24,.28)],["strider","8a2c2c","5c2020",.80,Vector3(.72,.62,.72),.0,Vector3(.5,.4,.3)]]:
+	for e in [["pig","eaa49c","d08078",.30,Vector3(.52,.52,.95),.06,Vector3(.36,.36,.36)],["cow","5c4030","e8e4dc",.58,Vector3(.60,.62,1.20),.14,Vector3(.32,.36,.46)],["toadstool ox","a02420","e8e4dc",.58,Vector3(.60,.62,1.20),.14,Vector3(.32,.36,.46)],["sheep","ece8de","d8c8b4",.44,Vector3(.66,.62,1.0),.14,Vector3(.24,.28,.36)],["horse","7a4c2a","2a1c12",.86,Vector3(.50,.56,1.25),.62,Vector3(.24,.28,.58)],["donkey","7a6a5c","3a302a",.72,Vector3(.46,.50,1.1),.48,Vector3(.24,.28,.52)],["mule","5c3f2a","2a1c12",.78,Vector3(.46,.50,1.15),.52,Vector3(.24,.28,.54)],["wolf","c4c0ba","8a857e",.46,Vector3(.32,.38,.80),.18,Vector3(.25,.25,.36)],["fox","d8722a","f2eee6",.32,Vector3(.28,.30,.72),.14,Vector3(.24,.24,.34)],["cat","c98a4a","f0e4d0",.30,Vector3(.22,.26,.62),.14,Vector3(.22,.21,.23)],["ocelot","d8a848","6b4a24",.34,Vector3(.24,.28,.70),.14,Vector3(.22,.21,.24)],["rabbit","b89a78","efe6da",.16,Vector3(.24,.28,.42),.10,Vector3(.19,.20,.24)],["panda","f0eee8","1c1c1e",.40,Vector3(.72,.70,1.05),.10,Vector3(.50,.46,.44)],["polar","eeece4","d8d4c8",.58,Vector3(.74,.74,1.35),.18,Vector3(.40,.38,.52)],["llama","d8c49a","8a6a44",.74,Vector3(.48,.52,.95),.68,Vector3(.22,.26,.36)],["camel","c89a5c","9a7038",1.0,Vector3(.56,.62,1.30),.70,Vector3(.24,.28,.50)],["goat","dcd8d0","a8a094",.52,Vector3(.44,.50,.90),.26,Vector3(.24,.28,.40)],["tuskbeast","c0705c","6a3a2c",.50,Vector3(.74,.80,1.30),.06,Vector3(.48,.46,.66)],["rotting tusker","c87a6a","5a7a4c",.50,Vector3(.74,.80,1.30),.06,Vector3(.48,.46,.66)],["siege beast","5c5a58","3a3836",.72,Vector3(.95,1.0,1.60),.14,Vector3(.56,.60,.66)],["rootsnout","9a2f24","3f7a4a",.46,Vector3(1.0,.86,1.50),.06,Vector3(.52,.46,.70)],["frog","c8703c","e0b088",.10,Vector3(.44,.30,.50),.04,Vector3(.42,.24,.28)],["lava strutter","8a2c2c","5c2020",.80,Vector3(.72,.62,.72),.0,Vector3(.5,.4,.3)]]:
 		if e[0] in q:
 			skin=e[1];second=e[2];tall=e[3];body=e[4];neck=e[5];head=e[6]
 	if "zombie" in q: skin="5a8a5c"
@@ -1630,10 +1630,10 @@ func beast(q,i):
 	ball(hc,Vector3(head.x,head.y,head.z*.72))
 	ball(hc+Vector3(0,-head.y*.16,-head.z*.36),Vector3(head.x*.68,head.y*.60,head.z*.62))
 	pen("2c1c1a" if "pig" not in q else "c0665e",20,null,.3)
-	if "pig" in q or "hog" in q or "zog" in q: rod(hc+Vector3(0,-head.y*.12,-head.z*.58),hc+Vector3(0,-head.y*.12,-head.z*.74),head.x*.24,head.x*.26,14)
+	if "pig" in q or "tusk" in q or "rotting" in q: rod(hc+Vector3(0,-head.y*.12,-head.z*.58),hc+Vector3(0,-head.y*.12,-head.z*.74),head.x*.24,head.x*.26,14)
 	else: ball(hc+Vector3(0,-head.y*.08,-head.z*.655),Vector3(head.x*.28,head.y*.18,head.z*.10))
 	eyes(hc+Vector3(0,head.y*.13,-head.z*.24),head.x*.38,maxf(.045,head.x*.17))
-	var pads=second if has_word(q,["cow","panda","fox","mooshroom"]) else skin
+	var pads=second if has_word(q,["cow","panda","fox","toadstool ox"]) else skin
 	for f in [-1.,1.]:
 		pen(skin if "panda" not in q else second,23,null,.9)
 		var long=.52 if "rabbit" in q else (.30 if has_word(q,["donkey","mule"]) else head.y*.62)
@@ -1657,21 +1657,21 @@ func beast(q,i):
 		if "fox" in q:
 			pen(second,23)
 			ball(tail+Vector3(0,-.17,.50),Vector3(.12,.12,.18))
-	elif has_word(q,["pig","rabbit","sheep","panda","polar","goat","hoglin"]): ball(tail+Vector3(0,0,.03),Vector3.ONE*.12)
+	elif has_word(q,["pig","rabbit","sheep","panda","polar","goat","tuskbeast"]): ball(tail+Vector3(0,0,.03),Vector3.ONE*.12)
 	else:
 		rod(tail,tail+Vector3(0,-tall*.55,.14),.035,.025)
 		if has_word(q,["horse","donkey","mule","cow","camel"]): ball(tail+Vector3(0,-tall*.75,.15),Vector3(.09,tall*.7,.09))
 	if has_word(q,["horse","donkey","mule"]):
 		pen(second,23)
 		for j in 10: leaf(nb.lerp(nt,j/9.)+Vector3(0,.10,.10),Vector3(.8,-.4,.45).normalized(),.26,.4)
-	if has_word(q,["cow","goat","mooshroom","ravager","hoglin","zoglin"]):
+	if has_word(q,["cow","goat","toadstool ox","siege beast","tuskbeast","rotting tusker"]):
 		pen("e4dcc4",15,"a89a7c",.5)
 		for f in [-1.,1.]:
 			var h0=hc+Vector3(f*head.x*.34,head.y*.40,.0)
 			var h1=h0+Vector3(f*.10,.10,-.02)
 			rod(h0,h1,.045,.032)
 			rod(h1,h1+Vector3(f*.02,.13,-.06 if "goat" not in q else .12),.032,.0)
-	if "mooshroom" in q:
+	if "toadstool ox" in q:
 		for e in [Vector3(-.1,mid+body.y*.46,.2),Vector3(.12,mid+body.y*.45,-.15)]:
 			pen("e8dcc4",0)
 			rod(e,e+Vector3(0,.13,0),.035)

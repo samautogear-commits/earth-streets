@@ -2,6 +2,10 @@
 
 New here? Download **Earth-Streets-Setup.exe** and run it. Already have the game? Press **Esc** and click the **Update** button (bottom right, or at the top in versions before 2028.7).
 
+### New in 2028.13
+- **Our own names.** Every block, item and creature in the inventory now has a name of our own. Worlds you built stay exactly as they are.
+- **Fixed:** the working table looks like a table now.
+
 ### New in 2028.12
 - **Body camera look.** The picture now has the wide lens, hard light and plain colors of police body camera footage. There is a switch for it under Settings, Graphics.
 - **New vehicles, all of them.** More than 140 detailed models with photographic surfaces replace the old shapes: cars, bikes, quads, buggies, trucks, planes, helicopters and the tank.

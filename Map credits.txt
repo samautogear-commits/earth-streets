@@ -1,4 +1,4 @@
-Earth Streets
+Earth Streets - Lantern & Rocket
 OpenFreeMap https://openfreemap.org/   © OpenMapTiles https://openmaptiles.org/
 © OpenStreetMap contributors https://www.openstreetmap.org/copyright
 Map data, including the derived starter data, is available under ODbL 1.0.
@@ -23,11 +23,8 @@ Full attribution https://github.com/tilezen/joerd/blob/master/docs/attribution.m
 Tile providers receive tile coordinates. Search sends the submitted place name to Photon.
 No Google imagery or Street View photography is distributed.
 Live weather (only when turned on) by Open-Meteo https://open-meteo.com/ under CC BY 4.0. It receives the approximate map location.
-Ford, Crown Victoria and Police Interceptor are trademarks of Ford Motor Company. This fan-made game has no connection to Ford.
 Surface scans by Poly Haven https://polyhaven.com/ under CC0 1.0 (public domain): Asphalt 02, Asphalt 04, Red Brick, Leafy Grass,
 Tree Bark 03, and the leaves of Tree Small 02 and Fir Sapling Medium.
 Letters on plates, blinds and aircraft are drawn from Open Sans, SIL Open Font License 1.1.
-Real vehicles: names, emblems and measurements identify the real makes and models. All vehicle names, logos and brands are trademarks
-of their owners. This fan-made game is not made, approved or sponsored by any of them. Most vehicle and
-furniture models are from mint.gg under CC0 1.0 (public domain), resized to published measurements; they resemble types of vehicle and
-are not exact copies. The police Crown Victoria was built by hand in code. No photographs from Google or from the makers are used in the game.
+Vehicles and weapons: every maker, model and mark in this game is invented by us. Any likeness to a real name is chance. Most vehicle and
+furniture models are from mint.gg under CC0 1.0 (public domain), resized; they show types of vehicle, not one real make.

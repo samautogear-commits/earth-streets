@@ -10,7 +10,7 @@ To play it on Windows without a browser:
 2. Download **Earth-Streets-Setup.exe** and run it. It installs for you only, so it needs no administrator password.
 3. To update later, press **Esc** and click the update button. Your save is kept.
 
-Windows may show a warning, because the installer is not signed with a paid certificate. Prefer no installer? **Earth.Streets.2028.14.exe** on the same page is the whole game in one file.
+Windows may show a warning, because the installer is not signed with a paid certificate. Prefer no installer? **Earth.Streets.2028.15.exe** on the same page is the whole game in one file.
 
 This game contains graphic violence. **Esc**, then **Blood**, turns it down or off.
 

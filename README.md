@@ -2,7 +2,7 @@
 
 An open world you can walk, drive, fly and ride through, built on real map data. For Windows and the browser.
 
-**[Play it now in your browser](https://samautogear-commits.github.io/earth-streets-web/)**. Press **T**, type any address in the world, and you are there.
+**[Play it now in your browser](https://samautogear-commits.github.io/earth-streets-web/)**. **[Type any address and start there](https://samautogear-commits.github.io/visit/)**, or press **T** in the game.
 
 To play it on Windows without a browser:
 

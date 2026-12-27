@@ -1,6 +1,10 @@
 # Earth Streets
 
-An open world you can walk, drive, fly and ride through, built on real map data. For Windows.
+An open world you can walk, drive, fly and ride through, built on real map data. For Windows and the browser.
+
+**[Play it now in your browser](https://samautogear-commits.github.io/earth-streets-web/)**. Press **T**, type any address in the world, and you are there.
+
+To play it on Windows without a browser:
 
 1. Open [Releases](../../releases/latest).
 2. Download **Earth-Streets-Setup.exe** and run it. It installs for you only, so it needs no administrator password.
